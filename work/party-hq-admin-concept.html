@@ -1,0 +1,92 @@
+<div id="party-hq-admin-concept">
+  <style>
+    #party-hq-admin-concept { font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: light-dark(#1d1630,#f5eefb); }
+    #party-hq-admin-concept * { box-sizing: border-box; }
+    #party-hq-admin-concept .mock { --ink: light-dark(#211630,#f7edf8); --subtle: light-dark(#6f6278,#c9bccc); --canvas: light-dark(#fbf8fb,#17101c); --panel: light-dark(#ffffff,#24192a); --soft: light-dark(#f8eff8,#33243a); --line: light-dark(#eadfea,#4b3a51); --nav: light-dark(#26192d,#170e1c); --accent: #a84ad1; --accent2: #6f50e8; --good: #167b5b; --warn: #a65f00; background: var(--canvas); color: var(--ink); min-height: 610px; display: grid; grid-template-columns: 210px minmax(0,1fr); border-radius: 18px; overflow: hidden; border: 1px solid var(--line); }
+    #party-hq-admin-concept .side { background: var(--nav); color: #fff4fb; padding: 24px 15px; display: flex; flex-direction: column; gap: 22px; }
+    #party-hq-admin-concept .brand { display:flex; align-items:center; gap:10px; font-weight:700; letter-spacing:.04em; font-size:14px; }
+    #party-hq-admin-concept .brandmark { background:linear-gradient(135deg,#e1479b,#774df5); border-radius:10px; width:31px; height:31px; display:grid; place-items:center; }
+    #party-hq-admin-concept .party-mini { background:rgba(255,255,255,.1); padding:12px; border-radius:12px; line-height:1.35; font-size:12px; }
+    #party-hq-admin-concept .party-mini strong { display:block; font-size:13px; }
+    #party-hq-admin-concept .navlist { display:grid; gap:5px; }
+    #party-hq-admin-concept .navitem { border:0; background:transparent; color:#f6eefa; padding:10px 11px; text-align:left; border-radius:9px; font:inherit; font-size:13px; }
+    #party-hq-admin-concept .navitem.active { background:linear-gradient(90deg,#c547a1,#8f51e8); font-weight:700; }
+    #party-hq-admin-concept .navitem span { margin-right:9px; }
+    #party-hq-admin-concept .sidefoot { margin-top:auto; font-size:11px; color:#cabbd1; }
+    #party-hq-admin-concept .main { padding:26px 30px 30px; min-width:0; }
+    #party-hq-admin-concept .top { display:flex; justify-content:space-between; gap:18px; align-items:flex-start; margin-bottom:23px; }
+    #party-hq-admin-concept .eyebrow { color:var(--subtle); font-size:12px; margin-bottom:4px; }
+    #party-hq-admin-concept h1, #party-hq-admin-concept h2, #party-hq-admin-concept h3, #party-hq-admin-concept p { margin:0; }
+    #party-hq-admin-concept h1 { font-size:23px; letter-spacing:-.03em; }
+    #party-hq-admin-concept h2 { font-size:16px; }
+    #party-hq-admin-concept h3 { font-size:13px; }
+    #party-hq-admin-concept .actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
+    #party-hq-admin-concept .action { border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:9px; padding:9px 11px; font:inherit; font-size:12px; font-weight:600; }
+    #party-hq-admin-concept .action.primary { color:#fff; border-color:transparent; background:linear-gradient(100deg,var(--accent),var(--accent2)); }
+    #party-hq-admin-concept .grid { display:grid; grid-template-columns:1.05fr .95fr; gap:16px; }
+    #party-hq-admin-concept .box { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:17px; }
+    #party-hq-admin-concept .hero { background:linear-gradient(115deg,light-dark(#fff0fb,#372240),light-dark(#f5eeff,#281c3a)); }
+    #party-hq-admin-concept .herohead { display:flex; justify-content:space-between; gap:12px; align-items:start; }
+    #party-hq-admin-concept .chip { font-size:11px; color:var(--good); background:color-mix(in srgb, var(--good) 12%, transparent); padding:5px 8px; border-radius:999px; white-space:nowrap; }
+    #party-hq-admin-concept .hero p, #party-hq-admin-concept .hint { color:var(--subtle); font-size:12px; line-height:1.45; margin-top:6px; }
+    #party-hq-admin-concept .progress { margin:16px 0 9px; height:8px; background:color-mix(in srgb, var(--accent) 14%, transparent); border-radius:999px; overflow:hidden; }
+    #party-hq-admin-concept .progress b { display:block; height:100%; width:76%; background:linear-gradient(90deg,var(--accent),var(--accent2)); border-radius:999px; }
+    #party-hq-admin-concept .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }
+    #party-hq-admin-concept .step { color:var(--subtle); font-size:11px; }
+    #party-hq-admin-concept .step strong { color:var(--ink); display:block; font-size:12px; margin-bottom:2px; }
+    #party-hq-admin-concept .kpis { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin-top:14px; }
+    #party-hq-admin-concept .kpi { background:var(--soft); padding:10px; border-radius:10px; }
+    #party-hq-admin-concept .kpi span { display:block; color:var(--subtle); font-size:10px; }
+    #party-hq-admin-concept .kpi strong { font-size:18px; display:block; margin-top:3px; }
+    #party-hq-admin-concept .attention { margin-top:16px; }
+    #party-hq-admin-concept .attention h2 { margin-bottom:8px; }
+    #party-hq-admin-concept .alertrow { display:flex; align-items:center; gap:9px; padding:10px 0; border-top:1px solid var(--line); font-size:12px; }
+    #party-hq-admin-concept .alertrow:first-of-type { border-top:0; }
+    #party-hq-admin-concept .alertdot { width:8px; height:8px; border-radius:50%; background:var(--warn); flex:none; }
+    #party-hq-admin-concept .alertrow button { margin-left:auto; border:0; background:transparent; color:var(--accent); font:inherit; font-size:12px; font-weight:700; }
+    #party-hq-admin-concept .section { margin-top:16px; }
+    #party-hq-admin-concept .sectiontop { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px; }
+    #party-hq-admin-concept .sectiontop a { color:var(--accent); font-size:12px; font-weight:700; }
+    #party-hq-admin-concept .tasks { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+    #party-hq-admin-concept .task { text-align:left; border:1px solid var(--line); background:var(--panel); color:var(--ink); padding:12px; border-radius:11px; font:inherit; font-size:12px; min-height:76px; }
+    #party-hq-admin-concept .task em { font-style:normal; display:block; font-size:19px; margin-bottom:6px; }
+    #party-hq-admin-concept .table { width:100%; border-collapse:collapse; font-size:12px; }
+    #party-hq-admin-concept .table th { text-align:left; color:var(--subtle); font-weight:500; font-size:10px; padding:0 0 8px; }
+    #party-hq-admin-concept .table td { padding:10px 0; border-top:1px solid var(--line); }
+    #party-hq-admin-concept .status { font-size:10px; font-weight:700; padding:4px 6px; border-radius:999px; background:color-mix(in srgb, var(--good) 12%, transparent); color:var(--good); }
+    #party-hq-admin-concept .status.wait { background:color-mix(in srgb, var(--warn) 12%, transparent); color:var(--warn); }
+    #party-hq-admin-concept .split { display:grid; grid-template-columns:1.3fr .7fr; gap:16px; }
+    #party-hq-admin-concept .sharebox { background:linear-gradient(120deg,light-dark(#f8f3ff,#302240),light-dark(#fdf2f9,#3c233d)); }
+    #party-hq-admin-concept .sharelink { margin:12px 0; padding:9px 10px; background:var(--panel); border:1px dashed var(--line); border-radius:8px; font-family:ui-monospace, monospace; font-size:11px; color:var(--subtle); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #party-hq-admin-concept .planrow { display:flex; align-items:center; gap:10px; margin-top:10px; font-size:12px; }
+    #party-hq-admin-concept .planbar { flex:1; height:7px; background:var(--soft); border-radius:999px; overflow:hidden; }
+    #party-hq-admin-concept .planbar i { display:block; width:42%; height:100%; background:var(--accent2); }
+    #party-hq-admin-concept .mobile { grid-template-columns:1fr; padding:0; background:var(--canvas); }
+    #party-hq-admin-concept .mobile .side { display:none; }
+    #party-hq-admin-concept .mobile .main { padding:18px; }
+    #party-hq-admin-concept .mobilebar { display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-bottom:1px solid var(--line); background:var(--panel); font-size:13px; font-weight:700; }
+    #party-hq-admin-concept .mobile .grid { grid-template-columns:1fr; }
+    #party-hq-admin-concept .mobile .tasks { grid-template-columns:repeat(2,1fr); }
+    #party-hq-admin-concept .mobile .top { margin-bottom:15px; }
+    #party-hq-admin-concept .mobile .actions .action:not(.primary) { display:none; }
+    @media (max-width:660px) { #party-hq-admin-concept .mock:not(.mobile) { grid-template-columns:1fr; } #party-hq-admin-concept .mock:not(.mobile) .side { display:none; } #party-hq-admin-concept .main { padding:18px; } #party-hq-admin-concept .grid,#party-hq-admin-concept .split { grid-template-columns:1fr; } #party-hq-admin-concept .tasks { grid-template-columns:repeat(2,1fr); } #party-hq-admin-concept .top { flex-direction:column; } #party-hq-admin-concept .actions { justify-content:flex-start; } }
+  </style>
+
+  <div class="viz-carousel" aria-label="Party HQ user-admin dashboard concepts">
+    <section data-variant="Command centre" aria-label="Command centre dashboard">
+      <div class="mock">
+        <aside class="side"><div class="brand"><div class="brandmark">🎂</div> PARTY HQ</div><div class="party-mini"><strong>Aarav’s 5th Birthday</strong>Sat, 18 Jan · 4:00 PM</div><nav class="navlist" aria-label="User admin navigation"><button class="navitem active" type="button"><span>▦</span>Overview</button><button class="navitem" type="button"><span>♙</span>Guests</button><button class="navitem" type="button"><span>✓</span>RSVP & food</button><button class="navitem" type="button"><span>✦</span>Invitation design</button><button class="navitem" type="button"><span>▧</span>Photos & memories</button><button class="navitem" type="button"><span>🎁</span>Gifts</button><button class="navitem" type="button"><span>⚙</span>Settings & billing</button></nav><div class="sidefoot">Classic plan · 53 days left</div></aside>
+        <main class="main"><div class="top"><div><div class="eyebrow">Good morning, Riya</div><h1>Your party is taking shape</h1></div><div class="actions"><button class="action" type="button">↗ Preview</button><button class="action primary" type="button">Share invitation</button></div></div>
+          <div class="grid"><section class="box hero"><div class="herohead"><div><h2>76% ready to share</h2><p>Finish two small tasks and your invitation is ready for guests.</p></div><span class="chip">On track</span></div><div class="progress" role="progressbar" aria-label="Event setup progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="76"><b></b></div><div class="steps"><div class="step"><strong>✓ Basics</strong>Event details</div><div class="step"><strong>✓ Design</strong>Theme & photos</div><div class="step"><strong>→ Invite</strong>Add first guests</div></div></section>
+            <section class="box"><h2>RSVP snapshot</h2><div class="kpis"><div class="kpi"><span>Invited</span><strong>84</strong></div><div class="kpi"><span>Coming</span><strong>42</strong></div><div class="kpi"><span>Awaiting</span><strong>29</strong></div></div><p class="hint">Food estimate updates automatically as guests reply.</p></section></div>
+          <section class="box attention"><h2>Needs your attention</h2><div class="alertrow"><span class="alertdot"></span>29 guests have not replied yet <button type="button">Send reminder</button></div><div class="alertrow"><span class="alertdot"></span>Add a Google Maps link before you share <button type="button">Add venue</button></div></section>
+          <section class="section"><div class="sectiontop"><h2>Quick actions</h2><a>See all tools</a></div><div class="tasks"><button class="task" type="button"><em>＋</em>Add guests</button><button class="task" type="button"><em>◉</em>Send WhatsApp invite</button><button class="task" type="button"><em>☷</em>Review RSVP list</button><button class="task" type="button"><em>✦</em>Edit invitation</button></div></section>
+          <div class="split section"><section class="box"><div class="sectiontop"><h2>Latest replies</h2><a>View all</a></div><table class="table"><thead><tr><th>Guest</th><th>Reply</th><th>Party size</th></tr></thead><tbody><tr><td>Meera Shah</td><td><span class="status">Coming</span></td><td>4 guests</td></tr><tr><td>Rohan & family</td><td><span class="status wait">Maybe</span></td><td>2 guests</td></tr></tbody></table></section><section class="box sharebox"><h2>Guest invitation</h2><p class="hint">Send this private link to your guest list.</p><div class="sharelink">littlemunchkins.in/aarav-birthday</div><button class="action primary" type="button">Copy & share</button></section></div>
+        </main>
+      </div>
+    </section>
+    <section data-variant="Mobile-first" aria-label="Mobile-first dashboard" hidden>
+      <div class="mock mobile"><div class="mobilebar"><span>🎂 Party HQ</span><span>☰</span></div><main class="main"><div class="top"><div><div class="eyebrow">Aarav’s 5th Birthday · 18 Jan</div><h1>Party overview</h1></div><div class="actions"><button class="action primary" type="button">Share</button></div></div><section class="box hero"><div class="herohead"><div><h2>Ready to invite</h2><p>Your invitation is live. Add guests and share the link.</p></div><span class="chip">Live</span></div><div class="progress" role="progressbar" aria-label="Event setup progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="76"><b></b></div><div class="steps"><div class="step"><strong>76%</strong>Ready</div><div class="step"><strong>2</strong>Tasks left</div><div class="step"><strong>53d</strong>Plan left</div></div></section><section class="section"><div class="sectiontop"><h2>Today’s actions</h2><a>See all</a></div><div class="tasks"><button class="task" type="button"><em>＋</em>Add guests</button><button class="task" type="button"><em>◉</em>Share on WhatsApp</button><button class="task" type="button"><em>☷</em>View RSVPs</button><button class="task" type="button"><em>✦</em>Edit invite</button></div></section><section class="box attention"><h2>RSVP progress</h2><div class="kpis"><div class="kpi"><span>Coming</span><strong>42</strong></div><div class="kpi"><span>Maybe</span><strong>13</strong></div><div class="kpi"><span>Awaiting</span><strong>29</strong></div></div><div class="alertrow"><span class="alertdot"></span>29 guests need a reminder <button type="button">Send</button></div></section><section class="box section"><h2>Your plan</h2><div class="planrow"><span>84 / 150 guests</span><div class="planbar" aria-label="Guest capacity used"><i></i></div></div><p class="hint">Classic · 53 days left · Upgrade only when needed</p></section></main></div>
+    </section>
+  </div>
+</div>

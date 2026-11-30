@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Control centre · Little Munchkins</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+  <link rel="preload" href="/fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/super/super.css" />
+</head>
+<body>
+  <div class="super-shell">
+    <div class="sidebar-overlay" id="sidebar-overlay" aria-hidden="true"></div>
+
+    <aside class="sidebar" id="sidebar" aria-label="Super admin navigation">
+      <a class="sidebar-brand" href="#overview" aria-label="Little Munchkins control centre">
+        <span class="sidebar-brand-mark" aria-hidden="true">🎂</span>
+        <span>
+          <strong>Little Munchkins</strong>
+          <span>Platform control centre</span>
+        </span>
+      </a>
+      <nav class="sidebar-nav" id="sidebar-nav" aria-label="Sections">
+        <p class="tiny muted" style="padding:8px 12px;margin:0">Loading menu…</p>
+      </nav>
+      <div class="sidebar-foot">
+        <strong id="sidebar-admin">Super Admin</strong>
+        <span>Signed in securely</span>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <button class="hamburger" id="hamburger" type="button" aria-label="Open menu" aria-expanded="false">☰</button>
+        <div class="topbar-title">
+          <h1 id="page-title">Overview</h1>
+          <p id="page-subtitle">Platform performance at a glance</p>
+        </div>
+        <div class="topbar-spacer"></div>
+        <div class="topbar-actions">
+          <button class="btn btn-ghost btn-sm hide-sm" id="global-search" type="button" title="Search (Ctrl+K)">
+            ⌕ Search <span class="tiny muted" style="margin-left:2px">⌘K</span>
+          </button>
+          <a class="btn btn-ghost btn-sm hide-sm" href="/" target="_blank" rel="noopener">View public site ↗</a>
+          <button class="btn btn-soft btn-sm" id="logout" type="button">Log out</button>
+        </div>
+      </header>
+
+      <main class="content" id="content" tabindex="-1">
+        <div class="content-inner" id="section-root">
+          <div class="card card-pad" role="status" aria-live="polite">
+            <p class="small muted" style="margin:0">Loading the control centre…</p>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="true"></div>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+  <script type="module" src="/super/dashboard.js"></script>
+</body>
+</html>

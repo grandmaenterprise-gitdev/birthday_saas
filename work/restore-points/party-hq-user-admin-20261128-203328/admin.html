@@ -1,0 +1,2362 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Party HQ · Birthday admin</title>
+    <!-- Filled in by admin.js so the Fonts & colours preview uses the real family. -->
+    <link id="theme-font-link" rel="stylesheet" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%82%3C/text%3E%3C/svg%3E"
+    />
+    <style>
+      :root {
+        --pink: #e9407b;
+        --purple: #7a5af8;
+        --teal: #0f9d8f;
+        --ink: #2a1a30;
+        --ink-soft: #6b5b71;
+        --line: #ece3ee;
+        --bg: #faf6f8;
+        --card: #ffffff;
+        --ok: #0f9d8f;
+        --warn: #c98a00;
+        --err: #d33b5c;
+        --radius: 18px;
+        --shadow-sm: 0 4px 14px rgba(74, 42, 66, 0.06);
+        --shadow: 0 16px 40px rgba(74, 42, 66, 0.12);
+        --font: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+        --display: "Segoe UI Semibold", "Trebuchet MS", var(--font);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: var(--font);
+        color: var(--ink);
+        background: var(--bg);
+        font-size: 15px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      h1,
+      h2,
+      h3 {
+        font-family: var(--display);
+        margin: 0 0 0.4rem;
+        line-height: 1.25;
+      }
+
+      p {
+        margin: 0 0 0.6rem;
+      }
+
+      a {
+        color: var(--pink);
+      }
+
+      .muted {
+        color: var(--ink-soft);
+      }
+
+      .small {
+        font-size: 0.82rem;
+      }
+
+      .mono {
+        font-family: "Consolas", "SFMono-Regular", ui-monospace, monospace;
+        font-size: 0.85rem;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      /* ------------------------------- login ------------------------------- */
+
+      .login {
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 1.5rem;
+        background:
+          radial-gradient(circle at 18% 20%, #ffe4ee 0%, transparent 45%),
+          radial-gradient(circle at 82% 8%, #ece8ff 0%, transparent 42%),
+          var(--bg);
+      }
+
+      .login-card {
+        width: min(420px, 100%);
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 26px;
+        box-shadow: var(--shadow);
+        padding: clamp(1.6rem, 4vw, 2.4rem);
+      }
+
+      .login-card h1 {
+        font-size: 1.5rem;
+      }
+
+      .login-emoji {
+        font-size: 2.4rem;
+        display: block;
+        margin-bottom: 0.5rem;
+      }
+
+      /* ------------------------------- shell ------------------------------- */
+
+      .shell {
+        display: grid;
+        grid-template-columns: 240px minmax(0, 1fr);
+        min-height: 100vh;
+      }
+
+      .sidebar {
+        background: #2a1a30;
+        color: #f7eef5;
+        padding: 1.4rem 1rem 1.6rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        overflow-y: auto;
+      }
+
+      .sidebar-brand {
+        font-family: var(--display);
+        font-size: 1.05rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .sidebar-brand span:last-child {
+        display: block;
+        font-size: 0.72rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #c9b6d2;
+      }
+
+      .tab-list {
+        display: grid;
+        gap: 0.25rem;
+        margin-top: 0.5rem;
+      }
+
+      .tab-btn {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: #e7d9ed;
+        text-align: left;
+        font-family: var(--font);
+        font-size: 0.94rem;
+        padding: 0.6rem 0.75rem;
+        border-radius: 12px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        transition: background-color 0.16s ease, color 0.16s ease;
+      }
+
+      .tab-btn:hover {
+        background: rgba(255, 255, 255, 0.08);
+      }
+
+      .tab-btn.is-active {
+        background: linear-gradient(90deg, var(--pink), var(--purple));
+        color: #fff;
+      }
+
+      .sidebar-foot {
+        margin-top: auto;
+        display: grid;
+        gap: 0.5rem;
+      }
+
+      .store-chip {
+        font-size: 0.75rem;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #c9b6d2;
+        border: 1px dashed rgba(255, 255, 255, 0.25);
+        border-radius: 999px;
+        padding: 0.3rem 0.7rem;
+        text-align: center;
+      }
+
+      .main {
+        padding: clamp(1.2rem, 3vw, 2.2rem);
+        max-width: 1180px;
+        width: 100%;
+      }
+
+      .page-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 0.8rem;
+        margin-bottom: 1.2rem;
+      }
+
+      .page-head h1 {
+        font-size: clamp(1.3rem, 3vw, 1.7rem);
+      }
+
+      /* ------------------------------- pieces ------------------------------ */
+
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow-sm);
+        padding: 1.1rem 1.2rem;
+      }
+
+      .card h2 {
+        font-size: 1.05rem;
+        margin-bottom: 0.7rem;
+      }
+
+      .grid {
+        display: grid;
+        gap: 1rem;
+      }
+
+      .grid-stats {
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      }
+
+      .grid-2 {
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      }
+
+      .stat {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 1rem 1.1rem;
+        box-shadow: var(--shadow-sm);
+      }
+
+      .stat-label {
+        font-size: 0.72rem;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+        display: block;
+        margin-bottom: 0.25rem;
+      }
+
+      .stat-value {
+        font-family: var(--display);
+        font-size: 1.7rem;
+        line-height: 1.1;
+      }
+
+      .stat-value small {
+        font-size: 0.9rem;
+        color: var(--ink-soft);
+        font-family: var(--font);
+      }
+
+      /* --------------------------------- form ------------------------------ */
+
+      .field {
+        display: grid;
+        gap: 0.3rem;
+        margin-bottom: 0.8rem;
+      }
+
+      .field > span,
+      .field > legend {
+        font-size: 0.78rem;
+        font-family: var(--display);
+        letter-spacing: 0.04em;
+        color: var(--ink-soft);
+        padding: 0;
+      }
+
+      fieldset.field {
+        border: 0;
+        margin: 0 0 0.8rem;
+        padding: 0;
+      }
+
+      input,
+      select,
+      textarea {
+        font-family: var(--font);
+        font-size: 0.95rem;
+        color: var(--ink);
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 0.6rem 0.75rem;
+        width: 100%;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease;
+      }
+
+      input:focus,
+      select:focus,
+      textarea:focus {
+        outline: 0;
+        border-color: var(--pink);
+        box-shadow: 0 0 0 4px rgba(233, 64, 123, 0.12);
+      }
+
+      textarea {
+        min-height: 92px;
+        resize: vertical;
+      }
+
+      .check-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+
+      .check {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 0.35rem 0.75rem;
+        font-size: 0.85rem;
+        background: #fff;
+        cursor: pointer;
+      }
+
+      .check input {
+        width: auto;
+        margin: 0;
+      }
+
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        align-items: flex-end;
+      }
+
+      .row > .field {
+        margin-bottom: 0;
+        flex: 1 1 160px;
+      }
+
+      .btn {
+        appearance: none;
+        border: 0;
+        border-radius: 999px;
+        padding: 0.6rem 1.15rem;
+        font-family: var(--display);
+        font-size: 0.9rem;
+        cursor: pointer;
+        background: #f3eaf0;
+        color: var(--ink);
+        transition: transform 0.14s ease, filter 0.14s ease, background-color 0.14s ease;
+      }
+
+      .btn:hover:not(:disabled) {
+        transform: translateY(-1px);
+        filter: brightness(1.03);
+      }
+
+      .btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+
+      .btn-primary {
+        background: linear-gradient(120deg, var(--pink), var(--purple));
+        color: #fff;
+      }
+
+      .btn-ghost {
+        background: transparent;
+        border: 1px solid var(--line);
+      }
+
+      .btn-danger {
+        background: #fdeaf0;
+        color: var(--err);
+      }
+
+      .btn-small {
+        padding: 0.35rem 0.8rem;
+        font-size: 0.8rem;
+      }
+
+      /* ------------------------ fonts & colours tab ------------------------ */
+
+      .colour-pair {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+      }
+
+      .colour-pair input[type="color"] {
+        flex: 0 0 auto;
+        width: 48px;
+        height: 40px;
+        padding: 3px;
+      }
+
+      .colour-pair .hex {
+        flex: 1 1 auto;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        text-transform: lowercase;
+      }
+
+      .field input[type="range"] {
+        padding: 0;
+        border: 0;
+        background: transparent;
+        height: 40px;
+        accent-color: var(--pink);
+      }
+
+      .field output {
+        font-family: var(--font);
+        font-size: 0.8rem;
+        letter-spacing: 0;
+        color: var(--ink);
+      }
+
+      /* The preview reads the same custom properties the guest page uses, so the
+         host sees the real thing rather than an approximation. */
+      .theme-preview {
+        margin-top: 0.6rem;
+        padding: 1.1rem 1.2rem;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--paper, #fff7fb);
+        color: var(--ink, #2a1a30);
+        font-family: var(--font-body, inherit);
+        font-weight: var(--body-weight, 400);
+        font-size: calc(0.95rem * var(--font-scale, 1));
+        line-height: var(--line-height, 1.55);
+        letter-spacing: var(--letter-spacing, 0);
+      }
+
+      .theme-preview .preview-eyebrow {
+        font-family: var(--font-display, inherit);
+        font-size: 0.72rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--pink);
+        margin: 0 0 0.5rem;
+      }
+
+      .theme-preview h3 {
+        font-family: var(--font-display, inherit);
+        font-weight: var(--heading-weight, 700);
+        color: var(--heading-colour, var(--ink));
+        font-size: calc(1.5rem * var(--font-scale, 1));
+        line-height: 1.15;
+        margin: 0 0 0.4rem;
+      }
+
+      .theme-preview p {
+        margin: 0 0 0.7rem;
+      }
+
+      .theme-preview .preview-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.6rem;
+      }
+
+      .theme-preview .preview-btn {
+        background: linear-gradient(120deg, var(--pink), var(--purple));
+        color: #fff;
+        border-radius: 999px;
+        padding: 0.4rem 1rem;
+        font-family: var(--font-display, inherit);
+        font-size: 0.85rem;
+      }
+
+      .theme-preview .preview-link {
+        color: var(--pink);
+        font-size: 0.85rem;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+
+      .spinner {
+        display: inline-block;
+        width: 13px;
+        height: 13px;
+        border-radius: 50%;
+        border: 2px solid currentColor;
+        border-top-color: transparent;
+        animation: spin 0.7s linear infinite;
+        vertical-align: -2px;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      /* -------------------------------- tables ----------------------------- */
+
+      .table-wrap {
+        overflow-x: auto;
+        border-radius: 14px;
+        border: 1px solid var(--line);
+        background: #fff;
+      }
+
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 0.9rem;
+        min-width: 560px;
+      }
+
+      th,
+      td {
+        text-align: left;
+        padding: 0.6rem 0.75rem;
+        border-bottom: 1px solid var(--line);
+        vertical-align: middle;
+      }
+
+      th {
+        font-family: var(--display);
+        font-size: 0.72rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+        background: #fbf7fa;
+        white-space: nowrap;
+      }
+
+      tr:last-child td {
+        border-bottom: 0;
+      }
+
+      .pill {
+        display: inline-block;
+        font-size: 0.72rem;
+        font-family: var(--display);
+        padding: 0.18rem 0.55rem;
+        border-radius: 999px;
+        background: #f5eef2;
+        color: var(--ink-soft);
+        white-space: nowrap;
+      }
+
+      .pill-ok {
+        background: #e6f8f4;
+        color: #0b7f74;
+      }
+
+      .pill-no {
+        background: #fdeaf0;
+        color: var(--err);
+      }
+
+      .pill-mine {
+        background: #ffe6f0;
+        color: var(--pink);
+      }
+
+      .empty {
+        text-align: center;
+        color: var(--ink-soft);
+        padding: 1.6rem 1rem;
+        font-size: 0.9rem;
+      }
+
+      .hint {
+        font-size: 0.8rem;
+        color: var(--ink-soft);
+      }
+
+      .thumb {
+        display: block;
+        width: 84px;
+        height: 56px;
+        border-radius: 8px;
+        object-fit: cover;
+        background: #f4e9ef;
+      }
+
+      .thumb-fallback {
+        display: grid;
+        place-items: center;
+        width: 84px;
+        height: 56px;
+        border-radius: 8px;
+        background: #f7eef3;
+        color: var(--ink-soft);
+        font-size: 1.1rem;
+      }
+
+      .source {
+        max-width: 320px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 0.78rem;
+        color: var(--ink-soft);
+      }
+
+      /* Drive folders a section reads its files from */
+      .folder-list {
+        display: grid;
+        gap: 0.5rem;
+        margin-top: 0.9rem;
+      }
+
+      .folder-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        padding: 0.6rem 0.75rem;
+        border: 1px dashed #ecd6e2;
+        border-radius: 12px;
+        background: #fdf7fa;
+        font-size: 0.85rem;
+      }
+
+      .folder-row .source {
+        max-width: 380px;
+      }
+
+      .folder-row .actions {
+        margin-left: auto;
+      }
+
+      .panel > .card + .card {
+        margin-top: 1rem;
+      }
+
+      .card h2 + .hint {
+        margin-top: -0.4rem;
+      }
+
+      /* ------------------------------ emoji picker --------------------------- */
+
+      .emoji-field {
+        position: relative;
+      }
+
+      .emoji-input {
+        display: flex;
+        gap: 0.3rem;
+      }
+
+      .emoji-input input {
+        flex: 1 1 auto;
+        min-width: 0;
+        text-align: center;
+        font-size: 1.15rem;
+        line-height: 1.1;
+        padding: 0.5rem 0.3rem;
+      }
+
+      .emoji-toggle {
+        appearance: none;
+        border: 1px solid var(--line);
+        background: #fff;
+        color: var(--ink-soft);
+        border-radius: 10px;
+        padding: 0 0.45rem;
+        font-size: 0.72rem;
+        cursor: pointer;
+        transition: border-color 0.16s ease, color 0.16s ease;
+      }
+
+      .emoji-toggle:hover,
+      .emoji-toggle[aria-expanded="true"] {
+        border-color: var(--pink);
+        color: var(--pink);
+      }
+
+      .emoji-menu {
+        position: absolute;
+        z-index: 40;
+        top: calc(100% + 0.3rem);
+        left: 0;
+        width: min(342px, 84vw);
+        max-height: min(330px, 58vh);
+        overflow-y: auto;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        box-shadow: var(--shadow);
+        padding: 0.65rem 0.7rem 0.5rem;
+      }
+
+      .emoji-menu-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        font-family: var(--display);
+        font-size: 0.78rem;
+        letter-spacing: 0.05em;
+        color: var(--ink-soft);
+        margin-bottom: 0.4rem;
+      }
+
+      .emoji-clear {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: var(--pink);
+        font-size: 0.78rem;
+        cursor: pointer;
+        padding: 0;
+      }
+
+      .emoji-suggest-row {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        border: 1px dashed #f0cadb;
+        background: #fff7fa;
+        border-radius: 12px;
+        padding: 0.3rem 0.5rem;
+        margin: 0 0 0.5rem;
+        font-size: 0.78rem;
+        color: var(--ink-soft);
+        overflow-wrap: anywhere;
+      }
+
+      .emoji-group-title {
+        font-family: var(--display);
+        font-size: 0.68rem;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+        margin: 0.4rem 0 0.25rem;
+      }
+
+      .emoji-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+        gap: 0.15rem;
+      }
+
+      .emoji-option {
+        appearance: none;
+        border: 1px solid transparent;
+        background: transparent;
+        border-radius: 10px;
+        font-size: 1.15rem;
+        line-height: 1;
+        padding: 0.35rem 0.1rem;
+        cursor: pointer;
+        transition: background-color 0.12s ease, border-color 0.12s ease;
+      }
+
+      .emoji-option:hover,
+      .emoji-option:focus-visible {
+        background: #fdeef4;
+        border-color: #f7d3e2;
+        outline: 0;
+      }
+
+      .emoji-option.is-active {
+        background: linear-gradient(120deg, #ffe6f0, #ece8ff);
+        border-color: var(--pink);
+      }
+
+      .emoji-suggest-row .emoji-option {
+        padding: 0.1rem 0.35rem;
+      }
+
+      .emoji-hint {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.35rem;
+        min-height: 1.15rem;
+        margin: 0.15rem 0 0.6rem;
+      }
+
+      .emoji-use {
+        appearance: none;
+        border: 1px solid var(--line);
+        background: #fff;
+        border-radius: 999px;
+        padding: 0.05rem 0.5rem;
+        font-size: 0.85rem;
+        line-height: 1.4;
+        cursor: pointer;
+      }
+
+      .emoji-use:hover {
+        border-color: var(--pink);
+      }
+
+      .error {
+        color: var(--err);
+        font-size: 0.85rem;
+        min-height: 1.2rem;
+        margin: 0.2rem 0 0.6rem;
+      }
+
+      .actions {
+        display: flex;
+        gap: 0.35rem;
+        flex-wrap: wrap;
+      }
+
+
+      /* -------------------------------- toasts ----------------------------- */
+
+      .toasts {
+        position: fixed;
+        right: 1rem;
+        bottom: 1rem;
+        display: grid;
+        gap: 0.5rem;
+        z-index: 60;
+        max-width: min(360px, calc(100vw - 2rem));
+      }
+
+      .toast {
+        display: flex;
+        gap: 0.5rem;
+        align-items: flex-start;
+        background: #2a1a30;
+        color: #fff;
+        border-radius: 14px;
+        padding: 0.7rem 0.9rem;
+        font-size: 0.88rem;
+        box-shadow: var(--shadow);
+        animation: toast-in 0.22s ease both;
+      }
+
+      .toast.is-success {
+        background: #0b7f74;
+      }
+
+      .toast.is-error {
+        background: #a8183a;
+      }
+
+      .toast.is-leaving {
+        animation: toast-out 0.24s ease both;
+      }
+
+      @keyframes toast-in {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+      }
+
+      @keyframes toast-out {
+        to {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+      }
+
+      @media (max-width: 780px) {
+        .shell {
+          grid-template-columns: 1fr;
+        }
+
+        .sidebar {
+          position: static;
+          height: auto;
+          flex-direction: row;
+          flex-wrap: wrap;
+          align-items: center;
+        }
+
+        .tab-list {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0.3rem;
+          margin-top: 0;
+        }
+
+        .sidebar-foot {
+          margin: 0;
+          flex-direction: row;
+          align-items: center;
+        }
+      }
+    </style>
+  </head>
+  <body>
+
+
+    <!-- ------------------------------- login ------------------------------- -->
+    <section class="login" id="login-view">
+      <div class="login-card">
+        <span class="login-emoji" aria-hidden="true">🎂</span>
+        <h1>Party HQ</h1>
+        <p class="muted small">
+          Private control room for the triple birthday. Sign in with the admin password to manage guests,
+          RSVPs, gifts and the invitation itself.
+        </p>
+        <form id="login-form" novalidate>
+          <label class="field">
+            <span>Admin password</span>
+            <input
+              id="login-password"
+              type="password"
+              name="password"
+              autocomplete="current-password"
+              placeholder="••••••••"
+              required
+            />
+          </label>
+          <p class="error" id="login-error" role="alert" aria-live="polite"></p>
+          <button class="btn btn-primary" id="login-submit" type="submit" style="width: 100%">Sign in</button>
+        </form>
+        <p class="hint" style="margin-top: 0.9rem">
+          Local default password is <span class="mono">change_me</span> until you set one in Settings (or via
+          <span class="mono">ADMIN_PASSWORD</span>).
+        </p>
+        <p class="hint"><a href="/">← Back to the invitation</a></p>
+      </div>
+    </section>
+
+    <!-- ------------------------------- shell ------------------------------- -->
+    <div class="shell" id="dashboard" hidden>
+      <aside class="sidebar">
+        <div class="sidebar-brand">
+          <span aria-hidden="true">🎂</span>
+          <span>
+            Party HQ
+            <span>Admin</span>
+          </span>
+        </div>
+        <nav class="tab-list" aria-label="Admin sections">
+          <button class="tab-btn is-active" type="button" data-tab="overview">📊 Overview</button>
+          <button class="tab-btn" type="button" data-tab="guests">👥 Guests</button>
+          <button class="tab-btn" type="button" data-tab="rsvps">🍽️ RSVPs</button>
+          <button class="tab-btn" type="button" data-tab="gifts">🎁 Gifts</button>
+          <button class="tab-btn" type="button" data-tab="content">✏️ Invitation</button>
+          <button class="tab-btn" type="button" data-tab="media">📷 Photos</button>
+          <button class="tab-btn" type="button" data-tab="ambience">🎬 Background</button>
+          <button class="tab-btn" type="button" data-tab="fonts">🎨 Fonts &amp; colours</button>
+          <button class="tab-btn" type="button" data-tab="otp">📨 SMS budget</button>
+          <button class="tab-btn" type="button" data-tab="settings">⚙️ Settings</button>
+        </nav>
+        <div class="sidebar-foot">
+          <span class="store-chip" id="store-chip">store: …</span>
+          <a class="btn btn-ghost btn-small" href="/admin" id="open-dashboard" style="text-align: center">🏠 Dashboard</a>
+          <a class="btn btn-ghost btn-small" href="/" id="open-invite" target="_blank" rel="noopener" style="text-align: center">Open invite</a>
+          <button class="btn btn-ghost btn-small" type="button" id="logout-btn">Sign out</button>
+        </div>
+      </aside>
+
+      <main class="main">
+        <!-- ----------------------------- overview --------------------------- -->
+        <section class="panel" id="panel-overview" data-panel="overview">
+          <div class="page-head">
+            <div>
+              <h1>Overview</h1>
+              <p class="muted small">Live numbers from the guest list, the RSVPs and the gift registry.</p>
+            </div>
+            <button class="btn btn-ghost btn-small" type="button" id="overview-refresh">↻ Refresh</button>
+          </div>
+          <div class="grid grid-stats" data-panel-item="overview.stats">
+            <div class="stat"><span class="stat-label">Invited</span><span class="stat-value" id="ov-invited">—</span></div>
+            <div class="stat"><span class="stat-label">RSVPs in</span><span class="stat-value" id="ov-responses">—</span></div>
+            <div class="stat"><span class="stat-label">Coming</span><span class="stat-value" id="ov-attending">—</span></div>
+            <div class="stat"><span class="stat-label">Head count</span><span class="stat-value" id="ov-headcount">—</span></div>
+            <div class="stat"><span class="stat-label">Not coming</span><span class="stat-value" id="ov-notattending">—</span></div>
+            <div class="stat"><span class="stat-label">Gifts claimed</span><span class="stat-value" id="ov-gifts">—</span></div>
+          </div>
+          <div class="grid grid-2" style="margin-top: 1rem">
+            <div class="card" data-panel-item="overview.food">
+              <h2>Food plan</h2>
+              <div class="grid grid-stats">
+                <div class="stat"><span class="stat-label">Veg plates</span><span class="stat-value" id="ov-veg">—</span></div>
+                <div class="stat"><span class="stat-label">Non-veg plates</span><span class="stat-value" id="ov-nonveg">—</span></div>
+              </div>
+              <p class="hint" style="margin-top: 0.7rem">
+                Plates = number of veg / non-veg eaters across all attending parties. Use it to brief the caterer
+                and to argue about biryani quantities.
+              </p>
+            </div>
+            <div class="card" data-panel-item="overview.actions">
+              <h2>Quick actions</h2>
+              <div class="actions">
+                <button class="btn btn-primary btn-small" type="button" data-goto="guests">Add a guest</button>
+                <button class="btn btn-small" type="button" data-goto="rsvps">See RSVPs</button>
+                <button class="btn btn-small" type="button" data-goto="gifts">Manage gifts</button>
+                <button class="btn btn-small" type="button" data-goto="content">Edit invitation</button>
+                <button class="btn btn-small" type="button" data-goto="otp">SMS budget</button>
+              </div>
+              <p class="hint" style="margin-top: 0.8rem">
+                Storage: <span class="mono" id="ov-store">…</span>
+              </p>
+            </div>
+          </div>
+        </section>
+
+
+        <!-- ------------------------------ guests ---------------------------- -->
+        <section class="panel" id="panel-guests" data-panel="guests" hidden>
+          <div class="page-head">
+            <div>
+              <h1>Guests</h1>
+              <p class="muted small">
+                Only numbers on this list can open the invitation. <span id="guest-count">0</span> guests for now.
+              </p>
+            </div>
+            <button class="btn btn-ghost btn-small" type="button" id="guests-refresh">↻ Refresh</button>
+          </div>
+
+          <div class="grid grid-2" style="margin-bottom: 1rem">
+            <div class="card" data-panel-item="guests.add">
+              <h2>Add one guest</h2>
+              <form id="guest-form" novalidate>
+                <div class="row">
+                  <label class="field" style="flex: 1 1 180px">
+                    <span>Guest name</span>
+                    <input id="guest-name" name="name" type="text" placeholder="Aunty Kavita" maxlength="80" required />
+                  </label>
+                  <label class="field" style="flex: 0 1 130px">
+                    <span>Country code</span>
+                    <select id="guest-cc" name="countryCode"></select>
+                  </label>
+                  <label class="field" style="flex: 1 1 150px">
+                    <span>Phone number</span>
+                    <input
+                      id="guest-phone"
+                      name="phone"
+                      type="tel"
+                      inputmode="numeric"
+                      placeholder="9876543210"
+                      maxlength="15"
+                      required
+                    />
+                  </label>
+                </div>
+                <div id="guest-phones" class="stack" hidden></div>
+                <div class="row" style="margin-top: 0.5rem">
+                  <button class="btn btn-ghost btn-small" type="button" id="guest-add-phone">
+                    + Add another number
+                  </button>
+                </div>
+                <div class="row" style="margin-top: 0.6rem">
+                  <label class="field" style="flex: 1 1 180px">
+                    <span>Invited by</span>
+                    <select id="guest-invited" name="invitedBy"></select>
+                  </label>
+                  <label class="field" style="flex: 0 1 92px">
+                    <span>People</span>
+                    <input id="guest-seats" name="seats" type="number" min="1" max="20" step="1" inputmode="numeric" placeholder="4" />
+                  </label>
+                  <label class="field" style="flex: 0 1 88px">
+                    <span>Veg</span>
+                    <input id="guest-veg" name="veg" type="number" min="0" max="20" step="1" inputmode="numeric" placeholder="3" />
+                  </label>
+                  <label class="field" style="flex: 0 1 96px">
+                    <span>Non-veg</span>
+                    <input
+                      id="guest-nonveg"
+                      name="nonVeg"
+                      type="number"
+                      min="0"
+                      max="20"
+                      step="1"
+                      inputmode="numeric"
+                      placeholder="1"
+                    />
+                  </label>
+                  <button class="btn btn-primary" id="guest-submit" type="submit">Save guest</button>
+                </div>
+                <p class="hint">
+                  The code and the number are saved separately, so “+91” + “9876543210” gets the same guest in as
+                  “+91 98765 43210”. Same number again = update the name or switch which child invited them;
+                  use “All three” when a family is close to everyone.
+                </p>
+                <p class="hint">
+                  <strong>Several numbers, one invite.</strong> Add a second number and either one can sign in as this
+                  guest — same RSVP, same gift claims, same share links. One invite can hold up to
+                  <span class="mono">5</span> numbers, and a number can only belong to one invite.
+                </p>
+                <p class="hint">
+                  <strong>People / Veg / Non-veg</strong> are the invite’s expected numbers: they pre-fill that
+                  guest’s RSVP form and the guest can still change them before sending. Leave them blank to keep the
+                  party defaults, or type the head count plus the non-veg plates and veg is worked out for you.
+                </p>
+              </form>
+            </div>
+
+            <div class="card" data-panel-item="guests.import">
+              <h2>Upload a spreadsheet</h2>
+              <p class="hint" style="margin-bottom: 0.6rem">
+                Excel (.xlsx), CSV or TSV — or copy the rows in Excel and paste them below. Columns:
+                <span class="mono">Name</span>, <span class="mono">Country code</span>,
+                <span class="mono">Phone number</span>, <span class="mono">Invited by</span>, plus the optional
+                <span class="mono">People</span>, <span class="mono">Veg</span>,
+                <span class="mono">Non-veg</span> and <span class="mono">Other numbers</span> (extra numbers for the
+                same invite, separated by <span class="mono">|</span>). Any order, headings optional, up to 500 guests.
+              </p>
+              <div class="row">
+                <label class="field" style="flex: 1 1 200px">
+                  <span>Guest file</span>
+                  <input id="guest-file" type="file" accept=".csv,.tsv,.txt,.xlsx" />
+                </label>
+                <button class="btn btn-small" type="button" id="guest-template">⬇ Template</button>
+                <button class="btn btn-small" type="button" id="guest-import-reset">Clear</button>
+              </div>
+              <label class="field" style="margin-top: 0.6rem">
+                <span>…or paste rows (Ctrl+V straight from Excel)</span>
+                <textarea
+                  id="guest-paste"
+                  rows="3"
+                  placeholder="Aunty Kavita, +91, 9876543210, All three, 4, 3, 1"
+                ></textarea>
+              </label>
+              <button class="btn btn-primary" type="button" id="guest-preview">Read rows</button>
+              <p class="hint" id="guest-import-status" hidden></p>
+              <div id="guest-import-panel" hidden style="margin-top: 0.8rem">
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Row</th>
+                        <th>Name</th>
+                        <th>Code</th>
+                        <th>Number</th>
+                        <th>Invited by</th>
+                        <th>People</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody id="guest-import-rows"></tbody>
+                  </table>
+                </div>
+                <div class="row" style="margin-top: 0.7rem">
+                  <button class="btn btn-primary" type="button" id="guest-import-run">Import guests</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" data-panel-item="guests.list">
+            <div class="row" style="margin-bottom: 0.7rem">
+              <label class="field" style="flex: 1 1 220px">
+                <span>Search</span>
+                <input id="guest-search" type="search" placeholder="Name, code or number" autocomplete="off" />
+              </label>
+              <button class="btn btn-small" type="button" id="guests-csv">⬇ Export CSV</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Code</th>
+                    <th>Number</th>
+                    <th>People</th>
+                    <th>Veg</th>
+                    <th>Non-veg</th>
+                    <th>Invited by</th>
+                    <th>Added</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="guest-rows"></tbody>
+              </table>
+            </div>
+            <p class="hint" style="margin-top: 0.6rem">
+              People / Veg / Non-veg are the RSVP defaults for that invite — the guest sees them pre-filled and can
+              change any of them.
+            </p>
+            <p class="empty" id="guest-empty" hidden>No guests yet — add the first one above.</p>
+          </div>
+
+          <div class="card" data-panel-item="guests.share">
+            <div class="page-head" style="margin-bottom: 0.8rem">
+              <div>
+                <h2 style="margin: 0">Shared invites</h2>
+                <p class="hint" style="margin: 0.25rem 0 0">
+                  A guest can hand their invitation to relatives with a link that opens as them, read-only. Decide how
+                  many times a link may be passed on, and watch (or revoke) the links here.
+                </p>
+              </div>
+              <button class="btn btn-ghost btn-small" type="button" id="share-link-refresh">↻ Refresh</button>
+            </div>
+
+            <div class="row" style="align-items: flex-end; gap: 0.6rem">
+              <label class="field" style="flex: 0 1 150px">
+                <span>Guest sharing</span>
+                <select id="share-enabled">
+                  <option value="1">On</option>
+                  <option value="0">Off</option>
+                </select>
+              </label>
+              <label class="field" style="flex: 0 1 170px">
+                <span>Re-shares allowed</span>
+                <input id="share-max" type="number" min="0" max="5" step="1" />
+              </label>
+              <label class="field" style="flex: 0 1 160px">
+                <span>Link lifetime (days)</span>
+                <input id="share-ttl" type="number" min="1" max="30" step="1" />
+              </label>
+              <button class="btn btn-primary btn-small" type="button" id="share-save">Save</button>
+              <button class="btn btn-small btn-danger" type="button" id="share-revoke-all">Revoke all</button>
+            </div>
+            <p class="hint" id="share-settings-status" hidden></p>
+
+            <div class="table-wrap" style="margin-top: 0.8rem">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Invitee</th>
+                    <th>Number</th>
+                    <th>Passed on</th>
+                    <th>Opens</th>
+                    <th>Created</th>
+                    <th>Expires</th>
+                    <th>Status</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="share-link-rows"></tbody>
+              </table>
+            </div>
+            <p class="empty" id="share-link-empty" hidden>
+              No share links yet — a guest creates one with the Share button on their invitation.
+            </p>
+          </div>
+        </section>
+
+        <!-- ------------------------------- rsvps ---------------------------- -->
+        <section class="panel" id="panel-rsvps" data-panel="rsvps" hidden>
+          <div class="page-head">
+            <div>
+              <h1>RSVPs</h1>
+              <p class="muted small">Who is coming, with how many people, and what they eat.</p>
+            </div>
+            <div class="actions">
+              <button class="btn btn-ghost btn-small" type="button" id="rsvps-csv">⬇ Export CSV</button>
+              <button class="btn btn-ghost btn-small" type="button" id="rsvps-refresh">↻ Refresh</button>
+            </div>
+          </div>
+          <div class="grid grid-stats" style="margin-bottom: 1rem" data-panel-item="rsvps.stats">
+            <div class="stat"><span class="stat-label">Responses</span><span class="stat-value" id="rs-responses">—</span></div>
+            <div class="stat"><span class="stat-label">Coming</span><span class="stat-value" id="rs-attending">—</span></div>
+            <div class="stat"><span class="stat-label">Total people</span><span class="stat-value" id="rs-people">—</span></div>
+            <div class="stat"><span class="stat-label">Veg / Non-veg</span><span class="stat-value" id="rs-plates">—</span></div>
+            <div class="stat"><span class="stat-label">Chicken / Mutton / Both</span><span class="stat-value" id="rs-prefs">—</span></div>
+            <div class="stat"><span class="stat-label">Menu picks</span><span class="stat-value" id="rs-menu">—</span></div>
+          </div>
+
+          <div class="card" id="rsvp-config-card" data-panel-item="rsvps.form" style="margin-bottom: 1rem">
+            <div class="page-head" style="margin-bottom: 0.8rem">
+              <div>
+                <h2 style="margin: 0">RSVP form &amp; menu</h2>
+                <p class="hint" style="margin: 0.25rem 0 0">
+                  Choose what guests are asked. Menu lines look like <span class="mono">🥗 Veg thali | veg</span> —
+                  the part after <span class="mono">|</span> is <span class="mono">veg</span> or
+                  <span class="mono">nonveg</span>.
+                </p>
+              </div>
+              <button class="btn btn-ghost btn-small" type="button" id="rsvp-config-reload">↻ Reload</button>
+            </div>
+
+            <form id="rsvp-config-form" novalidate>
+              <div class="row">
+                <label class="field">
+                  <span>Section eyebrow</span>
+                  <input id="rsvp-cfg-eyebrow" type="text" maxlength="80" />
+                </label>
+                <label class="field">
+                  <span>Section heading</span>
+                  <input id="rsvp-cfg-title" type="text" maxlength="160" />
+                </label>
+              </div>
+              <label class="field">
+                <span>Reply-by hint</span>
+                <input id="rsvp-cfg-hint" type="text" maxlength="400" />
+              </label>
+
+              <div class="row">
+                <label class="check">
+                  <input id="rsvp-cfg-ask-guests" type="checkbox" /> <span>Ask how many people are coming</span>
+                </label>
+                <label class="field" style="flex: 0 0 150px">
+                  <span>Max guests per reply</span>
+                  <input id="rsvp-cfg-max-guests" type="number" min="1" max="20" step="1" />
+                </label>
+              </div>
+
+              <div class="row">
+                <label class="check">
+                  <input id="rsvp-cfg-ask-split" type="checkbox" /> <span>Ask for veg / non-veg plates</span>
+                </label>
+                <label class="field">
+                  <span>Veg label</span>
+                  <input id="rsvp-cfg-veg-label" type="text" maxlength="40" />
+                </label>
+                <label class="field">
+                  <span>Non-veg label</span>
+                  <input id="rsvp-cfg-nonveg-label" type="text" maxlength="40" />
+                </label>
+              </div>
+
+              <div class="row">
+                <label class="check">
+                  <input id="rsvp-cfg-ask-pref" type="checkbox" /> <span>Ask for a non-veg preference</span>
+                </label>
+                <label class="field">
+                  <span>Preference question</span>
+                  <input id="rsvp-cfg-pref-label" type="text" maxlength="60" />
+                </label>
+              </div>
+              <label class="field">
+                <span>Preference options — one per line</span>
+                <textarea id="rsvp-cfg-pref-options" rows="3" placeholder="🍗 Chicken&#10;🍖 Mutton"></textarea>
+              </label>
+
+              <div class="row" style="margin-top: 0.6rem">
+                <label class="check">
+                  <input id="rsvp-cfg-ask-menu" type="checkbox" /> <span>Ask guests to pick menu items</span>
+                </label>
+                <label class="field">
+                  <span>Menu question</span>
+                  <input id="rsvp-cfg-menu-label" type="text" maxlength="120" />
+                </label>
+              </div>
+              <label class="field">
+                <span>Menu hint (shown under the question)</span>
+                <input id="rsvp-cfg-menu-hint" type="text" maxlength="200" />
+              </label>
+              <label class="field">
+                <span>Menu items — one per line, <span class="mono">emoji label | veg</span></span>
+                <textarea id="rsvp-cfg-menu-options" rows="4" placeholder="🥗 Veg thali | veg&#10;🍗 Chicken biryani | nonveg"></textarea>
+              </label>
+
+              <div class="row" style="margin-top: 0.6rem">
+                <label class="check">
+                  <input id="rsvp-cfg-ask-note" type="checkbox" /> <span>Let guests leave a note</span>
+                </label>
+                <label class="field" style="flex: 0 0 130px">
+                  <span>Max characters</span>
+                  <input id="rsvp-cfg-note-max" type="number" min="0" max="1000" step="10" />
+                </label>
+              </div>
+              <div class="row">
+                <label class="field">
+                  <span>Note question</span>
+                  <input id="rsvp-cfg-note-label" type="text" maxlength="120" />
+                </label>
+                <label class="field">
+                  <span>Note hint</span>
+                  <input id="rsvp-cfg-note-hint" type="text" maxlength="200" />
+                </label>
+              </div>
+
+              <div class="row" style="margin-top: 0.6rem">
+                <label class="field">
+                  <span>Thank-you title (use <span class="mono">{name}</span>)</span>
+                  <input id="rsvp-cfg-thanks-title" type="text" maxlength="160" />
+                </label>
+                <label class="field">
+                  <span>"Can't come" title</span>
+                  <input id="rsvp-cfg-decline-title" type="text" maxlength="160" />
+                </label>
+              </div>
+              <div class="row">
+                <label class="field">
+                  <span>Thank-you message</span>
+                  <textarea id="rsvp-cfg-thanks-body" rows="2" maxlength="400"></textarea>
+                </label>
+                <label class="field">
+                  <span>"Can't come" message</span>
+                  <textarea id="rsvp-cfg-decline-body" rows="2" maxlength="400"></textarea>
+                </label>
+              </div>
+
+              <div class="actions" style="margin-top: 0.8rem">
+                <button class="btn btn-primary" id="rsvp-config-submit" type="submit">Save RSVP settings</button>
+                <span class="hint" style="margin: 0">Saved separately from the invitation text.</span>
+              </div>
+              <p class="error" id="rsvp-config-error" role="alert" aria-live="polite"></p>
+            </form>
+          </div>
+
+          <div class="card" data-panel-item="rsvps.answers">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Answer</th>
+                    <th>People</th>
+                    <th>Veg</th>
+                    <th>Non-veg</th>
+                    <th>Preference</th>
+                    <th>Menu</th>
+                    <th>Note</th>
+                    <th>Invited by</th>
+                    <th>Updated</th>
+                  </tr>
+                </thead>
+                <tbody id="rsvp-rows"></tbody>
+              </table>
+            </div>
+            <p class="empty" id="rsvp-empty" hidden>Nobody has answered yet. Politely chase them.</p>
+          </div>
+        </section>
+
+
+        <!-- ------------------------------- gifts ---------------------------- -->
+        <section class="panel" id="panel-gifts" data-panel="gifts" hidden>
+          <div class="page-head">
+            <div>
+              <h1>Gift registry</h1>
+              <p class="muted small">What guests can claim. <span id="gift-summary">—</span></p>
+            </div>
+            <button class="btn btn-ghost btn-small" type="button" id="gifts-refresh">↻ Refresh</button>
+          </div>
+          <div class="card" data-panel-item="gifts.form" style="margin-bottom: 1rem">
+            <h2 id="gift-form-title">Add a gift idea</h2>
+            <form id="gift-form" novalidate>
+              <input id="gift-id" type="hidden" value="" />
+              <div class="row">
+                <div class="field emoji-field" style="flex: 0 0 108px">
+                  <span id="gift-emoji-label">Emoji</span>
+                  <div class="emoji-input">
+                    <input
+                      id="gift-emoji"
+                      type="text"
+                      maxlength="8"
+                      placeholder="🎁"
+                      autocomplete="off"
+                      aria-labelledby="gift-emoji-label"
+                      aria-describedby="gift-emoji-hint"
+                    />
+                    <button
+                      class="emoji-toggle"
+                      type="button"
+                      id="gift-emoji-toggle"
+                      aria-expanded="false"
+                      aria-controls="gift-emoji-menu"
+                      aria-label="Choose a gift emoji from the list"
+                      title="Choose from the emoji list"
+                    >
+                      ▾
+                    </button>
+                  </div>
+                  <div class="emoji-menu" id="gift-emoji-menu" hidden></div>
+                </div>
+                <label class="field">
+                  <span>Gift name</span>
+                  <input id="gift-name" type="text" maxlength="100" placeholder="Lego Friends set" required />
+                </label>
+                <label class="field" style="flex: 0 0 110px">
+                  <span>How many</span>
+                  <input id="gift-total" type="number" min="1" max="50" step="1" value="1" required />
+                </label>
+              </div>
+              <p class="hint emoji-hint" aria-live="polite">
+                <span id="gift-emoji-hint">Pick one from the list or type your own emoji.</span>
+                <button class="emoji-use" type="button" id="gift-emoji-use" hidden></button>
+              </p>
+              <label class="field">
+                <span>Note for guests (optional)</span>
+                <input id="gift-desc" type="text" maxlength="240" placeholder="Any colour is fine, they already have the horse." />
+              </label>
+              <fieldset class="field">
+                <legend>For which birthday child</legend>
+                <div class="check-row" id="gift-kids"></div>
+              </fieldset>
+              <div class="actions">
+                <button class="btn btn-primary" id="gift-submit" type="submit">Save gift</button>
+                <button class="btn btn-ghost" id="gift-cancel" type="button" hidden>Cancel edit</button>
+              </div>
+              <p class="error" id="gift-error" role="alert" aria-live="polite"></p>
+            </form>
+          </div>
+          <div class="card" data-panel-item="gifts.list">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Gift</th>
+                    <th>For</th>
+                    <th>Claimed</th>
+                    <th>Guests</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="gift-rows"></tbody>
+              </table>
+            </div>
+            <p class="empty" id="gift-empty" hidden>No gift ideas yet — add a few so people stop asking.</p>
+          </div>
+        </section>
+
+
+        <!-- ------------------------------ content --------------------------- -->
+        <section class="panel" id="panel-content" data-panel="content" hidden>
+          <div class="page-head">
+            <div>
+              <h1>Invitation content</h1>
+              <p class="muted small">Every heading, note and section on the guest page — edit the words or hide a section entirely.</p>
+            </div>
+            <button class="btn btn-ghost btn-small" type="button" id="content-reload">↻ Reload</button>
+          </div>
+          <form class="card" id="content-form" novalidate>
+            <div class="panel-item" data-panel-item="content.branding">
+            <h2>Branding &amp; hero</h2>
+            <div class="row">
+              <label class="field">
+                <span>Brand name</span>
+                <input id="cfg-brand" type="text" maxlength="60" />
+              </label>
+              <label class="field">
+                <span>Hero eyebrow</span>
+                <input id="cfg-eyebrow" type="text" maxlength="80" />
+              </label>
+              <label class="field">
+                <span>Footer note</span>
+                <input id="cfg-footer" type="text" maxlength="160" />
+              </label>
+            </div>
+            <div class="row">
+              <label class="field" style="flex: 1 1 260px">
+                <span>Hero title</span>
+                <input id="cfg-hero-title" type="text" maxlength="160" required />
+              </label>
+              <label class="field" style="flex: 1 1 260px">
+                <span>Hero subtitle</span>
+                <input id="cfg-hero-sub" type="text" maxlength="600" />
+              </label>
+            </div>
+            </div>
+            <div class="panel-item" data-panel-item="content.party">
+            <h2>Party &amp; venue</h2>
+            <div class="row">
+              <label class="field">
+                <span>Party date &amp; time</span>
+                <input id="cfg-date" type="datetime-local" required />
+              </label>
+              <label class="field">
+                <span>Venue name</span>
+                <input id="cfg-venue-name" type="text" maxlength="120" />
+              </label>
+              <label class="field">
+                <span>Venue address</span>
+                <input id="cfg-venue-address" type="text" maxlength="240" />
+              </label>
+            </div>
+            <div class="row">
+              <label class="field">
+                <span>Map search text</span>
+                <input id="cfg-map-query" type="text" maxlength="240" />
+              </label>
+              <label class="field">
+                <span>Dress code</span>
+                <input id="cfg-dress" type="text" maxlength="200" />
+              </label>
+              <label class="field">
+                <span>Parking note</span>
+                <input id="cfg-parking" type="text" maxlength="300" />
+              </label>
+            </div>
+            </div>
+            <div class="panel-item" data-panel-item="content.children">
+            <h2>Birthday children</h2>
+            <p class="hint">Names, emoji, ages and wishes on the cards. Photos and clips live in the Photos tab.</p>
+            <div class="row" id="kid-fields"></div>
+
+            </div>
+            <div class="panel-item" data-panel-item="content.video">
+            <h2>Hero video &amp; notes</h2>
+            <label class="field">
+              <span>Intro video — mp4 path, Drive link or full https URL</span>
+              <input id="cfg-video" type="text" maxlength="800" placeholder="/assets/videos/intro.mp4" />
+            </label>
+            <label class="field">
+              <span>Intro note for guests</span>
+              <textarea id="cfg-intro" maxlength="1200"></textarea>
+            </label>
+            <div class="row">
+              <label class="field" style="flex: 1 1 260px">
+                <span>Notes card heading</span>
+                <input id="cfg-notes-title" type="text" maxlength="120" />
+              </label>
+            </div>
+            <label class="field">
+              <span>Notes card bullets (one per line)</span>
+              <textarea id="cfg-bullets" rows="4"></textarea>
+            </label>
+
+            </div>
+            <div class="panel-item" data-panel-item="content.headings">
+            <h2>Section headings</h2>
+            <div class="row">
+              <label class="field">
+                <span>The birthday stars — eyebrow</span>
+                <input id="cfg-journey-eyebrow" type="text" maxlength="80" />
+              </label>
+              <label class="field">
+                <span>The birthday stars — heading</span>
+                <input id="cfg-journey-title" type="text" maxlength="160" />
+              </label>
+            </div>
+            <label class="field">
+              <span>The birthday stars — intro line</span>
+              <input id="cfg-journey-lede" type="text" maxlength="400" />
+            </label>
+            <div class="row">
+              <label class="field">
+                <span>Venue — eyebrow</span>
+                <input id="cfg-venue-eyebrow" type="text" maxlength="80" />
+              </label>
+              <label class="field">
+                <span>Venue — heading</span>
+                <input id="cfg-venue-title" type="text" maxlength="160" />
+              </label>
+            </div>
+            <div class="row">
+              <label class="field">
+                <span>Gifts — eyebrow</span>
+                <input id="cfg-gifts-eyebrow" type="text" maxlength="80" />
+              </label>
+              <label class="field">
+                <span>Gifts — heading</span>
+                <input id="cfg-gifts-title" type="text" maxlength="160" />
+              </label>
+            </div>
+            <label class="field">
+              <span>Gifts — intro line</span>
+              <input id="cfg-gifts-lede" type="text" maxlength="400" />
+            </label>
+            <div class="row">
+              <label class="field">
+                <span>Clips — eyebrow</span>
+                <input id="cfg-clips-eyebrow" type="text" maxlength="80" />
+              </label>
+              <label class="field">
+                <span>Clips — heading</span>
+                <input id="cfg-clips-title" type="text" maxlength="160" />
+              </label>
+            </div>
+            <label class="field">
+              <span>Clips — intro line</span>
+              <input id="cfg-clips-lede" type="text" maxlength="400" />
+            </label>
+            <div class="row">
+              <label class="field">
+                <span>Photo gallery — eyebrow</span>
+                <input id="cfg-photos-eyebrow" type="text" maxlength="80" />
+              </label>
+              <label class="field">
+                <span>Photo gallery — heading</span>
+                <input id="cfg-photos-title" type="text" maxlength="160" />
+              </label>
+            </div>
+            <label class="field">
+              <span>Photo gallery — intro line</span>
+              <input id="cfg-photos-lede" type="text" maxlength="400" />
+            </label>
+            <div class="row">
+              <label class="field">
+                <span>RSVP — eyebrow</span>
+                <input id="cfg-rsvp-eyebrow" type="text" maxlength="80" />
+              </label>
+              <label class="field">
+                <span>RSVP — heading</span>
+                <input id="cfg-rsvp-title" type="text" maxlength="160" />
+              </label>
+            </div>
+            <label class="field">
+              <span>RSVP — reply-by hint</span>
+              <input id="cfg-rsvp-hint" type="text" maxlength="400" />
+            </label>
+            <label class="field">
+              <span>Sign-in gate — intro line</span>
+              <input id="cfg-gate-intro" type="text" maxlength="400" />
+            </label>
+            <label class="field">
+              <span>Sign-in gate — “number not on the list” note</span>
+              <input id="cfg-gate-notfound" type="text" maxlength="240" />
+            </label>
+
+            </div>
+            <div class="panel-item" data-panel-item="content.toggles">
+            <h2>Visible sections</h2>
+            <p class="hint">Switch a section off and it disappears from the guest page and the header menu (nothing is deleted).</p>
+            <div class="check-row" id="section-toggles">
+              <label class="check"><input type="checkbox" data-section="notes" /> <span>Notes card</span></label>
+              <label class="check"><input type="checkbox" data-section="journey" /> <span>The birthday stars</span></label>
+              <label class="check"><input type="checkbox" data-section="venue" /> <span>Venue</span></label>
+              <label class="check"><input type="checkbox" data-section="gifts" /> <span>Gifts</span></label>
+              <label class="check"><input type="checkbox" data-section="clips" /> <span>Video carousel</span></label>
+              <label class="check"><input type="checkbox" data-section="photos" /> <span>Photo gallery</span></label>
+              <label class="check"><input type="checkbox" data-section="rsvp" /> <span>RSVP</span></label>
+            </div>
+            </div>
+
+            <div class="actions">
+              <button class="btn btn-primary" id="content-submit" type="submit">Save invitation</button>
+            </div>
+            <p class="error" id="content-error" role="alert" aria-live="polite"></p>
+          </form>
+
+          <div class="card" id="extra-card" data-panel-item="content.extra">
+            <h2>Extra sections</h2>
+            <p class="hint">
+              Add your own blocks — a schedule, rules, a thank-you note. Blank lines start a new paragraph and lines
+              starting with “- ” become bullets. Hide or delete them any time.
+            </p>
+            <form id="extra-form" novalidate>
+              <input id="extra-id" type="hidden" value="" />
+              <div class="row">
+                <label class="field" style="flex: 0 0 90px">
+                  <span>Emoji</span>
+                  <input id="extra-emoji" type="text" maxlength="8" placeholder="🎈" />
+                </label>
+                <label class="field" style="flex: 1 1 220px">
+                  <span>Heading</span>
+                  <input id="extra-title" type="text" maxlength="120" placeholder="Things to know" />
+                </label>
+                <label class="field">
+                  <span>Placement</span>
+                  <select id="extra-placement"></select>
+                </label>
+                <label class="check"><input id="extra-visible" type="checkbox" checked /> <span>Visible</span></label>
+              </div>
+              <label class="field">
+                <span>Body</span>
+                <textarea id="extra-body" rows="4" maxlength="2000" placeholder="Anything you want guests to read..."></textarea>
+              </label>
+              <div class="actions">
+                <button class="btn btn-primary" id="extra-submit" type="submit">Add section</button>
+                <button class="btn btn-ghost" id="extra-cancel" type="button" hidden>Cancel edit</button>
+              </div>
+              <p class="error" id="extra-error" role="alert" aria-live="polite"></p>
+            </form>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Section</th>
+                    <th>Placement</th>
+                    <th>Visible</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="extra-rows"></tbody>
+              </table>
+            </div>
+            <p class="empty" id="extra-empty" hidden>No extra sections yet.</p>
+          </div>
+        </section>
+
+
+        <!-- ------------------------------- media ---------------------------- -->
+        <section class="panel" id="panel-media" data-panel="media" hidden>
+          <div class="page-head">
+            <div>
+              <h1>Photos &amp; videos</h1>
+              <p class="muted small">Each kid card shows photos; videos open in the lightbox.</p>
+            </div>
+            <button class="btn btn-ghost btn-small" type="button" id="media-refresh">↻ Refresh</button>
+          </div>
+          <div class="card" data-panel-item="media.form" style="margin-bottom: 1rem">
+            <h2 id="media-form-title">Add media</h2>
+            <form id="media-form" novalidate>
+              <input id="media-id" type="hidden" value="" />
+              <div class="row">
+                <label class="field">
+                  <span>Birthday child</span>
+                  <select id="media-kid"></select>
+                </label>
+                <label class="field">
+                  <span>Type</span>
+                  <select id="media-type">
+                    <option value="photo">Photo</option>
+                    <option value="video">Video</option>
+                    <option value="folder">Drive folder</option>
+                  </select>
+                </label>
+                <label class="field" style="flex: 0 0 100px">
+                  <span>Order</span>
+                  <input id="media-order" type="number" min="0" max="999" step="1" value="0" />
+                </label>
+              </div>
+              <label class="field">
+                <span>URL <span id="media-url-hint" class="hint">(file link, site path or Drive folder link)</span></span>
+                <input id="media-url" type="text" maxlength="500" placeholder="/assets/photos/photo.jpg" required />
+              </label>
+              <label class="field">
+                <span>Caption</span>
+                <input id="media-caption" type="text" maxlength="160" placeholder="Blowing out the candles" />
+              </label>
+              <div class="actions">
+                <button class="btn btn-primary" id="media-submit" type="submit">Save media</button>
+                <button class="btn btn-ghost" id="media-cancel" type="button" hidden>Cancel edit</button>
+              </div>
+              <p class="error" id="media-error" role="alert" aria-live="polite"></p>
+              <p class="hint">
+                Drop real files into <span class="mono">public/assets/photos</span> and
+                <span class="mono">public/assets/videos</span>, or paste a full https URL. Choose
+                <strong>Drive folder</strong> to add a whole shared folder at once — every photo, GIF and video inside it
+                shows on that kid's card.
+              </p>
+            </form>
+          </div>
+          <div class="card" data-panel-item="media.list">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Preview</th>
+                    <th>Birthday child</th>
+                    <th>Type</th>
+                    <th>Caption</th>
+                    <th>Order</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="media-rows"></tbody>
+              </table>
+            </div>
+            <p class="empty" id="media-empty" hidden>No media yet.</p>
+          </div>
+        </section>
+
+
+        <!-- ------------------------------ ambience -------------------------- -->
+        <section class="panel" id="panel-ambience" data-panel="ambience" hidden>
+          <div class="page-head">
+            <div>
+              <h1>Background &amp; media</h1>
+              <p class="muted small">
+                Paste single Google Drive files <em>or one folder link</em> — everything inside a folder (photos, GIFs,
+                clips, tracks) is picked up automatically.
+              </p>
+            </div>
+            <button class="btn btn-ghost btn-small" type="button" id="ambience-reload">↻ Reload</button>
+          </div>
+
+          <div class="card" data-panel-item="ambience.slides">
+            <h2>Background slides</h2>
+            <form id="bg-form" novalidate>
+              <label class="field">
+                <span>Links — one per line: Drive <strong>folder</strong> links, Drive files, photos, GIFs or mp4/webm clips</span>
+                <textarea id="bg-links" rows="4" placeholder="https://drive.google.com/drive/folders/FOLDER_ID&#10;https://drive.google.com/file/d/FILE_ID/view?usp=sharing&#10;https://picsum.photos/1600/900&#10;https://cdn.example.com/party-clip.mp4"></textarea>
+              </label>
+              <div class="row">
+                <label class="field">
+                  <span>Type</span>
+                  <select id="bg-kind">
+                    <option value="photo">Photo</option>
+                    <option value="gif">GIF / animated</option>
+                    <option value="video">Video clip (mp4 / webm)</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Seconds per slide</span>
+                  <input id="bg-interval" type="number" min="4" max="60" step="1" value="9" />
+                </label>
+                <label class="field">
+                  <span>Dim the page (0–0.9)</span>
+                  <input id="bg-overlay" type="number" min="0" max="0.9" step="0.05" value="0.45" />
+                </label>
+                <label class="field">
+                  <span>Fit</span>
+                  <select id="bg-fit">
+                    <option value="cover">Fill the screen</option>
+                    <option value="contain">Show the whole image</option>
+                  </select>
+                </label>
+                <label class="check"><input id="bg-enabled" type="checkbox" checked /> <span>Slideshow on</span></label>
+              </div>
+              <div class="actions">
+                <button class="btn btn-primary" id="bg-submit" type="submit">Save &amp; add slides</button>
+              </div>
+              <p class="error" id="bg-error" role="alert" aria-live="polite"></p>
+              <p class="hint">
+                Any public link works: Drive files, photo or GIF URLs (query strings are fine) and direct mp4/webm
+                clips. A Drive link hides the file name, so set <em>Type</em> to “Video clip” when pasting a Drive
+                video. A Drive <strong>folder</strong> link adds every photo, GIF and clip inside it — including files
+                added later — as long as the folder is shared as “Anyone with the link”.
+              </p>
+            </form>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Preview</th><th>Link</th><th>Type</th><th>Order</th><th></th></tr>
+                </thead>
+                <tbody id="bg-rows"></tbody>
+              </table>
+            </div>
+            <p class="empty" id="bg-empty" hidden>No slides yet — the pink gradient stays.</p>
+            <div class="folder-list" id="bg-folders" hidden></div>
+          </div>
+
+          <div class="card" data-panel-item="ambience.music">
+            <h2>Background music</h2>
+            <form id="music-form" novalidate>
+              <label class="field">
+                <span>Tracks — one per line: a Drive <strong>folder</strong> link, a file link, optionally “Title | link”</span>
+                <textarea id="music-links" rows="3" placeholder="https://drive.google.com/drive/folders/FOLDER_ID&#10;Happy Birthday | https://drive.google.com/file/d/FILE_ID/view"></textarea>
+              </label>
+              <div class="row">
+                <label class="field">
+                  <span>Volume (0–1)</span>
+                  <input id="music-volume" type="number" min="0" max="1" step="0.05" value="0.5" />
+                </label>
+                <label class="check"><input id="music-loop" type="checkbox" checked /> <span>Loop</span></label>
+                <label class="check"><input id="music-enabled" type="checkbox" checked /> <span>Music on</span></label>
+              </div>
+              <div class="actions">
+                <button class="btn btn-primary" id="music-submit" type="submit">Save music</button>
+              </div>
+              <p class="error" id="music-error" role="alert" aria-live="polite"></p>
+              <p class="hint">
+                Leave this empty to keep the built-in birthday melody. Browsers only allow sound after a tap, so the
+                guest page starts the music when someone opens the invitation. A Drive <strong>folder</strong> link
+                adds every MP3/M4A/WAV inside it; each file must be shared with “Anyone with the link”. The server
+                streams them for the browser, so an MP3 plays even though Google marks the download as an attachment.
+              </p>
+            </form>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Title</th><th>Link</th><th>Preview</th><th></th></tr>
+                </thead>
+                <tbody id="music-rows"></tbody>
+              </table>
+            </div>
+            <p class="empty" id="music-empty" hidden>No custom tracks — using the built-in melody.</p>
+            <div class="folder-list" id="music-folders" hidden></div>
+          </div>
+
+          <div class="card" data-panel-item="ambience.clips">
+            <h2>Video carousel</h2>
+            <form id="video-form" novalidate>
+              <input id="video-id" type="hidden" value="" />
+              <div class="row">
+                <label class="field" style="flex: 1 1 220px">
+                  <span>Title</span>
+                  <input id="video-title-input" type="text" maxlength="120" placeholder="The cake moment" />
+                </label>
+                <label class="field" style="flex: 2 1 320px">
+                  <span>Google Drive link — one clip, or a whole folder</span>
+                  <input id="video-link-input" type="text" maxlength="800" placeholder="https://drive.google.com/drive/folders/FOLDER_ID" />
+                </label>
+              </div>
+              <label class="field">
+                <span>Caption (optional)</span>
+                <input id="video-note" type="text" maxlength="240" placeholder="Shot by uncle Ravi" />
+              </label>
+              <div class="actions">
+                <button class="btn btn-primary" id="video-submit" type="submit">Add clip</button>
+                <button class="btn btn-ghost" id="video-cancel" type="button" hidden>Cancel edit</button>
+              </div>
+              <p class="error" id="video-error" role="alert" aria-live="polite"></p>
+              <p class="hint">
+                Clips open in a Google Drive player on the guest page, so each file must be shared publicly. Paste a
+                folder link and every video inside it lands in the carousel by itself. The carousel only appears when
+                at least one clip is added.
+              </p>
+            </form>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Poster</th><th>Clip</th><th>Order</th><th></th></tr>
+                </thead>
+                <tbody id="video-rows"></tbody>
+              </table>
+            </div>
+            <p class="empty" id="video-empty" hidden>No clips yet.</p>
+            <div class="folder-list" id="video-folders" hidden></div>
+          </div>
+
+          <div class="card" data-panel-item="ambience.photos">
+            <h2>Photo gallery</h2>
+            <form id="photo-form" novalidate>
+              <input id="photo-id" type="hidden" value="" />
+              <div class="row">
+                <label class="field" style="flex: 1 1 220px">
+                  <span>Title</span>
+                  <input id="photo-title-input" type="text" maxlength="120" placeholder="Blowing out the candles" />
+                </label>
+                <label class="field" style="flex: 2 1 320px">
+                  <span>Google Drive link — one photo, or a whole folder</span>
+                  <input id="photo-link-input" type="text" maxlength="800" placeholder="https://drive.google.com/drive/folders/FOLDER_ID" />
+                </label>
+              </div>
+              <label class="field">
+                <span>Caption (optional)</span>
+                <input id="photo-note" type="text" maxlength="240" placeholder="Shot by aunt Meera" />
+              </label>
+              <div class="actions">
+                <button class="btn btn-primary" id="photo-submit" type="submit">Add photo</button>
+                <button class="btn btn-ghost" id="photo-cancel" type="button" hidden>Cancel edit</button>
+              </div>
+              <p class="error" id="photo-error" role="alert" aria-live="polite"></p>
+              <p class="hint">
+                The gallery sits right under the clips on the guest page. Drop a Drive link for one photo, or a
+                <strong>folder</strong> link and every photo and GIF inside it joins the album by itself — files added to
+                that folder later appear without touching this page. Each file must be shared with “Anyone with the link”.
+                The gallery only appears when it has at least one photo.
+              </p>
+            </form>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Photo</th><th>Photo details</th><th>Order</th><th></th></tr>
+                </thead>
+                <tbody id="photo-rows"></tbody>
+              </table>
+            </div>
+            <p class="empty" id="photo-empty" hidden>No photos yet.</p>
+            <div class="folder-list" id="photo-folders" hidden></div>
+          </div>
+        </section>
+
+        <!-- --------------------------- fonts & colours ---------------------- -->
+        <section class="panel" id="panel-fonts" data-panel="fonts" hidden>
+          <div class="page-head">
+            <div>
+              <h1>Fonts &amp; colours</h1>
+              <p class="muted small">
+                The type and the palette of the guest page. Save once and every heading, note and button picks it up.
+              </p>
+            </div>
+            <button class="btn btn-ghost btn-small" type="button" id="theme-reload">↻ Reload</button>
+          </div>
+
+          <form class="card" id="theme-form" novalidate>
+            <div class="panel-item" data-panel-item="fonts.type">
+            <h2>Type</h2>
+            <div class="row">
+              <label class="field">
+                <span>Heading font</span>
+                <select id="theme-heading-font"></select>
+              </label>
+              <label class="field">
+                <span>Body font</span>
+                <select id="theme-body-font"></select>
+              </label>
+            </div>
+            <div class="row">
+              <label class="field">
+                <span>Text size — <output id="theme-scale-value">100%</output></span>
+                <input id="theme-scale" type="range" min="85" max="130" step="1" value="100" />
+              </label>
+              <label class="field">
+                <span>Heading weight</span>
+                <select id="theme-heading-weight"></select>
+              </label>
+              <label class="field">
+                <span>Body weight</span>
+                <select id="theme-body-weight"></select>
+              </label>
+            </div>
+            <div class="row">
+              <label class="field">
+                <span>Line spacing — <output id="theme-line-value">1.55</output></span>
+                <input id="theme-line-height" type="range" min="1.2" max="2" step="0.05" value="1.55" />
+              </label>
+              <label class="field">
+                <span>Letter spacing — <output id="theme-tracking-value">0 em</output></span>
+                <input id="theme-letter-spacing" type="range" min="-0.02" max="0.12" step="0.01" value="0" />
+              </label>
+            </div>
+
+            </div>
+            <div class="panel-item" data-panel-item="fonts.colours">
+            <h2>Colours</h2>
+            <p class="hint">
+              Pick a swatch or type a hex code. Headings can follow the text colour, or get a colour of their own.
+            </p>
+            <div class="grid grid-2" id="theme-colours"></div>
+            </div>
+
+            <div class="actions">
+              <button class="btn btn-primary" id="theme-submit" type="submit">Save fonts &amp; colours</button>
+              <button class="btn btn-ghost" id="theme-reset" type="button">Reset to party defaults</button>
+            </div>
+            <p class="error" id="theme-error" role="alert" aria-live="polite"></p>
+            <p class="hint">
+              Fonts come from Google Fonts, so a guest on a slow connection sees a similar system font for a moment.
+              The server re-checks every value — a mistyped colour falls back instead of breaking the page.
+            </p>
+          </form>
+
+          <div class="card" data-panel-item="fonts.preview" style="margin-top: 1rem">
+            <h2>Preview</h2>
+            <p class="hint">Built from the same CSS variables as the invitation, so this is what guests get.</p>
+            <div class="theme-preview" id="theme-preview">
+              <p class="preview-eyebrow">Photo album</p>
+              <h3>Snapshots we love</h3>
+              <p>Every photo from the last few birthdays, all in one place. Cake, balloons and a whole lot of giggles.</p>
+              <div class="preview-actions">
+                <span class="preview-btn">RSVP now</span>
+                <span class="preview-link">Venue &amp; directions</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ---------------------------- sms budget -------------------------- -->
+        <section class="panel" id="panel-otp" data-panel="otp" hidden>
+          <div class="page-head">
+            <div>
+              <h1>SMS &amp; OTP budget</h1>
+              <p class="muted small">
+                Every code costs a credit. This page counts them, caps them and shows who is asking for more.
+              </p>
+            </div>
+            <button class="btn btn-ghost btn-small" type="button" id="otp-refresh">↻ Refresh</button>
+          </div>
+
+          <div class="panel-item" data-panel-item="otp.stats">
+          <div class="grid grid-stats">
+            <div class="stat"><span class="stat-label">Codes sent</span><span class="stat-value" id="otp-stat-used">—</span></div>
+            <div class="stat"><span class="stat-label">Left in the bucket</span><span class="stat-value" id="otp-stat-remaining">—</span></div>
+            <div class="stat"><span class="stat-label">Sent today</span><span class="stat-value" id="otp-stat-today">—</span></div>
+            <div class="stat"><span class="stat-label">Asking for more</span><span class="stat-value" id="otp-stat-requests">—</span></div>
+          </div>
+          <p class="hint" id="otp-budget-line">…</p>
+          </div>
+
+          <div class="grid grid-2" style="margin-top: 1rem">
+            <div class="card" data-panel-item="otp.budget">
+              <h2>Budget &amp; limits</h2>
+              <form id="otp-budget-form" novalidate>
+                <label class="check">
+                  <input id="otp-enabled" type="checkbox" /> <span>Send codes at all (untick to pause every SMS)</span>
+                </label>
+                <div class="row">
+                  <label class="field">
+                    <span>Total codes allowed</span>
+                    <input id="otp-max" type="number" min="0" max="10000" step="1" inputmode="numeric" />
+                  </label>
+                  <label class="field">
+                    <span>Codes per day</span>
+                    <input id="otp-daily" type="number" min="0" max="10000" step="1" inputmode="numeric" />
+                  </label>
+                </div>
+                <div class="row">
+                  <label class="field">
+                    <span>Per number, per day</span>
+                    <input id="otp-per-phone" type="number" min="1" max="50" step="1" />
+                  </label>
+                  <label class="field">
+                    <span>Per device, per hour</span>
+                    <input id="otp-per-ip" type="number" min="1" max="120" step="1" />
+                  </label>
+                  <label class="field">
+                    <span>Resend cooldown (s)</span>
+                    <input id="otp-cooldown" type="number" min="0" max="600" step="1" />
+                  </label>
+                </div>
+                <label class="check">
+                  <input id="otp-count-dev" type="checkbox" />
+                  <span>Count DEV_OTP test codes (handy for trying the limit out locally)</span>
+                </label>
+                <label class="field" style="max-width: 460px">
+                  <span>How guests sign in</span>
+                  <select id="otp-login">
+                    <option value="both">Text message, with a code on the screen when a text cannot be sent</option>
+                    <option value="screen">Code on the guest’s screen only (no text, no credits, no Firebase)</option>
+                    <option value="sms">Text message only (never show a code on the screen)</option>
+                  </select>
+                </label>
+                <label class="check">
+                  <input id="otp-fallback-enabled" type="checkbox" />
+                  <span>If a text cannot be sent, print a one-time code on the guest’s screen instead</span>
+                </label>
+                <label class="field" style="max-width: 280px">
+                  <span>…after this many failed texts</span>
+                  <input id="otp-fallback-after" type="number" min="1" max="5" step="1" inputmode="numeric" />
+                </label>
+                <p class="hint" id="otp-fallback-note">
+                  If a text cannot be sent, the guest may ask for a one-time code printed on their own screen instead.
+                </p>
+                <p class="hint">
+                  The screen code only works for numbers that are already on the guest list, it is single-use and
+                  expires after ten minutes, and it never spends a credit. In <strong>both</strong> it appears when the
+                  provider refuses a send, when the budget is empty, or when that number has already had today’s batch of
+                  texts. <strong>Screen only</strong> is the no-SMS party: every guest is handed a code on their screen
+                  straight away. <strong>Text only</strong> hides the screen code completely.
+                </p>
+                <p class="hint">
+                  0 in <span class="mono">Total</span> or <span class="mono">per day</span> means no cap. The per-number and
+                  per-device limits stop one person draining the bucket; the total is your real credit ceiling.
+                </p>
+                <div class="actions">
+                  <button class="btn btn-primary" id="otp-save" type="submit">Save budget</button>
+                  <button class="btn btn-small" type="button" id="otp-add">+25 codes</button>
+                  <button class="btn btn-ghost btn-small" type="button" id="otp-reset-today">Reset today</button>
+                  <button class="btn btn-ghost btn-small" type="button" id="otp-reset-all">Reset counters</button>
+                </div>
+                <p class="error" id="otp-error" role="alert" aria-live="polite"></p>
+              </form>
+            </div>
+
+            <div class="card" data-panel-item="otp.requests">
+              <div class="page-head" style="margin-bottom: 0.6rem">
+                <h2 style="margin: 0">Asking for more</h2>
+                <button class="btn btn-ghost btn-small" type="button" id="otp-requests-refresh">↻ Refresh</button>
+              </div>
+              <p class="hint">
+                When the bucket is empty a guest can tap “Ask the hosts for more”. Approving adds codes to the bucket
+                and lets that number straight through again.
+              </p>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>When</th>
+                      <th>Guest</th>
+                      <th>Why</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="otp-request-rows"></tbody>
+                </table>
+              </div>
+              <p class="empty" id="otp-request-empty" hidden>No pending requests — nobody is stuck.</p>
+            </div>
+          </div>
+
+          <div class="card" data-panel-item="otp.log" style="margin-top: 1rem">
+            <div class="page-head" style="margin-bottom: 0.6rem">
+              <div>
+                <h2 style="margin: 0">Codes sent</h2>
+                <p class="hint" style="margin: 0.25rem 0 0" id="otp-mode-note">…</p>
+              </div>
+              <button class="btn btn-ghost btn-small" type="button" id="otp-clear-log">Clear log</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>When</th>
+                    <th>Guest</th>
+                    <th>Mode</th>
+                    <th>Counted</th>
+                  </tr>
+                </thead>
+                <tbody id="otp-log-rows"></tbody>
+              </table>
+            </div>
+            <p class="empty" id="otp-log-empty" hidden>No codes sent yet.</p>
+          </div>
+        </section>
+
+        <!-- ------------------------------ settings -------------------------- -->
+        <section class="panel" id="panel-settings" data-panel="settings" hidden>
+          <div class="page-head">
+            <div>
+              <h1>Settings</h1>
+              <p class="muted small">Security, storage details and the audit trail.</p>
+            </div>
+          </div>
+          <div class="grid grid-2">
+            <div class="card" data-panel-item="settings.password">
+              <h2>Admin password</h2>
+              <form id="password-form" novalidate>
+                <label class="field">
+                  <span>New password (min 6 characters)</span>
+                  <input id="new-password" type="password" autocomplete="new-password" minlength="6" required />
+                </label>
+                <label class="field">
+                  <span>Repeat new password</span>
+                  <input id="confirm-password" type="password" autocomplete="new-password" minlength="6" required />
+                </label>
+                <div class="actions">
+                  <button class="btn btn-primary" id="password-submit" type="submit">Change password</button>
+                </div>
+                <p class="error" id="password-error" role="alert" aria-live="polite"></p>
+                <p class="hint">
+                  Stored as a salted SHA-256 hash in the config store. Keep it somewhere safe — there is no reset
+                  email for a birthday party.
+                </p>
+              </form>
+            </div>
+            <div class="card" data-panel-item="settings.connection">
+              <h2>Storage</h2>
+              <p class="hint">Mode: <span class="mono" id="settings-store">…</span></p>
+              <p class="hint">
+                <span class="mono">local</span> means data lives in
+                <span class="mono">.data/store.json</span> on this machine. Set
+                <span class="mono">FIREBASE_SERVICE_ACCOUNT</span> (path or JSON) to switch to Firestore — no code
+                changes needed.
+              </p>
+              <h2 style="margin-top: 1rem">Guest link</h2>
+              <p class="hint mono" id="settings-link">…</p>
+              <div class="actions">
+                <button class="btn btn-small" type="button" id="copy-link">Copy link</button>
+                <button class="btn btn-small btn-ghost" type="button" id="settings-logout">Sign out</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" data-panel-item="settings.platform" style="margin-top: 1rem">
+            <h2>Sign-in, demo &amp; Firebase</h2>
+            <p class="hint">
+              These are platform settings, managed from the Little Munchkins control centre. Ask support to change the
+              SMS provider, the demo invitation or the Firebase project for this site.
+            </p>
+          </div>
+
+          <div class="card" data-panel-item="settings.activity" style="margin-top: 1rem">
+            <div class="page-head" style="margin-bottom: 0.6rem">
+              <h2 style="margin: 0">Activity log</h2>
+              <button class="btn btn-ghost btn-small" type="button" id="logs-refresh">↻ Refresh</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>When</th>
+                    <th>Scope</th>
+                    <th>Message</th>
+                  </tr>
+                </thead>
+                <tbody id="log-rows"></tbody>
+              </table>
+            </div>
+            <p class="empty" id="log-empty" hidden>Nothing logged yet.</p>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+    <script type="module" src="/js/admin.js"></script>
+  </body>
+</html>
+

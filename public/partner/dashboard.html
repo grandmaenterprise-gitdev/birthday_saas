@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Partner dashboard · Little Munchkins</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#F5FBFA" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/vendor/vendor.css" />
+    <link rel="stylesheet" href="/vendor/dashboard.css" />
+    <link rel="stylesheet" href="/partner/partner.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="/">
+          <span class="brand-mark" aria-hidden="true">🎂</span>
+          Little Munchkins
+        </a>
+        <nav class="header-links" aria-label="Partner programme">
+          <a href="/partner/start">Partner application</a>
+          <a href="/gift-shop">Gift shop</a>
+        </nav>
+      </div>
+    </header>
+
+    <section class="login-wrap" id="login-view" hidden>
+      <div class="container">
+        <div class="card login-card">
+          <p class="eyebrow">Partner portal</p>
+          <h1>Welcome back</h1>
+          <p>Sign in with the email and temporary password from your approval email, or use your verified mobile number.</p>
+
+          <div class="login-tabs" role="tablist" aria-label="Sign-in method">
+            <button class="login-tab is-active" type="button" role="tab" aria-selected="true" data-login-tab="email">Email</button>
+            <button class="login-tab" type="button" role="tab" aria-selected="false" data-login-tab="phone">Phone</button>
+          </div>
+
+          <form id="login-form" novalidate data-login-panel="email">
+            <div class="form-stack">
+              <label class="field">
+                <span>Business email</span>
+                <input name="email" type="email" autocomplete="email" required />
+              </label>
+              <label class="field">
+                <span>Password</span>
+                <input name="password" type="password" autocomplete="current-password" required />
+              </label>
+              <p class="form-error" id="login-error" role="alert"></p>
+              <button class="btn" type="submit" id="login-submit">Sign in</button>
+              <p class="hint">
+                Not a partner yet? <a href="/partner/start">Apply to the partner programme</a>.
+              </p>
+            </div>
+          </form>
+
+          <form id="phone-login-form" data-login-panel="phone" novalidate hidden>
+            <div class="form-stack">
+              <label class="field">
+                <span>Verified mobile number</span>
+                <input name="phone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel-national" placeholder="98765 43210" required />
+              </label>
+              <div class="login-inline">
+                <button class="btn btn-ghost" type="button" id="phone-send-otp">Send OTP</button>
+                <span class="hint" id="phone-otp-hint">We text a 6-digit code to this number.</span>
+              </div>
+              <label class="field" id="phone-otp-field" hidden>
+                <span>6-digit code</span>
+                <input name="code" inputmode="numeric" maxlength="8" autocomplete="one-time-code" placeholder="123456" />
+              </label>
+              <p class="form-error" id="phone-login-error" role="alert"></p>
+              <button class="btn" type="submit" id="phone-login-submit" disabled>Verify &amp; sign in</button>
+              <p class="hint">
+                Use the number on your approved partner application. <a href="/partner/signup">Apply to the programme</a>.
+              </p>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <div id="app-view" hidden>
+      <div class="dash-topbar">
+        <div class="container dash-topbar-inner">
+          <div class="dash-user">
+            <span class="dash-avatar" id="partner-initial" aria-hidden="true">LM</span>
+            <span>
+              <strong id="partner-name">Partner</strong><br />
+              <span id="partner-email"></span>
+            </span>
+          </div>
+          <div class="row-actions">
+            <a class="btn btn-ghost btn-sm" href="/" target="_blank" rel="noopener">View site</a>
+            <button class="btn btn-soft btn-sm" id="logout-button" type="button">Sign out</button>
+          </div>
+        </div>
+        <div class="container">
+          <div class="dash-nav" role="tablist" aria-label="Partner sections">
+            <button class="dash-tab" type="button" role="tab" aria-selected="true" data-tab="overview">Overview</button>
+            <button class="dash-tab" type="button" role="tab" aria-selected="false" data-tab="referrals">Referrals</button>
+            <button class="dash-tab" type="button" role="tab" aria-selected="false" data-tab="sites">Managed sites</button>
+            <button class="dash-tab" type="button" role="tab" aria-selected="false" data-tab="earnings">Earnings</button>
+            <button class="dash-tab" type="button" role="tab" aria-selected="false" data-tab="settings">Settings</button>
+          </div>
+        </div>
+      </div>
+
+      <main class="container dash-main">
+        <div class="loading-block" id="dash-loading">Loading your dashboard…</div>
+
+        <section class="dash-section" id="tab-overview" role="tabpanel" hidden>
+          <div class="section-head">
+            <div>
+              <h1>Hello, <span id="overview-name">partner</span>.</h1>
+              <p>Share your link, watch the referrals arrive and get paid.</p>
+            </div>
+            <span class="badge-teal" id="overview-status">Approved partner</span>
+          </div>
+
+          <div class="referral-card">
+            <div>
+              <h2>Your referral link</h2>
+              <p>Parents who arrive through this link are credited to you for 30 days.</p>
+              <div class="referral-code">
+                <span id="referral-code">————</span>
+                <button class="btn btn-soft btn-sm" type="button" id="copy-code">Copy code</button>
+              </div>
+              <div class="link-row">
+                <input id="referral-link" type="text" readonly aria-label="Referral link" />
+                <button class="btn btn-soft btn-sm" type="button" id="copy-link">Copy link</button>
+                <a class="btn btn-sm" id="whatsapp-share" href="#" target="_blank" rel="noopener">WhatsApp</a>
+              </div>
+            </div>
+            <div class="qr-box">
+              <img id="qr-image" alt="QR code for your referral link" width="168" height="168" />
+              <small>Guests can scan this at your counter or table.</small>
+              <button class="btn btn-soft btn-sm" type="button" id="qr-download">Download QR</button>
+            </div>
+          </div>
+
+          <div class="funnel" aria-label="Referral funnel">
+            <div class="funnel-step"><strong id="funnel-clicked">0</strong><span>Clicks</span></div>
+            <div class="funnel-step"><strong id="funnel-signup">0</strong><span>Signed up</span></div>
+            <div class="funnel-step"><strong id="funnel-converted">0</strong><span>Converted</span></div>
+            <div class="funnel-step"><strong id="funnel-rate">0%</strong><span>Conversion</span></div>
+          </div>
+
+          <div class="stat-grid">
+            <div class="stat-card">
+              <span>Referred parents</span>
+              <strong id="stat-referrals">0</strong>
+              <small>Signed up through your link</small>
+            </div>
+            <div class="stat-card">
+              <span>Converted</span>
+              <strong id="stat-converted">0</strong>
+              <small>Paid sites</small>
+            </div>
+            <div class="stat-card">
+              <span>Lifetime earnings</span>
+              <strong id="stat-earnings">₹0</strong>
+              <small>Your commission, before payouts</small>
+            </div>
+            <div class="stat-card">
+              <span>Managed sites</span>
+              <strong id="stat-managed">0</strong>
+              <small>Sites you created for parents</small>
+            </div>
+          </div>
+
+          <div class="split-grid">
+            <div class="panel">
+              <h2>Latest referrals</h2>
+              <div class="list-rows" id="overview-referrals"></div>
+              <div class="empty" id="overview-referrals-empty" hidden>
+                No referrals yet. Share your link to get started.
+              </div>
+            </div>
+            <div class="panel">
+              <h2>Latest commission</h2>
+              <div class="list-rows" id="overview-commission"></div>
+              <div class="empty" id="overview-commission-empty" hidden>
+                Commission appears here when a referral launches a site.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="dash-section" id="tab-referrals" role="tabpanel" hidden>
+          <div class="section-head">
+            <div>
+              <h1>Referrals</h1>
+              <p>Every click and sign-up from your link. A phone number can only be credited once.</p>
+            </div>
+            <button class="btn btn-soft btn-sm" type="button" id="referrals-refresh">Refresh</button>
+          </div>
+          <div class="toolbar">
+            <select id="referral-filter" aria-label="Filter referrals">
+              <option value="">All referrals</option>
+              <option value="clicked">Clicked</option>
+              <option value="signed_up">Signed up</option>
+              <option value="converted">Converted</option>
+              <option value="expired">Expired</option>
+            </select>
+            <span class="spacer"></span>
+            <span class="hint" id="referral-count"></span>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Name</th>
+                  <th>Phone</th>
+                  <th>Status</th>
+                  <th class="num">Commission</th>
+                </tr>
+              </thead>
+              <tbody id="referral-list"></tbody>
+            </table>
+          </div>
+          <div class="empty" id="referral-empty" hidden>No referrals in this view yet.</div>
+        </section>
+
+        <section class="dash-section" id="tab-sites" role="tabpanel" hidden>
+          <div class="section-head">
+            <div>
+              <h1>Managed sites</h1>
+              <p>Create a site for a parent who prefers to hand off the work. We always ask them first.</p>
+            </div>
+            <button class="btn btn-sm" type="button" id="open-consent">Create site for a parent</button>
+          </div>
+
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Child</th>
+                  <th>Parent</th>
+                  <th>Status</th>
+                  <th>Access until</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="site-list"></tbody>
+            </table>
+          </div>
+          <div class="empty" id="site-empty" hidden>No managed sites yet.</div>
+
+          <div class="panel">
+            <h2>Consent requests</h2>
+            <p class="muted">
+              A request only becomes a site after the parent shares the 6-digit code or approves the link.
+            </p>
+            <div class="table-scroll" style="margin-top: 12px">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Requested</th>
+                    <th>Child</th>
+                    <th>Parent phone</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="consent-list"></tbody>
+              </table>
+            </div>
+            <div class="empty" id="consent-empty" hidden>No consent requests yet.</div>
+          </div>
+        </section>
+
+        <section class="dash-section" id="tab-earnings" role="tabpanel" hidden>
+          <div class="section-head">
+            <div>
+              <h1>Earnings &amp; payouts</h1>
+              <p>Commission becomes payable after the hold period, then you can request a payout.</p>
+            </div>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-card">
+              <span>Available now</span>
+              <strong id="earn-available">₹0</strong>
+              <small>Ready to request</small>
+            </div>
+            <div class="stat-card">
+              <span>On hold</span>
+              <strong id="earn-held">₹0</strong>
+              <small>Inside the hold period</small>
+            </div>
+            <div class="stat-card">
+              <span>In payouts</span>
+              <strong id="earn-requested">₹0</strong>
+              <small>Requested or approved</small>
+            </div>
+            <div class="stat-card">
+              <span>Lifetime</span>
+              <strong id="earn-lifetime">₹0</strong>
+              <small>All commission earned</small>
+            </div>
+          </div>
+
+          <div class="split-grid">
+            <div class="panel">
+              <h2>Request a payout</h2>
+              <p class="muted" id="payout-note">Minimum request ₹1,000.</p>
+              <form id="payout-form" novalidate>
+                <div class="form-stack" style="margin-top: 12px">
+                  <label class="field">
+                    <span>Amount (₹)</span>
+                    <input name="amount" inputmode="decimal" readonly />
+                  </label>
+                  <label class="field">
+                    <span>Note for the finance team (optional)</span>
+                    <input name="note" maxlength="300" />
+                  </label>
+                  <label class="terms">
+                    <input type="checkbox" name="confirm" required />
+                    <span>I confirm the payout account on file is correct for this payout.</span>
+                  </label>
+                  <p class="form-error" id="payout-error" role="alert"></p>
+                  <button class="btn" type="submit" id="payout-submit">Request payout</button>
+                </div>
+              </form>
+            </div>
+            <div class="panel">
+              <h2>Payout history</h2>
+              <div class="list-rows" id="payout-list"></div>
+              <div class="empty" id="payout-empty" hidden>No payouts requested yet.</div>
+              <div class="consent-box" id="payout-account-summary" style="margin-top: 14px"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h2>Commission ledger</h2>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Order</th>
+                    <th>Site</th>
+                    <th class="num">Paid</th>
+                    <th class="num">Commission</th>
+                    <th>Status</th>
+                    <th>Payable from</th>
+                  </tr>
+                </thead>
+                <tbody id="commission-list"></tbody>
+              </table>
+            </div>
+            <div class="empty" id="commission-empty" hidden>No commission yet.</div>
+          </div>
+        </section>
+
+        <section class="dash-section" id="tab-settings" role="tabpanel" hidden>
+          <div class="section-head">
+            <div>
+              <h1>Settings</h1>
+              <p>Keep your business details and payout account current.</p>
+            </div>
+          </div>
+          <div class="split-grid">
+            <div class="panel">
+              <h2>Business profile</h2>
+              <form id="profile-form" novalidate>
+                <div class="form-stack">
+                  <label class="field">
+                    <span>Business name</span>
+                    <input name="businessName" maxlength="120" required />
+                  </label>
+                  <label class="field">
+                    <span>Contact name</span>
+                    <input name="contactName" maxlength="120" required />
+                  </label>
+                  <div class="grid-2">
+                    <label class="field">
+                      <span>Phone</span>
+                      <input name="phone" maxlength="14" required />
+                    </label>
+                    <label class="field">
+                      <span>Business type</span>
+                      <select name="businessType" required>
+                        <option value="party_organizer">Party organizer</option>
+                        <option value="restaurant">Restaurant</option>
+                        <option value="venue">Event venue</option>
+                        <option value="referral_agent">Referral agent</option>
+                        <option value="other">Other</option>
+                      </select>
+                    </label>
+                  </div>
+                  <label class="field">
+                    <span>Address</span>
+                    <input name="address" maxlength="300" required />
+                  </label>
+                  <div class="grid-2">
+                    <label class="field">
+                      <span>City</span>
+                      <input name="city" maxlength="80" required />
+                    </label>
+                    <label class="field">
+                      <span>Website</span>
+                      <input name="website" maxlength="200" />
+                    </label>
+                  </div>
+                  <p class="form-error" id="profile-error" role="alert"></p>
+                  <button class="btn" type="submit" id="profile-submit">Save profile</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="panel">
+              <h2>Payout account</h2>
+              <form id="account-form" novalidate>
+                <div class="form-stack">
+                  <label class="field">
+                    <span>Pay out to</span>
+                    <select name="method" id="account-method">
+                      <option value="upi">UPI</option>
+                      <option value="bank">Bank account</option>
+                    </select>
+                  </label>
+                  <div id="upi-fields">
+                    <label class="field">
+                      <span>UPI ID</span>
+                      <input name="upiId" maxlength="120" placeholder="business@okhdfcbank" />
+                    </label>
+                  </div>
+                  <div id="bank-fields" hidden>
+                    <label class="field">
+                      <span>Account number</span>
+                      <input name="accountNumber" maxlength="30" inputmode="numeric" />
+                    </label>
+                    <label class="field">
+                      <span>IFSC</span>
+                      <input name="ifsc" maxlength="11" placeholder="HDFC0001234" />
+                    </label>
+                  </div>
+                  <label class="field">
+                    <span>Account holder name</span>
+                    <input name="accountName" maxlength="120" required />
+                  </label>
+                  <p class="form-error" id="account-error" role="alert"></p>
+                  <button class="btn btn-soft" type="submit" id="account-submit">Save payout account</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="split-grid">
+            <div class="panel">
+              <h2>Change password</h2>
+              <form id="password-form" novalidate>
+                <div class="form-stack">
+                  <label class="field">
+                    <span>Current password</span>
+                    <input name="currentPassword" type="password" autocomplete="current-password" required />
+                  </label>
+                  <label class="field">
+                    <span>New password</span>
+                    <input name="newPassword" type="password" autocomplete="new-password" minlength="8" required />
+                  </label>
+                  <p class="form-error" id="password-error" role="alert"></p>
+                  <button class="btn btn-soft" type="submit" id="password-submit">Update password</button>
+                </div>
+              </form>
+            </div>
+            <div class="panel">
+              <h2>Commission terms</h2>
+              <div class="consent-box" id="terms-box">
+                <p>Loading your terms…</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="modal-overlay" id="consent-overlay" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="consent-title">
+        <div class="modal-head">
+          <h2 id="consent-title">Create a site for a parent</h2>
+          <button class="icon-button" id="consent-close" type="button" aria-label="Close">✕</button>
+        </div>
+
+        <form id="consent-form" novalidate>
+          <div class="modal-body">
+            <div class="form-stack">
+              <div class="consent-box">
+                <h3>Parent consent is required</h3>
+                <p>
+                  We will text the parent a 6-digit code. Nothing is created until they share the code
+                  with you or approve the link themselves.
+                </p>
+              </div>
+              <div class="grid-2">
+                <label class="field">
+                  <span>Parent's name *</span>
+                  <input name="parentName" maxlength="120" required />
+                </label>
+                <label class="field">
+                  <span>Parent's mobile *</span>
+                  <input name="parentPhone" inputmode="numeric" maxlength="10" placeholder="10 digits" required />
+                </label>
+              </div>
+              <label class="field">
+                <span>Parent's email (optional but recommended)</span>
+                <input name="parentEmail" type="email" maxlength="200" placeholder="parent@example.com" />
+                <small>Used for the site link, password and the consent email.</small>
+              </label>
+              <div class="grid-2">
+                <label class="field">
+                  <span>Child's name *</span>
+                  <input name="childName" maxlength="60" required />
+                </label>
+                <label class="field">
+                  <span>Party date</span>
+                  <input name="partyDate" type="date" />
+                </label>
+              </div>
+              <label class="field">
+                <span>Plan *</span>
+                <select name="planId" id="consent-plan" required>
+                  <option value="">Loading plans…</option>
+                </select>
+              </label>
+              <p class="form-error" id="consent-error" role="alert"></p>
+            </div>
+          </div>
+          <div class="modal-foot">
+            <button class="btn btn-ghost btn-sm" type="button" id="consent-cancel">Cancel</button>
+            <button class="btn btn-sm" type="submit" id="consent-submit">Send consent request</button>
+          </div>
+        </form>
+
+        <div id="consent-step-2" hidden>
+          <div class="modal-body">
+            <p class="muted" id="consent-sent-note">
+              We sent a consent code to the parent. Ask them to share it with you.
+            </p>
+            <div class="form-stack" style="margin-top: 12px">
+              <label class="field">
+                <span>6-digit consent code from the parent</span>
+                <input id="consent-code" inputmode="numeric" maxlength="6" placeholder="123456" />
+              </label>
+              <p class="form-error" id="consent-verify-error" role="alert"></p>
+              <div class="row-actions" style="justify-content: flex-start">
+                <button class="btn btn-soft btn-sm" type="button" id="consent-verify">Verify code</button>
+                <button class="btn btn-ghost btn-sm" type="button" id="consent-copy-link">Copy parent link</button>
+              </div>
+              <div class="consent-box" style="margin-top: 8px">
+                <h3>Consent status</h3>
+                <p id="consent-status">Waiting for the code.</p>
+              </div>
+              <div class="form-stack" id="consent-checkout" hidden>
+                <label class="field">
+                  <span>Parent's email for the site link (required to pay)</span>
+                  <input id="consent-parent-email" type="email" maxlength="200" placeholder="parent@example.com" />
+                </label>
+                <p class="form-error" id="consent-order-error" role="alert"></p>
+                <button class="btn" type="button" id="consent-create-order">Create site &amp; pay</button>
+                <p class="hint">
+                  Payment opens Cashfree. After the payment succeeds the site goes live and appears in
+                  Managed sites with 90 days of access.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="modal-foot">
+            <button class="btn btn-ghost btn-sm" type="button" id="consent-done">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="/partner/dashboard.js"></script>
+  </body>
+</html>

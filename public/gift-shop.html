@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gift shop · Little Munchkins</title>
+  <meta name="description" content="Thoughtful birthday gifts, party supplies and activity kits from independent Indian vendors, delivered to your door." />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#FFF7FB" />
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+  <link rel="preload" href="/fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/vendor/vendor.css" />
+  <link rel="stylesheet" href="/gift-shop.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">🎂</span>
+        Little Munchkins
+      </a>
+      <nav class="header-links" aria-label="Marketplace">
+        <a href="/gift-shop" aria-current="page">Gift shop</a>
+        <a href="/vendor/start">Sell with us</a>
+        <a href="/vendor/dashboard">Vendor sign in</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shop-main">
+    <div class="container" id="status-view" hidden>
+      <section class="status-view" aria-live="polite">
+        <div class="status-icon" id="status-icon" aria-hidden="true">⏳</div>
+        <h1 id="status-title">Checking your payment…</h1>
+        <p id="status-message">Please keep this page open while we confirm the order with Cashfree.</p>
+        <div id="status-spinner" class="status-spinner" aria-hidden="true"></div>
+        <div class="status-orders" id="status-orders"></div>
+        <div class="status-actions" id="status-actions"></div>
+      </section>
+    </div>
+
+    <div id="shop-view">
+      <section class="shop-hero container">
+        <div class="shop-hero-grid">
+          <div>
+            <p class="eyebrow">The Little Munchkins gift shop</p>
+            <h1>Birthday joy, sourced from small Indian makers.</h1>
+            <p class="lead">
+              Party supplies, personalised keepsakes and rainy-day activity kits — chosen so the
+              grown-ups can spend less time shopping and more time celebrating.
+            </p>
+            <div class="shop-hero-actions">
+              <a class="btn" href="#catalogue">Shop the collection</a>
+              <a class="btn btn-soft" href="/vendor/start">Become a vendor</a>
+            </div>
+            <div class="hero-badges">
+              <span class="badge badge-green">Secure Cashfree checkout</span>
+              <span class="badge">Ships across India</span>
+              <span class="badge">Independent vendors</span>
+            </div>
+          </div>
+          <aside class="hero-art" aria-label="How the gift shop works">
+            <div class="hero-art-row">
+              <span aria-hidden="true">🎈</span>
+              <span><strong>One bag, many makers</strong><small>Products from different vendors ship separately.</small></span>
+            </div>
+            <div class="hero-art-row">
+              <span aria-hidden="true">📦</span>
+              <span><strong>Tracked delivery</strong><small>Every vendor adds a courier and tracking number.</small></span>
+            </div>
+            <div class="hero-art-row">
+              <span aria-hidden="true">🔒</span>
+              <span><strong>Private by design</strong><small>Only the vendor fulfilling your order sees the address.</small></span>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <div class="shop-toolbar">
+        <div class="container">
+          <div class="toolbar-inner">
+            <div class="search-box">
+              <input id="search-input" type="search" aria-label="Search gifts" placeholder="Search gifts, kits or vendors" autocomplete="off" />
+            </div>
+            <select id="sort-select" aria-label="Sort gifts">
+              <option value="newest">Newest first</option>
+              <option value="price_asc">Price: low to high</option>
+              <option value="price_desc">Price: high to low</option>
+            </select>
+            <button class="btn cart-button" id="cart-button" type="button">
+              Bag
+              <span class="cart-count" id="cart-count">0</span>
+            </button>
+          </div>
+          <div class="category-row" id="category-row" role="group" aria-label="Filter by category"></div>
+        </div>
+      </div>
+
+      <section class="catalogue container" id="catalogue">
+        <div class="catalogue-head">
+          <div>
+            <h2>Gifts for the celebration</h2>
+            <p id="results-label">Loading the collection…</p>
+          </div>
+          <button class="btn btn-soft btn-sm" id="clear-filters" type="button" hidden>Clear filters</button>
+        </div>
+        <div class="loading-block" id="catalogue-loading">Loading gifts…</div>
+        <div class="product-grid" id="product-grid"></div>
+        <div class="empty" id="catalogue-empty" hidden>No gifts match that search yet. Try another word or category.</div>
+        <div class="pager" id="pager" hidden>
+          <button class="btn btn-soft btn-sm" id="page-prev" type="button">Previous</button>
+          <button class="btn btn-soft btn-sm" id="page-next" type="button">Next</button>
+        </div>
+      </section>
+    </div>
+
+  <footer class="shop-footer">
+    <div class="container">
+      <span>© <span id="year">2026</span> Little Munchkins · A marketplace for joyful celebrations.</span>
+      <span><a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/contact">Contact</a></span>
+    </div>
+  </footer>
+
+  <div class="overlay" id="cart-overlay" hidden>
+    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title">
+      <div class="drawer-head">
+        <h2 id="cart-title">Your gift bag</h2>
+        <button class="icon-button" id="cart-close" type="button" aria-label="Close bag">✕</button>
+      </div>
+      <div class="cart-lines" id="cart-lines"></div>
+      <div class="drawer-foot">
+        <div class="summary-line"><span>Subtotal</span><strong id="cart-subtotal">₹0</strong></div>
+        <div class="summary-line">
+          <span>Shipping</span><strong id="cart-shipping">Calculated at checkout</strong>
+        </div>
+        <div class="summary-line summary-total"><span>Total</span><strong id="cart-total">₹0</strong></div>
+        <button class="btn" id="cart-checkout" type="button">Continue to checkout</button>
+        <p class="hint" style="margin-top:10px">Each vendor ships their own items. Shipping is added once per vendor.</p>
+      </div>
+    </aside>
+  </div>
+
+  <div class="modal-overlay" id="checkout-overlay" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
+      <div class="modal-head">
+        <h2 id="checkout-title">Delivery details</h2>
+        <button class="icon-button" id="checkout-close" type="button" aria-label="Close checkout">✕</button>
+      </div>
+      <form id="checkout-form" novalidate>
+        <div class="modal-body">
+          <div class="form-stack">
+            <div class="grid-2">
+              <label class="field">
+                <span>Your name *</span>
+                <input name="name" autocomplete="name" maxlength="120" required />
+              </label>
+              <label class="field">
+                <span>Mobile number *</span>
+                <input name="phone" type="tel" autocomplete="tel" placeholder="98765 43210" required />
+              </label>
+            </div>
+            <label class="field">
+              <span>Email for the order confirmation *</span>
+              <input name="email" type="email" autocomplete="email" required />
+            </label>
+            <label class="field">
+              <span>Delivery address *</span>
+              <input name="line1" autocomplete="address-line1" maxlength="200" required />
+            </label>
+            <label class="field">
+              <span>Address line 2</span>
+              <input name="line2" autocomplete="address-line2" maxlength="200" />
+            </label>
+            <div class="grid-3">
+              <label class="field">
+                <span>City *</span>
+                <input name="city" autocomplete="address-level2" maxlength="80" required />
+              </label>
+              <label class="field">
+                <span>State *</span>
+                <input name="state" autocomplete="address-level1" maxlength="80" required />
+              </label>
+              <label class="field">
+                <span>PIN code *</span>
+                <input name="pincode" inputmode="numeric" autocomplete="postal-code" maxlength="6" required />
+              </label>
+            </div>
+            <label class="field">
+              <span>Gift note (optional)</span>
+              <textarea name="giftNote" maxlength="500" placeholder="A short message to include with the gift"></textarea>
+            </label>
+            <div class="checkout-coupon">
+              <label for="checkout-coupon">Coupon code <span class="hint-inline">(optional)</span></label>
+              <div class="checkout-coupon-row">
+                <input id="checkout-coupon" name="coupon" type="text" autocomplete="off" maxlength="20" placeholder="e.g. BIRTHDAY10" />
+                <button class="btn btn-soft btn-sm" id="checkout-coupon-apply" type="button">Apply</button>
+              </div>
+              <p class="coupon-status" id="checkout-coupon-status" role="status" aria-live="polite"></p>
+            </div>
+            <div class="summary-line">
+              <span>Items subtotal</span>
+              <strong id="checkout-subtotal">₹0</strong>
+            </div>
+            <div class="summary-line checkout-discount" id="checkout-discount-row" hidden>
+              <span>Coupon discount <span id="checkout-coupon-code"></span></span>
+              <strong id="checkout-discount">−₹0</strong>
+            </div>
+            <div class="checkout-total">
+              <span>Items total before shipping</span>
+              <span id="checkout-total">₹0</span>
+            </div>
+            <p class="hint">Shipping is added once per vendor, and the payment page shows the final amount.</p>
+            <p class="shop-error" id="checkout-error" role="alert"></p>
+            <p class="hint">
+              By continuing you agree to the <a href="/terms">terms</a>. Payments are processed by
+              Cashfree; Little Munchkins never sees your card details.
+            </p>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost btn-sm" id="checkout-back" type="button">Keep shopping</button>
+          <button class="btn" type="submit" id="checkout-submit">Pay securely</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/gift-shop.js"></script>
+</body>
+</html>
+
+  </main>

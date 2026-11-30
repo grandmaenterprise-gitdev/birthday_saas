@@ -1,0 +1,1931 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Parent Dashboard · Little Munchkins</title>
+    <style>
+      :root {
+        --ink: #2a1a30;
+        --muted: #6b5673;
+        --pink: #e9407b;
+        --pink-dark: #c32b62;
+        --pink-soft: #fff0f6;
+        --bg: #fff7fb;
+        --card: #ffffff;
+        --line: #f0dbe5;
+        --green: #12805c;
+        --amber: #a86b00;
+        --red: #b42318;
+        --radius: 18px;
+        --shadow: 0 18px 40px rgba(94, 34, 65, 0.08);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(circle at 12% 8%, rgba(255, 197, 221, 0.45), transparent 34rem),
+          radial-gradient(circle at 88% 0%, rgba(255, 226, 160, 0.35), transparent 30rem),
+          var(--bg);
+        color: var(--ink);
+        font-family: 'Segoe UI', 'Trebuchet MS', system-ui, sans-serif;
+        line-height: 1.5;
+      }
+
+      a {
+        color: var(--pink-dark);
+      }
+
+      h1,
+      h2,
+      h3 {
+        line-height: 1.2;
+        margin: 0;
+      }
+
+      h1 {
+        font-size: clamp(1.5rem, 3vw, 2rem);
+      }
+
+      h2 {
+        font-size: 1.2rem;
+        margin-bottom: 0.35rem;
+      }
+
+      h3 {
+        font-size: 1rem;
+      }
+
+      p {
+        margin: 0;
+      }
+
+      .muted {
+        color: var(--muted);
+      }
+
+      .small {
+        font-size: 0.86rem;
+      }
+
+      .mono {
+        font-family: 'Cascadia Mono', Consolas, monospace;
+        font-size: 0.86em;
+      }
+      /* ------------------------------- login ------------------------------- */
+
+      .login-view {
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 1.5rem;
+      }
+
+      .login-card {
+        width: min(26rem, 100%);
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        box-shadow: var(--shadow);
+        padding: clamp(1.5rem, 4vw, 2.25rem);
+        text-align: center;
+      }
+
+      .login-emoji {
+        font-size: 2.6rem;
+        display: block;
+        margin-bottom: 0.4rem;
+      }
+
+      .login-card p {
+        margin: 0.45rem 0 1.2rem;
+      }
+
+      .login-card .hint {
+        margin-top: 1rem;
+        font-size: 0.82rem;
+        color: var(--muted);
+      }
+
+      /* ------------------------------- shell ------------------------------- */
+
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.9rem 1.2rem;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.85rem clamp(1rem, 4vw, 2.5rem);
+        background: rgba(255, 255, 255, 0.92);
+        border-bottom: 1px solid var(--line);
+        backdrop-filter: blur(12px);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        min-width: 0;
+      }
+
+      .brand-emoji {
+        font-size: 1.7rem;
+      }
+
+      .brand strong {
+        display: block;
+        font-size: 1.02rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .brand span {
+        display: block;
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+
+      .top-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        align-items: center;
+      }
+
+      /* The site picker appears only for a number with several sites. */
+      .site-switch {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: #fff;
+        padding: 0.2rem 0.55rem 0.2rem 0.75rem;
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+
+      .site-switch[hidden] {
+        display: none;
+      }
+
+      .site-switch select {
+        border: 0;
+        background: transparent;
+        color: var(--ink);
+        font: inherit;
+        font-size: 0.82rem;
+        font-weight: 700;
+        max-width: 14rem;
+        padding: 0.25rem 0.1rem;
+        cursor: pointer;
+      }
+
+      .site-switch select:focus-visible {
+        outline: 2px solid rgba(122, 90, 248, 0.4);
+        outline-offset: 2px;
+        border-radius: 8px;
+      }
+
+      .wrap {
+        width: min(70rem, 100%);
+        margin: 0 auto;
+        padding: 1.4rem clamp(1rem, 4vw, 2.5rem) 3rem;
+      }
+
+      .status-card {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem 1.5rem;
+        align-items: center;
+        justify-content: space-between;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 1rem 1.2rem;
+        margin-bottom: 1.2rem;
+      }
+
+      .status-main {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+      }
+
+      .dot {
+        width: 0.65rem;
+        height: 0.65rem;
+        border-radius: 50%;
+        background: #b8a8bf;
+        flex: none;
+      }
+
+      .dot.is-live {
+        background: var(--green);
+        box-shadow: 0 0 0 5px rgba(18, 128, 92, 0.12);
+      }
+
+      .dot.is-warn {
+        background: var(--amber);
+        box-shadow: 0 0 0 5px rgba(168, 107, 0, 0.12);
+      }
+
+      .dot.is-off {
+        background: var(--red);
+        box-shadow: 0 0 0 5px rgba(180, 35, 24, 0.1);
+      }
+
+      .status-facts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem 1.3rem;
+        font-size: 0.82rem;
+        color: var(--muted);
+      }
+
+      .status-facts strong {
+        color: var(--ink);
+        font-weight: 600;
+      }
+
+      .publish-box {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+      }
+
+      .publish-copy {
+        font-size: 0.82rem;
+        color: var(--muted);
+        max-width: 18rem;
+      }
+
+      .switch {
+        position: relative;
+        display: inline-flex;
+        width: 3.1rem;
+        height: 1.75rem;
+        flex: none;
+      }
+
+      .switch input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        margin: 0;
+        cursor: pointer;
+        z-index: 2;
+      }
+
+      .switch-track {
+        width: 100%;
+        height: 100%;
+        border-radius: 999px;
+        background: #d8c7d0;
+        transition: background 0.18s ease;
+      }
+
+      .switch-track::after {
+        content: '';
+        position: absolute;
+        top: 0.2rem;
+        left: 0.2rem;
+        width: 1.35rem;
+        height: 1.35rem;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        transition: transform 0.18s ease;
+      }
+
+      .switch input:checked + .switch-track {
+        background: var(--green);
+      }
+
+      .switch input:checked + .switch-track::after {
+        transform: translateX(1.35rem);
+      }
+
+      .switch input:focus-visible + .switch-track {
+        outline: 3px solid rgba(233, 64, 123, 0.35);
+        outline-offset: 2px;
+      }
+      /* -------------------------------- tabs -------------------------------- */
+
+      .tab-list {
+        display: flex;
+        gap: 0.35rem;
+        overflow-x: auto;
+        padding: 0.3rem;
+        margin-bottom: 1rem;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        width: fit-content;
+        max-width: 100%;
+      }
+
+      /* Party HQ shortcut: beside the tab strip, deliberately outside the
+         tablist so keyboard users do not hear it as another tab. */
+      .tab-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+      }
+
+      .tab-row .tab-list {
+        margin-bottom: 0;
+      }
+
+      .tab-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.5rem 1rem;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: #fff;
+        color: var(--ink);
+        font-size: 0.9rem;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+
+      .tab-link:hover {
+        border-color: var(--pink);
+        color: var(--pink-dark);
+      }
+
+      .tab-btn {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font: inherit;
+        font-weight: 600;
+        font-size: 0.9rem;
+        padding: 0.5rem 1rem;
+        border-radius: 999px;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+
+      .tab-btn:hover {
+        color: var(--ink);
+      }
+
+      .tab-btn.is-active {
+        background: var(--pink-soft);
+        color: var(--pink-dark);
+      }
+
+      .tab-btn:focus-visible {
+        outline: 3px solid rgba(233, 64, 123, 0.35);
+        outline-offset: 1px;
+      }
+
+      /* -------------------------------- cards -------------------------------- */
+
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: clamp(1.1rem, 3vw, 1.6rem);
+        margin-bottom: 1.1rem;
+      }
+
+      .card-head {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1rem;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-bottom: 1rem;
+      }
+
+      .card-lede {
+        color: var(--muted);
+        font-size: 0.9rem;
+        margin-top: 0.2rem;
+        max-width: 46rem;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+        gap: 1rem;
+      }
+
+      /* Task 14E: the read-only list of birthday children. */
+      .kids-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 0.6rem;
+      }
+      .kid-line {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        padding: 0.6rem 0.8rem;
+        border: 1px dashed var(--line);
+        border-radius: 12px;
+        background: var(--card, #fff);
+      }
+      .kid-line .kid-name {
+        font-weight: 700;
+      }
+      .kid-line .kid-meta {
+        color: var(--muted, #7b6f86);
+        font-size: 0.9rem;
+      }
+      .kid-line .kid-index {
+        margin-left: auto;
+        font-size: 0.8rem;
+        color: var(--muted, #7b6f86);
+      }
+
+      .grid .span-2 {
+        grid-column: 1 / -1;
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+      }
+
+      .field > span {
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      .field .help {
+        font-size: 0.76rem;
+        color: var(--muted);
+        font-weight: 400;
+      }
+
+      input,
+      textarea,
+      select {
+        width: 100%;
+        border: 1px solid #e3cfd9;
+        border-radius: 11px;
+        background: #fff;
+        color: var(--ink);
+        font: inherit;
+        font-size: 0.92rem;
+        padding: 0.62rem 0.72rem;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      }
+
+      textarea {
+        min-height: 7rem;
+        resize: vertical;
+      }
+
+      input:focus,
+      textarea:focus,
+      select:focus {
+        outline: none;
+        border-color: var(--pink);
+        box-shadow: 0 0 0 3px rgba(233, 64, 123, 0.14);
+      }
+
+      .form-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
+        margin-top: 1.1rem;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.35rem;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        background: #fff;
+        color: var(--ink);
+        font: inherit;
+        font-weight: 600;
+        font-size: 0.86rem;
+        padding: 0.55rem 1rem;
+        text-decoration: none;
+        cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+      }
+
+      .btn:hover {
+        border-color: var(--line);
+        background: var(--pink-soft);
+      }
+
+      .btn:active {
+        transform: translateY(1px);
+      }
+
+      .btn:disabled {
+        opacity: 0.6;
+        cursor: progress;
+      }
+
+      .btn:focus-visible {
+        outline: 3px solid rgba(233, 64, 123, 0.35);
+        outline-offset: 1px;
+      }
+
+      .btn-primary {
+        background: var(--pink);
+        border-color: var(--pink);
+        color: #fff;
+      }
+
+      .btn-primary:hover {
+        background: var(--pink-dark);
+        border-color: var(--pink-dark);
+      }
+
+      .btn-quiet {
+        background: transparent;
+        border-color: var(--line);
+      }
+
+      .btn-danger {
+        color: var(--red);
+        border-color: #f1c9c5;
+        background: #fff;
+      }
+
+      .btn-danger:hover {
+        background: #fff3f2;
+        border-color: #e6a8a2;
+      }
+
+      .link-btn {
+        border: 0;
+        background: none;
+        color: var(--pink-dark);
+        font: inherit;
+        font-size: 0.82rem;
+        font-weight: 600;
+        padding: 0;
+        cursor: pointer;
+        text-decoration: underline;
+      }
+
+      .error {
+        min-height: 1.1rem;
+        font-size: 0.84rem;
+        color: var(--red);
+        margin: 0.5rem 0 0;
+      }
+
+      .success {
+        font-size: 0.86rem;
+        color: var(--green);
+        margin: 0.5rem 0 0;
+      }
+
+      .hint-box {
+        border: 1px dashed var(--line);
+        border-radius: 13px;
+        background: #fffafc;
+        padding: 0.75rem 0.9rem;
+        font-size: 0.84rem;
+        color: var(--muted);
+        margin-top: 1rem;
+      }
+
+      .hint-box strong {
+        color: var(--ink);
+      }
+      /* -------------------------------- drive -------------------------------- */
+
+      .drive-current {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1rem;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.85rem 1rem;
+        border-radius: 13px;
+        background: var(--pink-soft);
+        margin-bottom: 1rem;
+        font-size: 0.9rem;
+      }
+
+      .drive-current strong {
+        display: block;
+      }
+
+      .drive-current span {
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+
+      /* ------------------------------ media library --------------------------- */
+
+      .media-field {
+        margin-bottom: 0.35rem;
+      }
+
+      .media-preview {
+        margin-top: 1rem;
+        padding: 0.9rem;
+        border: 1px solid var(--line);
+        border-radius: 15px;
+        background: #fffafc;
+      }
+
+      .media-thumbs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.55rem;
+        min-height: 4.8rem;
+      }
+
+      .media-thumbs img,
+      .media-thumb-empty {
+        width: 5.4rem;
+        height: 5.4rem;
+        border-radius: 12px;
+        object-fit: cover;
+        display: block;
+        background: linear-gradient(135deg, #ffe4ee, #ece8ff);
+      }
+
+      .media-thumb-empty {
+        display: grid;
+        place-items: center;
+        color: var(--muted);
+        font-size: 1.3rem;
+      }
+
+      .media-summary {
+        margin: 0.7rem 0 0;
+        font-weight: 600;
+        font-size: 0.88rem;
+      }
+
+      .media-summary.is-warning {
+        color: var(--amber);
+      }
+
+      .media-summary.is-error {
+        color: var(--red);
+      }
+
+      .media-preview-note {
+        margin: 0.3rem 0 0;
+        color: var(--muted);
+        font-size: 0.78rem;
+        line-height: 1.45;
+      }
+
+      .media-divider {
+        border: 0;
+        border-top: 1px solid var(--line);
+        margin: 1.15rem 0;
+      }
+
+      .media-status {
+        min-height: 1.1rem;
+        margin: 0.7rem 0 0;
+        color: var(--muted);
+        font-size: 0.82rem;
+      }
+
+      .media-status.is-ok {
+        color: var(--green);
+      }
+
+      .media-status.is-error {
+        color: var(--red);
+      }
+
+      .media-actions {
+        margin-top: 0.85rem;
+      }
+
+      .media-actions .btn {
+        flex: 1 1 10rem;
+      }
+
+      @media (max-width: 640px) {
+        .media-thumbs img,
+        .media-thumb-empty {
+          width: 4.6rem;
+          height: 4.6rem;
+        }
+
+        .media-actions {
+          display: grid;
+          grid-template-columns: 1fr;
+        }
+
+        .media-actions .btn,
+        #media-test {
+          width: 100%;
+        }
+
+        #media-test {
+          justify-content: center;
+        }
+      }
+
+      /* -------------------------------- guests ------------------------------- */
+
+      .counts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        margin-bottom: 1rem;
+      }
+
+      .count-pill {
+        min-width: 6.5rem;
+        padding: 0.55rem 0.85rem;
+        border-radius: 13px;
+        background: #fffafc;
+        border: 1px solid var(--line);
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+
+      .count-pill strong {
+        display: block;
+        font-size: 1.25rem;
+        color: var(--ink);
+        line-height: 1.2;
+      }
+
+      .table-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--line);
+        border-radius: 13px;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.86rem;
+        min-width: 34rem;
+      }
+
+      th,
+      td {
+        text-align: left;
+        padding: 0.65rem 0.8rem;
+        border-bottom: 1px solid #f6e9ef;
+        vertical-align: middle;
+      }
+
+      th {
+        background: #fffafc;
+        color: var(--muted);
+        font-size: 0.74rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+
+      tbody tr:last-child td {
+        border-bottom: 0;
+      }
+
+      .guest-name {
+        font-weight: 600;
+      }
+
+      .guest-extra {
+        color: var(--muted);
+        font-size: 0.76rem;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 0.2rem 0.55rem;
+      }
+
+      .badge-invited {
+        background: #e8f7f0;
+        color: var(--green);
+      }
+
+      .badge-pending {
+        background: #fff4dd;
+        color: var(--amber);
+      }
+
+      .badge-plan {
+        background: var(--pink-soft);
+        color: var(--pink-dark);
+      }
+
+      .row-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        justify-content: flex-end;
+      }
+
+      .empty {
+        padding: 1.2rem;
+        text-align: center;
+        color: var(--muted);
+        font-size: 0.88rem;
+      }
+
+      /* -------------------------------- admin -------------------------------- */
+
+      .facts {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+        gap: 0.9rem;
+        margin: 0;
+      }
+
+      .facts div {
+        padding: 0.7rem 0.85rem;
+        border-radius: 12px;
+        background: #fffafc;
+        border: 1px solid var(--line);
+      }
+
+      .facts dt {
+        font-size: 0.73rem;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+
+      .facts dd {
+        margin: 0.2rem 0 0;
+        font-size: 0.9rem;
+        font-weight: 600;
+        word-break: break-word;
+      }
+
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 0.85rem;
+      }
+
+      /* -------------------------------- themes ------------------------------- */
+
+      .theme-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+        gap: 0.85rem;
+      }
+
+      .theme-card {
+        position: relative;
+        padding: 0.42rem;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: var(--card);
+        color: var(--ink);
+        text-align: left;
+        font: inherit;
+        cursor: pointer;
+        transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+      }
+
+      .theme-card:hover {
+        transform: translateY(-2px);
+        border-color: #e9b9cb;
+      }
+
+      .theme-card.is-selected {
+        border-color: var(--pink);
+        box-shadow: 0 0 0 3px rgba(233, 64, 123, 0.18);
+      }
+
+      .theme-card:focus-visible {
+        outline: 3px solid rgba(233, 64, 123, 0.35);
+        outline-offset: 2px;
+      }
+
+      .theme-preview {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        gap: 0.18rem;
+        height: 7.6rem;
+        padding: 0.7rem;
+        border-radius: 13px;
+        overflow: hidden;
+      }
+
+      .theme-preview small {
+        font-size: 0.6rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        opacity: 0.82;
+      }
+
+      .theme-preview strong {
+        font-size: 1rem;
+        line-height: 1.1;
+      }
+
+      .theme-preview i {
+        display: block;
+        width: 58%;
+        height: 4px;
+        border-radius: 99px;
+        background: currentColor;
+        opacity: 0.28;
+      }
+
+      .theme-preview-little-star {
+        background: radial-gradient(circle at 82% 18%, #f9dc5c 0 2px, transparent 3px),
+          radial-gradient(circle at 18% 28%, #f9dc5c 0 1px, transparent 2px), #1a1b41;
+        color: #f9dc5c;
+        font-family: 'Playfair Display', Georgia, serif;
+      }
+
+      .theme-preview-happy-cloud {
+        background: linear-gradient(135deg, #a0c4ff 0%, #d8e8ff 55%, #caffbf 100%);
+        color: #253653;
+        font-family: 'Trebuchet MS', sans-serif;
+      }
+
+      .theme-preview-confetti-pop {
+        background: linear-gradient(115deg, transparent 42%, rgba(255, 190, 11, 0.9) 42% 46%, transparent 46%),
+          linear-gradient(65deg, transparent 62%, rgba(131, 56, 236, 0.7) 62% 66%, transparent 66%), #ff006e;
+        color: #fff;
+        font-family: 'Trebuchet MS', sans-serif;
+      }
+
+      .theme-preview-once-upon-time {
+        background: radial-gradient(circle at 80% 14%, rgba(229, 178, 153, 0.55), transparent 35%), #7209b7;
+        color: #ffe9f2;
+        font-family: Georgia, serif;
+        font-style: italic;
+      }
+
+      .theme-preview-mission-space {
+        background: radial-gradient(circle at 16% 22%, #d3d3d3 0 1px, transparent 2px),
+          radial-gradient(circle at 72% 34%, #d3d3d3 0 1px, transparent 2px),
+          radial-gradient(ellipse at 50% 110%, #ff9100, transparent 62%), #0b090a;
+        color: #d3d3d3;
+        font-family: 'Consolas', monospace;
+      }
+
+      .theme-preview-jurassic-party {
+        background: linear-gradient(160deg, #2a9d8f 0%, #4cb5a5 52%, #e9c46a 100%);
+        color: #143d36;
+        font-family: 'Trebuchet MS', sans-serif;
+      }
+
+      .theme-card-body {
+        display: block;
+        padding: 0.55rem 0.45rem 0.35rem;
+      }
+
+      .theme-card-body strong {
+        display: block;
+        font-size: 0.9rem;
+      }
+
+      .theme-card-body span {
+        display: block;
+        margin-top: 0.15rem;
+        color: var(--muted);
+        font-size: 0.72rem;
+        line-height: 1.35;
+      }
+
+      .theme-card-check {
+        position: absolute;
+        top: 0.7rem;
+        right: 0.7rem;
+        display: grid;
+        place-items: center;
+        width: 1.45rem;
+        height: 1.45rem;
+        border-radius: 50%;
+        background: #fff;
+        color: var(--pink-dark);
+        font-size: 0.8rem;
+        font-weight: 700;
+        box-shadow: 0 2px 8px rgba(42, 26, 48, 0.18);
+        opacity: 0;
+        transform: scale(0.7);
+        transition: opacity 0.15s ease, transform 0.15s ease;
+      }
+
+      .theme-card.is-selected .theme-card-check {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      .ai-theme-box {
+        margin-top: 1.1rem;
+        padding: 1rem 1.05rem 1.1rem;
+        border: 1px dashed #e9b9cb;
+        border-radius: 16px;
+        background: linear-gradient(135deg, rgba(255, 240, 246, 0.85), rgba(247, 244, 255, 0.85));
+      }
+
+      .ai-theme-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.6rem;
+        margin-bottom: 0.7rem;
+      }
+
+      .ai-theme-head h3 {
+        margin: 0 0 0.2rem;
+        font-size: 1rem;
+      }
+
+      .ai-theme-head p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+
+      .ai-theme-price {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.3rem 0.7rem;
+        border-radius: 999px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        font-size: 0.78rem;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+
+      .ai-theme-list {
+        display: grid;
+        gap: 0.55rem;
+        margin-top: 0.9rem;
+      }
+
+      .ai-theme-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.6rem;
+        padding: 0.6rem 0.7rem;
+        border-radius: 12px;
+        background: var(--card);
+        border: 1px solid var(--line);
+      }
+
+      .ai-theme-swatch {
+        width: 2rem;
+        height: 2rem;
+        border-radius: 9px;
+        flex: none;
+        border: 1px solid rgba(42, 26, 48, 0.08);
+      }
+
+      .ai-theme-row strong {
+        display: block;
+        font-size: 0.84rem;
+      }
+
+      .ai-theme-row .ai-theme-meta {
+        color: var(--muted);
+        font-size: 0.72rem;
+      }
+
+      .ai-theme-status {
+        margin-left: auto;
+        font-size: 0.74rem;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+
+      .ai-theme-status.is-pending { color: var(--amber); }
+      .ai-theme-status.is-approved { color: var(--green); }
+      .ai-theme-status.is-rejected { color: var(--red); }
+
+      /* ----------------------------- custom domain ---------------------------- */
+
+      .domain-summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+
+      .domain-summary h3 {
+        margin: 0.35rem 0 0.25rem;
+        font-size: 1.1rem;
+        word-break: break-word;
+      }
+
+      .domain-summary p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.86rem;
+      }
+
+      .domain-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.22rem 0.65rem;
+        border-radius: 999px;
+        background: #f1e9ee;
+        color: var(--muted);
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .domain-pill.is-pending { background: #fff3d6; color: #8a5a2b; }
+      .domain-pill.is-verified { background: #e6f0ff; color: #2b6cb0; }
+      .domain-pill.is-failed { background: #ffe8e8; color: #b42318; }
+      .domain-pill.is-active { background: #e2f6ec; color: #227a50; }
+
+      .domain-error {
+        margin-top: 0.75rem;
+      }
+
+      .domain-dns,
+      .domain-live {
+        margin-top: 1rem;
+        padding: 0.9rem 1rem;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: #fffafd;
+      }
+
+      .domain-dns-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-bottom: 0.5rem;
+      }
+
+      .domain-dns-row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.5rem;
+        padding: 0.45rem 0;
+        border-top: 1px solid #f2e6ec;
+        font-size: 0.84rem;
+      }
+
+      .domain-dns-row span {
+        color: var(--muted);
+      }
+
+      .domain-dns-row strong {
+        word-break: break-all;
+        text-align: right;
+      }
+
+      .domain-live {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        font-size: 0.86rem;
+      }
+
+      .domain-live span {
+        color: var(--muted);
+      }
+
+      .domain-form {
+        margin-top: 1rem;
+      }
+
+      /* -------------------------------- toast -------------------------------- */
+
+      .toast {
+        position: fixed;
+        left: 50%;
+        bottom: 1.25rem;
+        transform: translateX(-50%);
+        z-index: 50;
+        max-width: min(32rem, calc(100vw - 2rem));
+        padding: 0.7rem 1rem;
+        border-radius: 12px;
+        background: var(--ink);
+        color: #fff;
+        font-size: 0.86rem;
+        box-shadow: 0 12px 30px rgba(42, 26, 48, 0.28);
+      }
+
+      .toast.is-error {
+        background: var(--red);
+      }
+
+      footer {
+        text-align: center;
+        padding: 0 1rem 2rem;
+        color: var(--muted);
+        font-size: 0.78rem;
+      }
+
+      @media (max-width: 640px) {
+        .top-actions {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          width: 100%;
+        }
+
+        .top-actions .btn,
+        .top-actions .link-btn {
+          width: 100%;
+        }
+
+        .top-actions .site-switch {
+          grid-column: 1 / -1;
+          justify-content: space-between;
+        }
+
+        .site-switch select {
+          max-width: 60%;
+        }
+
+        .status-card {
+          align-items: flex-start;
+        }
+
+        .publish-box {
+          width: 100%;
+          justify-content: space-between;
+        }
+
+        .publish-copy {
+          max-width: none;
+        }
+
+        .tab-list {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          width: 100%;
+          overflow: visible;
+          border-radius: 18px;
+        }
+
+        .tab-btn {
+          padding: 0.6rem 0.5rem;
+        }
+
+        .row-actions {
+          justify-content: flex-start;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ------------------------------- login ------------------------------- -->
+    <section class="login-view" id="login-view">
+      <div class="login-card">
+        <span class="login-emoji" aria-hidden="true">🎈</span>
+        <h1 id="login-title">Your birthday site</h1>
+        <p class="muted small">
+          Sign in with the password from your welcome message to edit the party details, photos and guest list.
+        </p>
+        <form id="login-form" novalidate>
+          <label class="field" style="text-align: left">
+            <span>Parent password</span>
+            <input
+              id="login-password"
+              type="password"
+              name="password"
+              autocomplete="current-password"
+              placeholder="••••••••"
+              required
+            />
+          </label>
+          <p class="error" id="login-error" role="alert" aria-live="polite"></p>
+          <button class="btn btn-primary" id="login-submit" type="submit" style="width: 100%">Sign in</button>
+        </form>
+        <p class="hint">
+          Forgot your password? Reply to your welcome email or contact the party host.<br />
+          <a id="login-site-link" href="/">← Back to the invitation</a>
+        </p>
+      </div>
+    </section>
+
+    <!-- ------------------------------- shell ------------------------------- -->
+    <div id="app-view" hidden>
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-emoji" aria-hidden="true">🎈</span>
+          <div>
+            <strong id="brand-title">Birthday dashboard</strong>
+            <span id="brand-sub">Loading…</span>
+          </div>
+        </div>
+        <div class="top-actions">
+          <!-- Only rendered when the signed-in number owns more than one site:
+               picking one opens `/admin?site=<slug>` for that site. -->
+          <label class="site-switch" id="site-switch" hidden>
+            <span>Site</span>
+            <select id="site-switch-select" aria-label="Choose which site to manage"></select>
+          </label>
+          <a class="btn btn-quiet" id="add-site-link" href="/start">+ New site</a>
+          <a class="btn btn-quiet" id="site-link" href="/" target="_blank" rel="noopener">Visit site ↗</a>
+          <button class="btn btn-quiet" id="copy-link" type="button">Copy link</button>
+          <a class="btn btn-primary" id="preview-link" href="/" target="_blank" rel="noopener">Preview Site ↗</a>
+          <button class="link-btn" id="logout" type="button">Sign out</button>
+        </div>
+      </header>
+
+      <main class="wrap">
+        <section class="status-card" aria-label="Site status">
+          <div class="status-main">
+            <span class="dot" id="status-dot" aria-hidden="true"></span>
+            <div>
+              <strong id="status-text">Loading…</strong>
+              <div class="status-facts">
+                <span>Plan: <strong id="status-plan">—</strong></span>
+                <span>Renews / expires: <strong id="status-expiry">—</strong></span>
+              </div>
+            </div>
+          </div>
+          <div class="publish-box">
+            <p class="publish-copy" id="publish-copy">Your invitation is live.</p>
+            <label class="switch" title="Publish or hide the invitation">
+              <input id="publish-toggle" type="checkbox" role="switch" aria-label="Invitation is published" />
+              <span class="switch-track" aria-hidden="true"></span>
+            </label>
+          </div>
+        </section>
+
+        <div class="tab-row">
+          <nav class="tab-list" role="tablist" aria-label="Dashboard sections">
+            <button class="tab-btn is-active" type="button" role="tab" id="details-tab" aria-selected="true" data-tab="details" aria-controls="panel-details">
+              ✏️ Details
+            </button>
+            <button class="tab-btn" type="button" role="tab" id="theme-tab" aria-selected="false" data-tab="theme" aria-controls="panel-theme">
+              🎨 Theme
+            </button>
+            <button class="tab-btn" type="button" role="tab" id="domain-tab" aria-selected="false" data-tab="domain" aria-controls="panel-domain" hidden>
+              🌐 Domain
+            </button>
+            <button class="tab-btn" type="button" role="tab" id="media-tab" aria-selected="false" data-tab="media" aria-controls="panel-media">
+              📷 Photos &amp; videos
+            </button>
+            <button class="tab-btn" type="button" role="tab" id="guests-tab" aria-selected="false" data-tab="guests" aria-controls="panel-guests">
+              👥 Guests
+            </button>
+            <button class="tab-btn" type="button" role="tab" id="admin-tab" aria-selected="false" data-tab="admin" aria-controls="panel-admin">
+              ⚙️ Admin
+            </button>
+            <button class="tab-btn" type="button" role="tab" id="partners-tab" aria-selected="false" data-tab="partners" aria-controls="panel-partners">
+              🤝 Partners
+            </button>
+          </nav>
+          <a class="tab-link" id="party-hq-link" href="/admin/party#overview">🎛 Party HQ ↗</a>
+        </div>
+
+        <!-- ------------------------------ details ------------------------------ -->
+        <section id="panel-details" data-panel="details" role="tabpanel" aria-labelledby="details-tab">
+          <div class="card" id="kids-card" hidden>
+            <div class="card-head">
+              <div>
+                <h2>Birthday children</h2>
+                <p class="card-lede">Every child this site celebrates. The invitation shows one card per child.</p>
+              </div>
+            </div>
+            <ul class="kids-list" id="kids-list"></ul>
+          </div>
+
+          <form class="card" id="details-form" novalidate>
+            <div class="card-head">
+              <div>
+                <h2>Child &amp; event</h2>
+                <p class="card-lede">This is what guests see on the invitation — names, date, venue and directions.</p>
+              </div>
+            </div>
+
+            <div class="grid">
+              <label class="field">
+                <span>Birthday child's name</span>
+                <input id="details-child-name" name="childName" type="text" maxlength="60" required />
+              </label>
+              <label class="field">
+                <span>Turning age <span class="help">(optional)</span></span>
+                <input id="details-turning" name="turningAge" type="number" min="1" max="99" inputmode="numeric" />
+              </label>
+              <label class="field">
+                <span>Party date &amp; time</span>
+                <input id="details-party-date" name="partyDate" type="datetime-local" required />
+              </label>
+              <label class="field span-2">
+                <span>Message to guests</span>
+                <textarea
+                  id="details-description"
+                  name="eventDescription"
+                  maxlength="600"
+                  placeholder="Cake, balloons and a whole lot of giggles — we would love for you to be there."
+                ></textarea>
+              </label>
+              <label class="field">
+                <span>Venue name</span>
+                <input id="details-venue-name" name="venueName" type="text" maxlength="120" required />
+              </label>
+              <label class="field">
+                <span>Venue address</span>
+                <input id="details-venue-address" name="venueAddress" type="text" maxlength="240" required />
+              </label>
+              <label class="field span-2">
+                <span>Google Maps link <span class="help">(optional)</span></span>
+                <input
+                  id="details-map-link"
+                  name="mapLink"
+                  type="url"
+                  maxlength="600"
+                  placeholder="https://maps.app.goo.gl/…"
+                />
+                <span class="help">Open the venue in Google Maps → Share → Copy link → paste it here.</span>
+              </label>
+            </div>
+
+            <p class="error" id="details-error" role="alert" aria-live="polite"></p>
+            <div class="form-actions">
+              <button class="btn btn-primary" id="details-submit" type="submit">Save details</button>
+              <span class="muted small" id="details-saved"></span>
+            </div>
+            <div class="hint-box" id="details-locked" hidden>
+              This is the original Little Munchkins site. Its content is managed from the full admin page instead.
+            </div>
+          </form>
+        </section>
+
+        <!-- ------------------------------- theme ------------------------------- -->
+        <section id="panel-theme" data-panel="theme" role="tabpanel" aria-labelledby="theme-tab" hidden>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Pick a theme</h2>
+                <p class="card-lede">
+                  Choose the look guests see. Every theme changes colours, fonts and small decorations; your photos,
+                  names and guest list stay exactly where they are.
+                </p>
+              </div>
+            </div>
+
+            <div class="theme-grid" id="theme-grid" role="group" aria-label="Available themes">
+              <button class="theme-card" type="button" data-theme="little-star" aria-pressed="false">
+                <span class="theme-preview theme-preview-little-star" aria-hidden="true">
+                  <small>You're invited</small>
+                  <strong>Little Star</strong>
+                  <i></i>
+                </span>
+                <span class="theme-card-body">
+                  <strong>Little Star</strong>
+                  <span>Navy, gold &amp; white · Playfair + Inter</span>
+                </span>
+                <span class="theme-card-check" aria-hidden="true">✓</span>
+              </button>
+
+              <button class="theme-card" type="button" data-theme="happy-cloud" aria-pressed="false">
+                <span class="theme-preview theme-preview-happy-cloud" aria-hidden="true">
+                  <small>You're invited</small>
+                  <strong>Happy Cloud</strong>
+                  <i></i>
+                </span>
+                <span class="theme-card-body">
+                  <strong>Happy Cloud</strong>
+                  <span>Sky, peach &amp; mint · Fredoka + Nunito</span>
+                </span>
+                <span class="theme-card-check" aria-hidden="true">✓</span>
+              </button>
+
+              <button class="theme-card" type="button" data-theme="confetti-pop" aria-pressed="false">
+                <span class="theme-preview theme-preview-confetti-pop" aria-hidden="true">
+                  <small>You're invited</small>
+                  <strong>Confetti Pop</strong>
+                  <i></i>
+                </span>
+                <span class="theme-card-body">
+                  <strong>Confetti Pop</strong>
+                  <span>Hot pink, yellow &amp; purple · Bricolage + DM Sans</span>
+                </span>
+                <span class="theme-card-check" aria-hidden="true">✓</span>
+              </button>
+
+              <button class="theme-card" type="button" data-theme="once-upon-time" aria-pressed="false">
+                <span class="theme-preview theme-preview-once-upon-time" aria-hidden="true">
+                  <small>You're invited</small>
+                  <strong>Once Upon a Time</strong>
+                  <i></i>
+                </span>
+                <span class="theme-card-body">
+                  <strong>Once Upon a Time</strong>
+                  <span>Royal purple, blush &amp; rose gold · Cormorant + Lora</span>
+                </span>
+                <span class="theme-card-check" aria-hidden="true">✓</span>
+              </button>
+
+              <button class="theme-card" type="button" data-theme="mission-space" aria-pressed="false">
+                <span class="theme-preview theme-preview-mission-space" aria-hidden="true">
+                  <small>Mission control</small>
+                  <strong>Mission Space</strong>
+                  <i></i>
+                </span>
+                <span class="theme-card-body">
+                  <strong>Mission Space</strong>
+                  <span>Black, rocket orange &amp; silver · Orbitron + Space Mono</span>
+                </span>
+                <span class="theme-card-check" aria-hidden="true">✓</span>
+              </button>
+
+              <button class="theme-card" type="button" data-theme="jurassic-party" aria-pressed="false">
+                <span class="theme-preview theme-preview-jurassic-party" aria-hidden="true">
+                  <small>You're invited</small>
+                  <strong>Jurassic Party</strong>
+                  <i></i>
+                </span>
+                <span class="theme-card-body">
+                  <strong>Jurassic Party</strong>
+                  <span>Fern green, dino yellow &amp; volcanic · Titan One + Nunito</span>
+                </span>
+                <span class="theme-card-check" aria-hidden="true">✓</span>
+              </button>
+            </div>
+
+            <div class="theme-grid" id="theme-global-grid" role="group" aria-label="AI catalogue themes" hidden></div>
+
+            <div class="ai-theme-box" id="ai-theme-box" hidden>
+              <div class="ai-theme-head">
+                <div>
+                  <h3>✨ Create your custom theme</h3>
+                  <p>Describe the look you are dreaming of. Our team reviews every AI theme before it goes live.</p>
+                </div>
+                <span class="ai-theme-price" id="ai-theme-price">₹499 one-time</span>
+              </div>
+              <form id="ai-theme-form" class="stack">
+                <label class="field">
+                  <span>Tell us what you're dreaming of…</span>
+                  <textarea
+                    id="ai-theme-prompt"
+                    maxlength="1200"
+                    rows="3"
+                    placeholder="An underwater mermaid party with teal water, coral, bubbles and sparkles…"
+                  ></textarea>
+                </label>
+                <div class="form-actions">
+                  <button class="btn btn-primary" id="ai-theme-generate" type="submit">✨ Generate theme</button>
+                  <button class="btn btn-quiet" id="ai-theme-confirm" type="button" hidden>I've paid — check</button>
+                  <span class="muted small" id="ai-theme-note">Usually ready in under a minute.</span>
+                </div>
+              </form>
+              <p class="error" id="ai-theme-error" role="alert" aria-live="polite"></p>
+              <p class="success" id="ai-theme-status" role="status"></p>
+              <div class="ai-theme-list" id="ai-theme-list"></div>
+            </div>
+
+            <p class="error" id="theme-error" role="alert" aria-live="polite"></p>
+            <p class="success" id="theme-status" role="status"></p>
+            <div class="form-actions">
+              <button class="btn btn-primary" id="theme-submit" type="button">Save theme</button>
+              <span class="muted small">Preview the invitation after saving.</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ------------------------------ domain ------------------------------- -->
+        <section id="panel-domain" data-panel="domain" role="tabpanel" aria-labelledby="domain-tab" hidden>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>🌐 Custom domain</h2>
+                <p class="card-lede">
+                  Point a domain you own at your invitation. Add one DNS record, verify it here, and we finish the
+                  secure certificate.
+                </p>
+              </div>
+            </div>
+            <div id="domain-box"></div>
+          </div>
+        </section>
+
+        <!-- ------------------------------- media ------------------------------- -->
+        <section id="panel-media" data-panel="media" role="tabpanel" aria-labelledby="media-tab" hidden>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>📸 Photos &amp; Videos</h2>
+                <p class="card-lede">
+                  Link one shared Google Drive folder. Photos and clips inside it appear on the invitation immediately —
+                  no uploads needed.
+                </p>
+              </div>
+            </div>
+
+            <div class="drive-current" id="drive-current" hidden>
+              <div>
+                <strong id="drive-title">Linked folder</strong>
+                <span id="drive-folder">—</span>
+              </div>
+              <a class="btn btn-quiet" id="drive-open" href="#" target="_blank" rel="noopener">Open in Drive ↗</a>
+            </div>
+
+            <form id="drive-form" novalidate>
+              <label class="field media-field">
+                <span>Google Drive Folder</span>
+                <input
+                  id="drive-url"
+                  name="driveFolder"
+                  type="text"
+                  inputmode="url"
+                  autocomplete="off"
+                  spellcheck="false"
+                  maxlength="600"
+                  placeholder="https://drive.google.com/drive/folders/…"
+                />
+                <span class="help">
+                  Share this folder as <strong>“Anyone with the link can view”</strong> to make it work.
+                </span>
+              </label>
+              <p class="error" id="media-folder-error" role="alert" aria-live="polite"></p>
+
+              <div class="form-actions">
+                <button class="btn btn-quiet" id="media-test" type="button" disabled>🧪 Test Connection &amp; Preview</button>
+              </div>
+
+              <div class="media-preview" id="media-preview" hidden>
+                <div class="media-thumbs" id="media-thumbnails"></div>
+                <p class="media-summary" id="media-counts" role="status" aria-live="polite"></p>
+                <p class="media-preview-note" id="media-preview-note"></p>
+              </div>
+
+              <hr class="media-divider" />
+
+              <label class="field media-field">
+                <span>Intro Video <span class="help">(optional)</span></span>
+                <input
+                  id="media-intro-video"
+                  name="introVideo"
+                  type="text"
+                  inputmode="url"
+                  autocomplete="off"
+                  spellcheck="false"
+                  maxlength="800"
+                  placeholder="https://drive.google.com/file/d/…/view"
+                />
+                <span class="help">This replaces the “Watch the invite” video for your guests.</span>
+              </label>
+              <p class="error" id="media-intro-error" role="alert" aria-live="polite"></p>
+
+              <p class="media-status" id="media-status" role="status" aria-live="polite"></p>
+
+              <div class="form-actions media-actions">
+                <button class="btn btn-primary" id="drive-submit" type="submit" disabled>Save Changes</button>
+                <button class="btn btn-danger" id="media-remove" type="button" disabled>Remove Media</button>
+              </div>
+            </form>
+
+            <div class="hint-box">
+              <strong>Make it visible to guests:</strong> in Google Drive, right-click the folder → Share → General
+              access → <span class="mono">Anyone with the link</span> → Viewer. Private folders cannot be shown on the
+              invitation.
+            </div>
+          </div>
+        </section>
+
+        <!-- ------------------------------- guests ------------------------------ -->
+        <section id="panel-guests" data-panel="guests" role="tabpanel" aria-labelledby="guests-tab" hidden>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Guest list</h2>
+                <p class="card-lede">
+                  Only numbers on this list can sign in. Mark someone “Invited” once you have sent their link, or leave
+                  them “Pending” while you prepare it.
+                </p>
+              </div>
+            </div>
+
+            <div class="counts">
+              <div class="count-pill">Total<strong id="guests-total">0</strong></div>
+              <div class="count-pill">Invited<strong id="guests-invited">0</strong></div>
+              <div class="count-pill">Pending<strong id="guests-pending">0</strong></div>
+              <div class="count-pill">Limit<strong id="guests-limit">—</strong></div>
+            </div>
+
+            <form id="guest-form" novalidate>
+              <div class="grid">
+                <label class="field">
+                  <span>Guest name</span>
+                  <input
+                    id="guest-name"
+                    name="name"
+                    type="text"
+                    maxlength="80"
+                    autocomplete="off"
+                    placeholder="Aunt Meera"
+                  />
+                </label>
+                <label class="field">
+                  <span>Mobile number</span>
+                  <input
+                    id="guest-phone"
+                    name="phone"
+                    type="tel"
+                    inputmode="tel"
+                    autocomplete="off"
+                    placeholder="+91 98765 43210"
+                    required
+                  />
+                </label>
+                <label class="field">
+                  <span>Status</span>
+                  <select id="guest-status" name="status">
+                    <option value="pending" selected>Pending — not sent yet</option>
+                    <option value="invited">Invited — link sent</option>
+                  </select>
+                </label>
+              </div>
+              <p class="error" id="guest-error" role="alert" aria-live="polite"></p>
+              <div class="form-actions">
+                <button class="btn btn-primary" id="guest-submit" type="submit">Add guest</button>
+                <span class="small muted">Numbers can include spaces and +91.</span>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>Everyone invited</h3>
+                <p class="card-lede" id="guests-note">Sign in codes are sent by the host.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Guest</th>
+                    <th scope="col">Number</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" style="text-align: right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="guest-rows"></tbody>
+              </table>
+            </div>
+            <p class="empty" id="guest-empty" hidden>No guests yet — add the first number above.</p>
+          </div>
+        </section>
+
+        <!-- ------------------------------- admin ------------------------------- -->
+        <section id="panel-admin" data-panel="admin" role="tabpanel" aria-labelledby="admin-tab" hidden>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Your plan</h2>
+                <p class="card-lede">What you bought and when it runs out. Contact the host to renew or change plan.</p>
+              </div>
+            </div>
+            <dl class="facts">
+              <div>
+                <dt>Plan</dt>
+                <dd id="admin-plan">—</dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd id="admin-status">—</dd>
+              </div>
+              <div>
+                <dt>Expires</dt>
+                <dd id="admin-expiry">—</dd>
+              </div>
+              <div>
+                <dt>Site address</dt>
+                <dd><a id="admin-site-link" href="/" target="_blank" rel="noopener">—</a></dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Change password</h2>
+                <p class="card-lede">Use at least 8 characters. You will stay signed in on this device.</p>
+              </div>
+            </div>
+            <form id="password-form" novalidate>
+              <div class="grid">
+                <label class="field">
+                  <span>New password</span>
+                  <input id="password-new" type="password" autocomplete="new-password" minlength="8" required />
+                </label>
+                <label class="field">
+                  <span>Repeat new password</span>
+                  <input id="password-confirm" type="password" autocomplete="new-password" minlength="8" required />
+                </label>
+              </div>
+              <p class="error" id="password-error" role="alert" aria-live="polite"></p>
+              <p class="success" id="password-success" role="status"></p>
+              <div class="form-actions">
+                <button class="btn btn-primary" id="password-submit" type="submit">Update password</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>More tools</h2>
+                <p class="card-lede">
+                  The full admin page has the RSVP spreadsheet, gift list, SMS budget, fonts and colours.
+                </p>
+              </div>
+            </div>
+            <div class="form-actions" style="margin-top: 0">
+              <a class="btn btn-quiet" id="admin-link" href="/admin/party" target="_blank" rel="noopener">Open full admin ↗</a>
+              <button class="btn btn-danger" id="admin-logout" type="button">Sign out of this device</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ------------------------------ partners ----------------------------- -->
+        <section id="panel-partners" data-panel="partners" role="tabpanel" aria-labelledby="partners-tab" hidden>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Partners with access</h2>
+                <p class="card-lede">
+                  A party organiser you approved can help manage this site for 90 days. You stay the
+                  owner and can remove their access at any time.
+                </p>
+              </div>
+              <button class="btn btn-quiet" id="partners-refresh" type="button">Refresh</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Business</th>
+                    <th scope="col">Contact</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Access until</th>
+                    <th scope="col" style="text-align: right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="partner-rows"></tbody>
+              </table>
+            </div>
+            <p class="empty" id="partner-empty" hidden>
+              No partner has access to this site. If an organiser offers to set it up for you, they will
+              ask for your approval first.
+            </p>
+          </div>
+        </section>
+      </main>
+
+      <footer>Little Munchkins · Parent dashboard</footer>
+    </div>
+
+    <p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
+
+    <script type="module" src="/js/dashboard.js"></script>
+  </body>
+
+</html>

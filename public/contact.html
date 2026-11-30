@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Contact Little Munchkins</title>
+  <meta name="description" content="Questions about a birthday website, payments or partnering with Little Munchkins? Talk to the team." />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#FFF7FB" />
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+  <link rel="preload" href="/fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/legal.css" />
+</head>
+<body data-content-page="contact">
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="logo" href="/"><span class="logo-mark" aria-hidden="true">🎂</span> Little Munchkins</a>
+      <a class="header-link" href="/">Back to home</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <article class="page-card">
+        <span class="eyebrow">Say hello</span>
+        <h1 data-cms="heading">We are here to help</h1>
+        <p class="updated" data-cms="intro">A real human reads every message — usually within one working day.</p>
+        <p class="response-time"><strong data-cms="responseTime">Usually within one working day</strong></p>
+
+        <div class="contact-grid">
+          <div class="contact-card">
+            <strong>General questions</strong>
+            <span><a href="mailto:hello@littlemunchkins.in" data-cms-email="email">hello@littlemunchkins.in</a></span>
+          </div>
+          <div class="contact-card">
+            <strong>Privacy or data requests</strong>
+            <span><a href="mailto:privacy@littlemunchkins.in" data-cms-email="privacyEmail">privacy@littlemunchkins.in</a></span>
+          </div>
+          <div class="contact-card">
+            <strong>Active customer support</strong>
+            <span data-cms="whatsapp">Use the WhatsApp number in your booking confirmation for party-week help.</span>
+          </div>
+          <div class="contact-card">
+            <strong>Partners and vendors</strong>
+            <span><a href="mailto:partners@littlemunchkins.in" data-cms-email="partnersEmail">partners@littlemunchkins.in</a> — tell us what you do and where you party.</span>
+          </div>
+        </div>
+
+        <h2>Before you write</h2>
+        <p>
+          Include the birthday site URL or your order reference if you have one. That helps us find your
+          account without asking for personal details by email.
+        </p>
+
+        <div class="notice" data-cms="notice">
+          We never ask for your dashboard password.
+        </div>
+
+        <h2>Send us a message</h2>
+        <form id="contact-form" class="contact-form" novalidate>
+          <div class="form-grid">
+            <label>
+              <span>Your name</span>
+              <input name="name" type="text" maxlength="120" autocomplete="name" required />
+            </label>
+            <label>
+              <span>Email</span>
+              <input name="email" type="email" maxlength="200" autocomplete="email" required />
+            </label>
+            <label>
+              <span>WhatsApp number <small>(optional)</small></span>
+              <input name="phone" type="tel" maxlength="40" autocomplete="tel" />
+            </label>
+            <label>
+              <span>Topic</span>
+              <select name="topic">
+                <option>General</option>
+                <option>Payments</option>
+                <option>Birthday site help</option>
+                <option>Privacy or data request</option>
+                <option>Partnership</option>
+              </select>
+            </label>
+            <label class="form-wide">
+              <span>Birthday site URL or order reference <small>(optional)</small></span>
+              <input name="site" type="text" maxlength="80" placeholder="e.g. aarav-turns-7" />
+            </label>
+            <label class="form-wide">
+              <span>Message</span>
+              <textarea name="message" rows="5" minlength="10" maxlength="6000" required placeholder="Tell us what you need help with."></textarea>
+            </label>
+          </div>
+          <div class="hp-field" aria-hidden="true">
+            <label>Website<input name="website" type="text" tabindex="-1" autocomplete="off" /></label>
+          </div>
+          <button class="btn" type="submit">Send message</button>
+          <p id="contact-status" class="form-status" role="status" aria-live="polite"></p>
+        </form>
+
+        <p class="contact-alt">Prefer email? Write to <a href="mailto:hello@littlemunchkins.in" data-cms-email="email">hello@littlemunchkins.in</a>.</p>
+
+        <a class="btn" href="/">Back to Little Munchkins</a>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Made with ♥ in India · Copyright © 2026 Little Munchkins</span>
+      <span><a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></span>
+    </div>
+  </footer>
+  <script src="/site-content.js" defer></script>
+</body>
+</html>

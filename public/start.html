@@ -1,0 +1,1076 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Start your site · Little Munchkins</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#FFF7FB" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      @font-face {
+        font-family: 'Fredoka';
+        font-style: normal;
+        font-weight: 400 700;
+        font-display: swap;
+        src: url('/fonts/fredoka-latin.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Nunito';
+        font-style: normal;
+        font-weight: 400 800;
+        font-display: swap;
+        src: url('/fonts/nunito-latin.woff2') format('woff2');
+      }
+      :root {
+        --pink: #ff6b9d;
+        --pink-deep: #c92d68;
+        --purple: #7a5af8;
+        --yellow: #ffc93c;
+        --green: #0f9d8f;
+        --ink: #2a1a30;
+        --muted: #6b5673;
+        --bg: #fff7fb;
+        --card: #ffffff;
+        --line: #f0d9e4;
+        --shadow: 0 10px 30px rgba(122, 90, 248, 0.12);
+        --radius: 22px;
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: 'Nunito', 'Segoe UI', system-ui, sans-serif;
+        font-size: 16px;
+        line-height: 1.6;
+      }
+      h1,
+      h2,
+      h3,
+      h4 {
+        font-family: 'Fredoka', 'Trebuchet MS', sans-serif;
+        margin: 0 0 0.5rem;
+        line-height: 1.2;
+      }
+      p {
+        margin: 0 0 0.8rem;
+      }
+      a {
+        color: var(--pink-deep);
+      }
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.75rem clamp(1rem, 4vw, 2.5rem);
+        background: rgba(255, 247, 251, 0.92);
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--line);
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-family: 'Fredoka', sans-serif;
+        font-weight: 700;
+        color: var(--ink);
+        text-decoration: none;
+      }
+      .topbar-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+      }
+      .chip {
+        padding: 0.25rem 0.8rem;
+        border-radius: 999px;
+        background: #fff;
+        border: 1px solid var(--line);
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+      .wrap {
+        width: min(1080px, 100% - 2rem);
+        margin: 0 auto;
+        padding: 2rem 0 4rem;
+      }
+      .intro {
+        text-align: center;
+        margin-bottom: 1.4rem;
+      }
+      .eyebrow {
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        font-size: 0.75rem;
+        font-weight: 800;
+        color: var(--pink-deep);
+        margin: 0 0 0.4rem;
+      }
+      .intro h1 {
+        font-size: clamp(1.7rem, 3.4vw, 2.4rem);
+      }
+      .intro p {
+        color: var(--muted);
+        max-width: 46rem;
+        margin: 0 auto;
+      }
+      .stepper {
+        display: flex;
+        gap: 0.35rem;
+        list-style: none;
+        margin: 0 0 1.2rem;
+        padding: 0.35rem;
+        border-radius: 999px;
+        background: #fff;
+        border: 1px solid var(--line);
+        overflow-x: auto;
+      }
+      .stepper li {
+        flex: 1 0 auto;
+        text-align: center;
+        padding: 0.45rem 0.7rem;
+        border-radius: 999px;
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: #a08ba9;
+        white-space: nowrap;
+      }
+      .stepper li.is-current {
+        background: var(--pink);
+        color: #fff;
+      }
+      .stepper li.is-done {
+        color: var(--green);
+      }
+      /* Steps already reached can be reopened without losing anything typed. */
+      .stepper li.is-reachable {
+        cursor: pointer;
+        color: var(--ink);
+      }
+      .stepper li.is-reachable:hover,
+      .stepper li.is-reachable:focus-visible {
+        background: #fff1f6;
+        color: var(--pink-deep);
+      }
+      .step-back {
+        margin-right: auto;
+      }
+    <style>
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: clamp(1.1rem, 2.6vw, 2rem);
+      }
+      .step {
+        max-width: 720px;
+        margin: 0 auto;
+      }
+      .step-wide {
+        max-width: 100%;
+      }
+      .stack > * + * {
+        margin-top: 0.9rem;
+      }
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 0.9rem;
+      }
+      .field {
+        display: block;
+      }
+      .field > span {
+        display: block;
+        font-weight: 700;
+        font-size: 0.9rem;
+        margin-bottom: 0.3rem;
+      }
+      /* The business step renders the vendor or the partner fields, never both.
+         Vendors are asked for "Address line 1", partners for "Business address";
+         showing the two blocks together makes the vendor's line 1 easy to miss. */
+      body[data-journey="parent"] [data-vendor-only],
+      body[data-journey="parent"] [data-partner-only],
+      body[data-journey="vendor"] [data-partner-only],
+      body[data-journey="partner"] [data-vendor-only] {
+        display: none !important;
+      }
+      input,
+      select,
+      textarea {
+        width: 100%;
+        font: inherit;
+        color: inherit;
+        padding: 0.65rem 0.8rem;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #fff;
+      }
+      input:focus,
+      select:focus,
+      textarea:focus {
+        outline: 3px solid rgba(255, 107, 157, 0.22);
+        border-color: var(--pink);
+      }
+      textarea {
+        min-height: 96px;
+        resize: vertical;
+      }
+      .hint {
+        display: block;
+        color: var(--muted);
+        font-size: 0.82rem;
+        margin-top: 0.25rem;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        font: inherit;
+        font-weight: 800;
+        padding: 0.7rem 1.3rem;
+        border-radius: 999px;
+        border: 1px solid transparent;
+        cursor: pointer;
+        text-decoration: none;
+      }
+      .btn-primary {
+        background: var(--pink);
+        color: #fff;
+      }
+      .btn-secondary {
+        background: #fff;
+        border-color: var(--line);
+        color: var(--ink);
+      }
+      .btn-ghost {
+        background: transparent;
+        border-color: var(--line);
+        color: var(--ink);
+      }
+      .btn[disabled] {
+        opacity: 0.55;
+        cursor: progress;
+      }
+      .row {
+        display: flex;
+        gap: 0.6rem;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .alert {
+        max-width: 720px;
+        margin: 0 auto 1rem;
+        padding: 0.8rem 1rem;
+        border-radius: 14px;
+        background: #fff1f4;
+        border: 1px solid #ffc9d6;
+        color: #8c1d3f;
+        font-weight: 600;
+      }
+      .alert.is-ok {
+        background: #e8fbf3;
+        border-color: #b7ecd8;
+        color: #0b6b4d;
+      }
+      .kids-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.6rem;
+        flex-wrap: wrap;
+      }
+      .kid-row {
+        display: grid;
+        grid-template-columns: 1.2fr 0.6fr 1fr auto;
+        gap: 0.6rem;
+        align-items: end;
+        padding: 0.7rem;
+        border: 1px dashed var(--line);
+        border-radius: 14px;
+      }
+      /* Task 14E: "How many children" chooser. */
+      .kid-count {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .kid-count .chip {
+        min-width: 3rem;
+        padding: 0.5rem 1rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .kid-count .chip.is-active {
+        background: var(--pink, #e9407b);
+        border-color: var(--pink, #e9407b);
+        color: #fff;
+      }
+      /* Task 14B: the OTP block on the business form. */
+      .phone-verify {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 0.9rem;
+        display: grid;
+        gap: 0.6rem;
+        background: #fffdf9;
+      }
+      .phone-verify h3 {
+        margin: 0;
+        font-size: 1rem;
+      }
+      .phone-status {
+        margin: 0;
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: var(--muted, #7b6f86);
+      }
+      .phone-status.is-ok {
+        color: #0b6b4d;
+      }
+      .phone-status.is-error {
+        color: #b3261e;
+      }
+      details.venue {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 0.7rem 0.9rem;
+      }
+      details.venue summary {
+        cursor: pointer;
+        font-weight: 700;
+      }
+      .choice-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 0.8rem;
+      }
+      .choice {
+        text-align: left;
+        background: #fff;
+        border: 2px solid var(--line);
+        border-radius: 16px;
+        padding: 1rem;
+        font: inherit;
+        cursor: pointer;
+      }
+      .choice strong {
+        display: block;
+        font-family: 'Fredoka', sans-serif;
+      }
+      .choice.is-active {
+        border-color: var(--pink);
+        background: #fff6f9;
+      }
+      .instructions {
+        margin: 0.8rem 0;
+        padding-left: 1.2rem;
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+      .dropzone {
+        border: 2px dashed #dcc7e5;
+        border-radius: 16px;
+        padding: 1.6rem 1rem;
+        text-align: center;
+        cursor: pointer;
+        background: #fffdfe;
+      }
+      .dropzone.is-over {
+        border-color: var(--pink);
+        background: #fff6f9;
+      }
+      .upload-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+        gap: 0.6rem;
+        margin-top: 0.8rem;
+      }
+      .upload-item {
+        position: relative;
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        background: #fff;
+        aspect-ratio: 4 / 3;
+      }
+      .upload-item img,
+      .upload-item video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .upload-item button {
+        position: absolute;
+        top: 0.25rem;
+        right: 0.25rem;
+        border: 0;
+        border-radius: 999px;
+        background: rgba(42, 26, 48, 0.72);
+        color: #fff;
+        width: 1.6rem;
+        height: 1.6rem;
+        cursor: pointer;
+        font-weight: 800;
+      }
+      .theme-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 0.8rem;
+      }
+      .theme-card {
+        background: #fff;
+        border: 2px solid var(--line);
+        border-radius: 16px;
+        padding: 0.9rem;
+        cursor: pointer;
+        text-align: left;
+        font: inherit;
+      }
+      .theme-card.is-active {
+        border-color: var(--purple);
+        box-shadow: 0 0 0 3px rgba(122, 90, 248, 0.15);
+      }
+      .swatches {
+        display: flex;
+        gap: 0.35rem;
+        margin-bottom: 0.55rem;
+      }
+      .swatches span {
+        width: 2rem;
+        height: 2rem;
+        border-radius: 50%;
+        border: 1px solid rgba(0, 0, 0, 0.08);
+      }
+      .slug-row {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        flex-wrap: wrap;
+      }
+      .slug-prefix {
+        color: var(--muted);
+        font-weight: 700;
+        font-size: 0.9rem;
+      }
+      .slug-row input {
+        flex: 1 1 180px;
+      }
+      .preview-wrap {
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        overflow: hidden;
+        background: #fff;
+        margin-bottom: 1rem;
+      }
+      .preview-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.6rem;
+        padding: 0.5rem 0.8rem;
+        border-bottom: 1px solid var(--line);
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+      #preview-frame {
+        width: 100%;
+        height: 620px;
+        border: 0;
+        display: block;
+        background: #fff7fb;
+      }
+      .plan-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 0.8rem;
+        margin-bottom: 0.8rem;
+      }
+      .plan-card {
+        border: 2px solid var(--line);
+        border-radius: 16px;
+        padding: 0.9rem;
+        background: #fff;
+        cursor: pointer;
+        text-align: left;
+        font: inherit;
+      }
+      .plan-card.is-active {
+        border-color: var(--pink);
+        background: #fff6f9;
+      }
+      .plan-price {
+        font-family: 'Fredoka', sans-serif;
+        font-size: 1.4rem;
+      }
+      .plan-meta {
+        color: var(--muted);
+        font-size: 0.82rem;
+      }
+      .summary-list {
+        display: grid;
+        gap: 0.4rem;
+        margin: 0 0 1rem;
+        padding: 0;
+        list-style: none;
+      }
+      .summary-list li {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        border-bottom: 1px dashed var(--line);
+        padding-bottom: 0.35rem;
+        font-size: 0.92rem;
+      }
+      .storefront {
+        border-radius: 18px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        margin-bottom: 1rem;
+      }
+      .storefront-hero {
+        padding: 2.2rem 1.4rem;
+        color: #fff;
+        background: linear-gradient(135deg, #7a5af8, #ff6b9d);
+        text-align: center;
+      }
+      .storefront-hero h3 {
+        color: #fff;
+        margin-bottom: 0.3rem;
+      }
+      .storefront-body {
+        padding: 1.2rem;
+      }
+      .storefront-product {
+        display: flex;
+        gap: 0.8rem;
+        align-items: center;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 0.8rem;
+      }
+      .storefront-thumb {
+        width: 64px;
+        height: 64px;
+        border-radius: 12px;
+        background: #ffe1eb;
+        display: grid;
+        place-items: center;
+        font-size: 1.6rem;
+        flex: 0 0 auto;
+      }
+      .done {
+        text-align: center;
+        max-width: 620px;
+        margin: 0 auto;
+      }
+      .done-icon {
+        font-size: 3rem;
+      }
+      .actions {
+        display: flex;
+        gap: 0.6rem;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        margin-top: 1rem;
+      }
+      @media (max-width: 620px) {
+        .kid-row {
+          grid-template-columns: 1fr 1fr;
+        }
+        #preview-frame {
+          height: 480px;
+        }
+        .actions {
+          justify-content: stretch;
+        }
+        .actions .btn {
+          flex: 1 1 auto;
+        }
+      }
+    </style>
+  </head>
+  <body data-journey="parent">
+    <header class="topbar">
+      <a class="brand" href="/"><span aria-hidden="true">🎂</span> Little Munchkins</a>
+      <div class="topbar-actions">
+        <span class="chip" id="session-chip" hidden></span>
+        <a class="btn btn-ghost" href="/">Home</a>
+        <button class="btn btn-ghost" id="signout" type="button" hidden>Sign out</button>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <div class="intro">
+        <p class="eyebrow" id="journey-eyebrow">Build first. Pay to publish.</p>
+        <h1 id="journey-title">Your child's birthday site, in minutes</h1>
+        <p id="journey-sub">Sign up with your phone, build the whole site, preview it, and pay only when you publish.</p>
+      </div>
+
+      <ol class="stepper" id="stepper" aria-label="Progress">
+        <li data-step="1">Phone</li>
+        <li data-step="2">Details</li>
+        <li data-step="3">Media</li>
+        <li data-step="4">Theme</li>
+        <li data-step="5">Preview &amp; pay</li>
+      </ol>
+
+      <div class="alert" id="wizard-alert" role="alert" hidden></div>
+
+      <!-- A number may host several sites. This reminder is never a gate: the
+           steps below stay usable and every published site is its own
+           subscription. -->
+      <section class="card step" id="existing-site" aria-labelledby="existing-site-title" hidden>
+        <h2 id="existing-site-title">You already host a site</h2>
+        <p class="hint">
+          <strong id="existing-site-name">Your site</strong> is live in your host console. Anything
+          you build here is a new site with its own plan - your existing site is not replaced.
+        </p>
+        <div class="actions">
+          <a class="btn btn-ghost" id="existing-site-link" href="/admin">Open my sites</a>
+          <a class="btn btn-ghost" id="existing-site-view" href="/" target="_blank" rel="noopener">View the site</a>
+        </div>
+      </section>
+
+      <!-- Step 1: phone sign-in (every journey) ------------------------------- -->
+      <section class="card step" data-panel="1" aria-labelledby="step1-title">
+        <h2 id="step1-title">First, your mobile number</h2>
+        <p class="hint">One code, no password to remember. We only use it for your site and its updates.</p>
+
+        <!-- A returning host is already signed in; the wizard offers to resume
+             the furthest step without asking for another code. -->
+        <div class="stack" id="step1-signed" hidden>
+          <p class="hint" id="step1-signed-hint">You are already signed in. Nothing you entered is lost - continue where you left off.</p>
+          <div class="actions">
+            <button class="btn btn-ghost step-back" type="button" id="step1-signout">Use a different number</button>
+            <button class="btn btn-primary" type="button" id="step1-continue">Continue</button>
+          </div>
+        </div>
+
+        <form id="phone-form" class="stack" novalidate>
+          <label class="field"><span>Mobile number *</span>
+            <input id="phone" name="phone" inputmode="numeric" maxlength="10" autocomplete="tel-national" placeholder="98765 43210" required />
+          </label>
+          <label class="field"><span>Your name (optional)</span>
+            <input id="phone-name" name="name" maxlength="80" autocomplete="name" placeholder="Your full name" />
+          </label>
+          <div class="actions"><button class="btn btn-primary" id="send-code" type="submit">Send my code</button></div>
+        </form>
+
+        <form id="verify-form" class="stack" novalidate hidden>
+          <p class="hint" id="code-hint">Enter the 6-digit code we sent you.</p>
+          <label class="field"><span>Code *</span>
+            <input id="otp" name="code" inputmode="numeric" maxlength="8" autocomplete="one-time-code" placeholder="123456" required />
+          </label>
+          <div class="actions">
+            <button class="btn btn-ghost" type="button" id="change-phone">Change number</button>
+            <button class="btn btn-ghost" type="button" id="resend-code">Resend code</button>
+            <button class="btn btn-primary" type="submit">Verify &amp; continue</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Step 2 (parent): parent + children ---------------------------------- -->
+      <section class="card step" data-panel="2" data-only="parent" aria-labelledby="step2-title" hidden>
+        <h2 id="step2-title">Tell us about the birthday star</h2>
+        <form id="details-form" class="stack" novalidate>
+          <div class="grid-2">
+            <label class="field"><span>Your name *</span>
+              <input name="parentName" maxlength="80" autocomplete="name" required />
+            </label>
+            <label class="field"><span>Email (optional)</span>
+              <input name="parentEmail" type="email" maxlength="200" autocomplete="email" placeholder="you@example.com" />
+              <span class="hint">We email the receipt and a dashboard sign-in link.</span>
+            </label>
+          </div>
+          <div class="kids-head">
+            <h3 style="margin: 0">How many children are you celebrating?</h3>
+          </div>
+          <div class="kid-count" id="kid-count" role="group" aria-label="Number of birthday children">
+            <button class="chip" type="button" data-kid-count="1">1</button>
+            <button class="chip" type="button" data-kid-count="2">2</button>
+            <button class="chip" type="button" data-kid-count="3">3</button>
+            <button class="chip" type="button" data-kid-count="4">4</button>
+            <button class="chip" type="button" data-kid-count="5">5+</button>
+          </div>
+          <div class="kids-head">
+            <h3 style="margin: 0">Birthday children</h3>
+            <button class="btn btn-ghost" type="button" id="add-kid">+ Add another child</button>
+          </div>
+          <div id="kid-rows" class="stack"></div>
+          <details class="venue">
+            <summary>Venue details (optional - you can add these later)</summary>
+            <div class="stack" style="margin-top: 0.7rem">
+              <label class="field"><span>Venue name</span>
+                <input name="venueName" maxlength="120" placeholder="Rainbow Hall" />
+              </label>
+              <label class="field"><span>Venue address</span>
+                <input name="venueAddress" maxlength="240" placeholder="24 Rose Avenue, Bengaluru" />
+              </label>
+            </div>
+          </details>
+          <div class="actions">
+            <button class="btn btn-ghost step-back" type="button" data-back>← Back</button>
+            <button class="btn btn-primary" type="submit">Save &amp; continue</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Step 2 (vendor/partner): business details --------------------------- -->
+      <section class="card step" data-panel="2" data-only="business" aria-labelledby="step2b-title" hidden>
+        <h2 id="step2b-title">Your business details</h2>
+        <form id="business-form" class="stack" novalidate>
+          <div class="grid-2">
+            <label class="field"><span>Business name *</span>
+              <input name="businessName" maxlength="120" required />
+            </label>
+            <label class="field"><span>Contact name *</span>
+              <input name="contactName" maxlength="120" autocomplete="name" required />
+            </label>
+          </div>
+          <div class="grid-2">
+            <label class="field"><span>Business email *</span>
+              <input name="email" type="email" maxlength="200" required />
+            </label>
+            <label class="field" data-vendor-only><span>Category *</span>
+              <select name="category" id="business-category" required></select>
+            </label>
+            <label class="field" data-partner-only><span>Business type *</span>
+              <select name="businessType" id="business-type" required></select>
+            </label>
+          </div>
+          <div data-vendor-only class="stack">
+            <div class="grid-2">
+              <label class="field"><span>Address line 1 *</span>
+                <input name="line1" maxlength="160" placeholder="House / flat, street" required />
+              </label>
+              <label class="field"><span>Address line 2</span>
+                <input name="line2" maxlength="160" placeholder="Area, landmark (optional)" />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field"><span>City *</span>
+                <input name="city" maxlength="80" required />
+              </label>
+              <label class="field"><span>State *</span>
+                <input name="state" maxlength="80" required />
+              </label>
+              <label class="field"><span>PIN code *</span>
+                <input name="pincode" inputmode="numeric" maxlength="6" required />
+              </label>
+            </div>
+          </div>
+          <div data-partner-only class="stack">
+            <label class="field"><span>Business address *</span>
+              <input name="address" maxlength="300" required />
+            </label>
+            <div class="grid-2">
+              <label class="field"><span>City *</span>
+                <input name="city" maxlength="80" required />
+              </label>
+              <label class="field"><span>Website (optional)</span>
+                <input name="website" maxlength="200" placeholder="https://example.com" />
+              </label>
+            </div>
+          </div>
+          <div class="grid-2">
+            <label class="field"><span>GSTIN (optional)</span>
+              <input name="gstNumber" maxlength="40" />
+            </label>
+            <label class="field"><span>PAN</span>
+              <input name="panNumber" maxlength="20" />
+            </label>
+          </div>
+
+          <div class="phone-verify" id="business-phone-block">
+            <h3>Verify your mobile number</h3>
+            <p class="hint">Applications are only accepted from a verified number. We text a 6-digit code to the number you signed in with.</p>
+            <div class="grid-2">
+              <label class="field"><span>Mobile number *</span>
+                <input id="business-phone" inputmode="numeric" maxlength="15" readonly />
+              </label>
+              <div class="actions"><button class="btn btn-ghost" type="button" id="business-send-otp">Send OTP</button></div>
+            </div>
+            <div class="grid-2" id="business-otp-row" hidden>
+              <label class="field"><span>6-digit code *</span>
+                <input id="business-otp" inputmode="numeric" maxlength="8" autocomplete="one-time-code" placeholder="123456" />
+              </label>
+              <div class="actions"><button class="btn btn-ghost" type="button" id="business-verify-otp">Verify code</button></div>
+            </div>
+            <p class="phone-status" id="business-phone-status" role="status"></p>
+          </div>
+
+          <div class="actions">
+            <button class="btn btn-ghost step-back" type="button" data-back>← Back</button>
+            <button class="btn btn-primary" type="submit" id="business-submit" disabled>Verify your phone to continue</button>
+          </div>
+        </form>
+      </section>
+
+
+      <!-- Step 3 (parent): photos -------------------------------------------- -->
+      <section class="card step step-wide" data-panel="3" data-only="parent" aria-labelledby="step3-title" hidden>
+        <h2 id="step3-title">Where should the photos come from?</h2>
+        <p class="hint">You can mix and match later from your dashboard.</p>
+        <div class="choice-grid" id="media-choices">
+          <button class="choice" type="button" data-media="drive">
+            <strong>Use my Google Drive</strong>
+            <span class="hint">Keep photos where they already are.</span>
+          </button>
+          <button class="choice" type="button" data-media="upload">
+            <strong>Upload to our platform</strong>
+            <span class="hint">Drag photos in - no Drive needed.</span>
+          </button>
+          <button class="choice" type="button" data-media="none">
+            <strong>Skip for now</strong>
+            <span class="hint">Add photos after publishing.</span>
+          </button>
+        </div>
+
+        <div id="drive-panel" class="card" style="margin-top: 1rem; box-shadow: none" hidden>
+          <h3>Link a Google Drive folder</h3>
+          <ol class="instructions">
+            <li>Open Google Drive and create (or pick) one folder for the party photos.</li>
+            <li>Right-click the folder → <strong>Share</strong> → <strong>Anyone with the link</strong> → Viewer.</li>
+            <li>Copy the link and paste it below.</li>
+          </ol>
+          <form id="drive-form" class="row" novalidate>
+            <input id="drive-url" name="driveFolder" placeholder="https://drive.google.com/drive/folders/..." style="flex: 1 1 320px" />
+            <button class="btn btn-secondary" type="submit">Connect folder</button>
+          </form>
+          <p class="hint" id="drive-status"></p>
+        </div>
+
+        <div id="upload-panel" style="margin-top: 1rem" hidden>
+          <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload photos and clips">
+            <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" multiple hidden />
+            <p style="margin: 0"><strong>Drag photos here</strong> or tap to choose files</p>
+            <p class="hint" id="quota-hint">JPG, PNG, WEBP, GIF or MP4/WEBM - up to 12 MB each.</p>
+          </div>
+          <div class="upload-list" id="upload-list"></div>
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-ghost step-back" type="button" data-back>← Back</button>
+          <button class="btn btn-primary" id="media-next" type="button">Continue</button>
+        </div>
+      </section>
+
+
+      <!-- Step 3 (vendor): profile, payout, one test product ------------------ -->
+      <section class="card step" data-panel="3" data-only="vendor" aria-labelledby="step3v-title" hidden>
+        <h2 id="step3v-title">Your storefront profile</h2>
+        <form id="vendor-profile-form" class="stack" novalidate>
+          <label class="field"><span>Tagline</span>
+            <input name="tagline" maxlength="160" placeholder="Personalised party boxes, delivered" />
+          </label>
+          <label class="field"><span>About your business *</span>
+            <textarea name="about" maxlength="1000" required placeholder="What do you make? Who do you make it for?"></textarea>
+          </label>
+          <fieldset class="card" style="box-shadow: none">
+            <legend><strong>Payout bank account *</strong></legend>
+            <div class="stack" style="margin-top: 0.6rem">
+              <label class="field"><span>Account number *</span>
+                <input name="accountNumber" inputmode="numeric" maxlength="18" required />
+              </label>
+              <div class="grid-2">
+                <label class="field"><span>IFSC *</span>
+                  <input name="ifsc" maxlength="11" placeholder="HDFC0001234" required />
+                </label>
+                <label class="field"><span>Name on account *</span>
+                  <input name="accountName" maxlength="120" required />
+                </label>
+              </div>
+            </div>
+          </fieldset>
+          <fieldset class="card" style="box-shadow: none">
+            <legend><strong>One test product *</strong></legend>
+            <div class="stack" style="margin-top: 0.6rem">
+              <div class="grid-2">
+                <label class="field"><span>Product name *</span>
+                  <input name="productName" maxlength="160" required placeholder="Unicorn party box" />
+                </label>
+                <label class="field"><span>SKU *</span>
+                  <input name="sku" maxlength="60" required placeholder="UPB-001" />
+                </label>
+              </div>
+              <label class="field"><span>Description *</span>
+                <textarea name="productDescription" maxlength="2000" required placeholder="At least 10 characters"></textarea>
+              </label>
+              <div class="grid-2">
+                <label class="field"><span>Product category *</span>
+                  <select name="productCategory" id="product-category" required></select>
+                </label>
+                <label class="field"><span>Price (₹) *</span>
+                  <input name="price" type="number" min="1" step="1" required />
+                </label>
+                <label class="field"><span>Stock *</span>
+                  <input name="stock" type="number" min="0" step="1" value="10" required />
+                </label>
+              </div>
+            </div>
+          </fieldset>
+          <div class="actions">
+            <button class="btn btn-ghost step-back" type="button" data-back>← Back</button>
+            <button class="btn btn-primary" type="submit">Save &amp; continue</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Step 3 (partner): profile + payout --------------------------------- -->
+      <section class="card step" data-panel="3" data-only="partner" aria-labelledby="step3p-title" hidden>
+        <h2 id="step3p-title">Your partner profile</h2>
+        <form id="partner-profile-form" class="stack" novalidate>
+          <label class="field"><span>Tagline</span>
+            <input name="tagline" maxlength="160" placeholder="Birthday parties, handled end to end" />
+          </label>
+          <label class="field"><span>About your business *</span>
+            <textarea name="about" maxlength="1000" required placeholder="Tell parents what you do and where."></textarea>
+          </label>
+          <fieldset class="card" style="box-shadow: none">
+            <legend><strong>Payout details *</strong></legend>
+            <div class="stack" style="margin-top: 0.6rem">
+              <label class="field"><span>Payout method *</span>
+                <select name="method" id="payout-method">
+                  <option value="upi">UPI</option>
+                  <option value="bank">Bank account</option>
+                </select>
+              </label>
+              <div class="grid-2" data-payout="upi">
+                <label class="field"><span>UPI ID *</span>
+                  <input name="upiId" maxlength="120" placeholder="business@okhdfcbank" />
+                </label>
+                <label class="field"><span>Name on UPI *</span>
+                  <input name="upiName" maxlength="120" />
+                </label>
+              </div>
+              <div class="grid-2" data-payout="bank" hidden>
+                <label class="field"><span>Account number *</span>
+                  <input name="accountNumber" inputmode="numeric" maxlength="18" />
+                </label>
+                <label class="field"><span>IFSC *</span>
+                  <input name="ifsc" maxlength="11" />
+                </label>
+                <label class="field"><span>Name on account *</span>
+                  <input name="accountName" maxlength="120" />
+                </label>
+              </div>
+            </div>
+          </fieldset>
+          <div class="actions">
+            <button class="btn btn-ghost step-back" type="button" data-back>← Back</button>
+            <button class="btn btn-primary" type="submit">Save &amp; continue</button>
+          </div>
+        </form>
+      </section>
+
+
+      <!-- Step 4 (parent): theme + web address ------------------------------- -->
+      <section class="card step step-wide" data-panel="4" data-only="parent" aria-labelledby="step4-title" hidden>
+        <h2 id="step4-title">Pick a look and a web address</h2>
+        <div class="theme-grid" id="theme-grid" role="list"></div>
+        <form id="slug-form" class="stack" style="margin-top: 1.2rem" novalidate>
+          <label class="field"><span>Your site address *</span>
+            <div class="slug-row">
+              <span class="slug-prefix">littlemunchkins.in/</span>
+              <input id="slug" name="slug" maxlength="60" placeholder="aarav-birthday" autocomplete="off" required />
+              <button class="btn btn-secondary" type="button" id="check-slug">Check</button>
+            </div>
+            <span class="hint" id="slug-hint">Letters, numbers and dashes only.</span>
+          </label>
+          <div class="actions">
+            <button class="btn btn-ghost step-back" type="button" data-back>← Back</button>
+            <button class="btn btn-primary" type="submit">Save &amp; preview</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Step 4 (vendor/partner): storefront preview ------------------------ -->
+      <section class="card step step-wide" data-panel="4" data-only="business" aria-labelledby="step4b-title" hidden>
+        <h2 id="step4b-title">Here is your storefront</h2>
+        <p class="hint">A preview of how customers will see you once you are live.</p>
+        <div id="storefront"></div>
+        <div class="actions">
+          <button class="btn btn-ghost step-back" type="button" data-back>← Back</button>
+          <button class="btn btn-primary" id="preview-next" type="button">Looks good - continue</button>
+        </div>
+      </section>
+
+      <!-- Step 5 (parent): preview + pay ------------------------------------- -->
+      <section class="card step step-wide" data-panel="5" data-only="parent" aria-labelledby="step5-title" hidden>
+        <h2 id="step5-title">Preview &amp; publish</h2>
+        <div class="preview-wrap">
+          <div class="preview-bar">
+            <span>Live preview of your site</span>
+            <span class="row">
+              <a id="preview-open" href="#" target="_blank" rel="noopener">Open in new tab</a>
+              <button class="btn btn-ghost" type="button" id="preview-refresh" style="padding: 0.2rem 0.7rem">Refresh</button>
+            </span>
+          </div>
+          <iframe id="preview-frame" title="Your birthday site preview"></iframe>
+        </div>
+        <div class="checkout">
+          <h3>Choose your plan</h3>
+          <div class="plan-grid" id="plan-grid" role="radiogroup" aria-label="Plan"></div>
+          <label class="field"><span>Coupon code (optional)</span>
+            <input id="coupon" maxlength="30" autocomplete="off" />
+          </label>
+          <p class="hint" id="publish-hint">You are only charged when you press the button below.</p>
+          <div class="actions">
+            <button class="btn btn-ghost step-back" type="button" data-back>← Back</button>
+            <button class="btn btn-primary" id="publish-btn" type="button">Publish my site</button>
+          </div>
+        </div>
+        <div class="card" id="mock-panel" style="margin-top: 1rem; box-shadow: none" hidden>
+          <p><strong>Demo mode:</strong> payments are simulated, no money is taken.</p>
+          <div class="actions" style="margin-top: 0"><button class="btn btn-primary" id="mock-pay" type="button">Simulate payment</button></div>
+        </div>
+      </section>
+
+      <!-- Step 5 (vendor/partner): submit / activation fee ------------------- -->
+      <section class="card step" data-panel="5" data-only="business" aria-labelledby="step5b-title" hidden>
+        <h2 id="step5b-title">Ready to go live?</h2>
+        <ul class="summary-list" id="application-summary"></ul>
+        <p class="hint" id="application-hint"></p>
+        <div class="actions">
+          <button class="btn btn-ghost step-back" type="button" data-back>← Back</button>
+          <button class="btn btn-primary" id="application-submit" type="button">Submit application</button>
+        </div>
+        <div class="card" id="application-mock" style="margin-top: 1rem; box-shadow: none" hidden>
+          <p><strong>Demo mode:</strong> the activation fee will be simulated.</p>
+          <div class="actions" style="margin-top: 0"><button class="btn btn-primary" id="application-mock-pay" type="button">Simulate payment</button></div>
+        </div>
+      </section>
+
+      <!-- Step 6: done ------------------------------------------------------- -->
+      <section class="card step" data-panel="6" aria-labelledby="done-title" hidden>
+        <div class="done">
+          <div class="done-icon" aria-hidden="true">🎉</div>
+          <h2 id="done-title">You are all set</h2>
+          <p id="done-message"></p>
+          <div class="actions" id="done-actions" style="justify-content: center"></div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/js/start.js"></script>
+  </body>
+</html>
+

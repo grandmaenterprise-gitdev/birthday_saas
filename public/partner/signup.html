@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Become a partner · Little Munchkins</title>
+    <meta
+      name="description"
+      content="Party organizers, restaurants, venues and referral agents: send parents to Little Munchkins and earn commission on every birthday site."
+    />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#F5FBFA" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/vendor/vendor.css" />
+    <link rel="stylesheet" href="/partner/partner.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="/">
+          <span class="brand-mark" aria-hidden="true">🎂</span>
+          Little Munchkins
+        </a>
+        <nav class="header-links" aria-label="Partner programme">
+          <a href="/partner/dashboard">Partner sign in</a>
+          <a href="/gift-shop">Gift shop</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="signup-main" id="signup-view">
+      <div class="container signup-grid">
+        <aside class="pitch">
+          <p class="eyebrow">Partner programme</p>
+          <h1>Send a little joy. Earn a little back.</h1>
+          <p>
+            Party organizers, restaurants, venues and referral agents earn commission every time a
+            family you introduce launches a Little Munchkins birthday site.
+          </p>
+          <ul class="pitch-list">
+            <li>
+              <span class="pitch-dot" aria-hidden="true">1</span>
+              <span>
+                <strong>Share one link</strong>
+                <span>Every partner gets an 8-character code and a ready-to-share WhatsApp message.</span>
+              </span>
+            </li>
+            <li>
+              <span class="pitch-dot" aria-hidden="true">2</span>
+              <span>
+                <strong>We build the site</strong>
+                <span>RSVPs, photo gallery, gift registry and WhatsApp invites are handled for you.</span>
+              </span>
+            </li>
+            <li>
+              <span class="pitch-dot" aria-hidden="true">3</span>
+              <span>
+                <strong>You get paid</strong>
+                <span>Commission is tracked in your dashboard and released after a short hold.</span>
+              </span>
+            </li>
+            <li>
+              <span class="pitch-dot" aria-hidden="true">4</span>
+              <span>
+                <strong>Optional white-glove</strong>
+                <span>Create the site for the parent with their explicit consent — nothing is implied.</span>
+              </span>
+            </li>
+          </ul>
+        </aside>
+
+        <section class="card signup-card">
+          <h2>Apply to become a partner</h2>
+          <p>Three short steps. We review applications within 2 working days.</p>
+
+          <ol class="steps" aria-label="Application progress">
+            <li data-step="1" aria-current="step">Business</li>
+            <li data-step="2">Compliance</li>
+            <li data-step="3">Agreement</li>
+          </ol>
+
+          <form id="apply-form" novalidate>
+            <fieldset data-step-panel="1">
+              <legend>Business information</legend>
+              <div class="form-stack">
+                <div class="grid-2">
+                  <label class="field">
+                    <span>Business name *</span>
+                    <input name="businessName" maxlength="120" placeholder="Magic Moments Events" required />
+                  </label>
+                  <label class="field">
+                    <span>Contact name *</span>
+                    <input name="contactName" maxlength="120" placeholder="Your full name" autocomplete="name" required />
+                  </label>
+                </div>
+                <div class="grid-2">
+                  <label class="field">
+                    <span>Email *</span>
+                    <input name="email" type="email" maxlength="200" placeholder="you@example.com" autocomplete="email" required />
+                  </label>
+                  <label class="field">
+                    <span>Mobile number *</span>
+                    <input
+                      name="phone"
+                      inputmode="numeric"
+                      maxlength="10"
+                      placeholder="10 digits"
+                      autocomplete="tel-national"
+                      required
+                    />
+                    <small>We use this for partner updates and payouts. Indian numbers are +91.</small>
+                  </label>
+                </div>
+                <div class="grid-2">
+                  <label class="field">
+                    <span>Business type *</span>
+                    <select name="businessType" required>
+                      <option value="">Choose one</option>
+                      <option value="party_organizer">Party organizer</option>
+                      <option value="restaurant">Restaurant</option>
+                      <option value="venue">Event venue</option>
+                      <option value="referral_agent">Referral agent</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Website (optional)</span>
+                    <input name="website" maxlength="200" placeholder="https://example.com" />
+                  </label>
+                </div>
+                <label class="field">
+                  <span>Business address *</span>
+                  <input name="address" maxlength="300" placeholder="Street, area, landmark" required />
+                </label>
+                <label class="field">
+                  <span>City *</span>
+                  <input name="city" maxlength="80" placeholder="Bengaluru" required />
+                </label>
+                <p class="form-error" id="step1-error" role="alert"></p>
+                <div class="submit-row">
+                  <span class="hint">Step 1 of 3</span>
+                  <button class="btn" type="button" id="next-1">Continue →</button>
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset data-step-panel="2" hidden>
+              <legend>Compliance</legend>
+              <div class="form-stack">
+                <label class="field">
+                  <span>PAN number *</span>
+                  <input name="panNumber" maxlength="10" placeholder="ABCDE1234F" style="text-transform: uppercase" required />
+                  <small>Required for commission payouts. We never show it on your public profile.</small>
+                </label>
+                <label class="field">
+                  <span>GST number (optional)</span>
+                  <input name="gstNumber" maxlength="15" placeholder="29ABCDE1234F1Z5" style="text-transform: uppercase" />
+                  <small>Optional for small businesses. Add it if you invoice with GST.</small>
+                </label>
+                <p class="form-error" id="step2-error" role="alert"></p>
+                <div class="submit-row">
+                  <button class="btn btn-ghost" type="button" id="back-2">← Back</button>
+                  <span class="hint">Step 2 of 3</span>
+                  <button class="btn" type="button" id="next-2">Continue →</button>
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset data-step-panel="3" hidden>
+              <legend>Commercial agreement</legend>
+              <div class="form-stack">
+                <div class="commission-box" id="commission-box">
+                  <h3>How partners earn</h3>
+                  <ul id="commission-list">
+                    <li><strong>10%</strong> of the subscription revenue for every family you refer.</li>
+                    <li>Commission is held for <strong>15 days</strong>, then becomes payable.</li>
+                    <li>Minimum payout request: <strong>₹1,000</strong>. Paid to your UPI or bank account.</li>
+                    <li>Referral credit lasts <strong>30 days</strong> from the first click.</li>
+                  </ul>
+                </div>
+                <label class="terms">
+                  <input type="checkbox" name="agreeToTerms" required />
+                  <span>
+                    I agree to the Little Munchkins partner terms and commission structure, and I confirm
+                    I am authorised to represent this business.
+                  </span>
+                </label>
+                <p class="form-error" id="apply-error" role="alert"></p>
+                <div class="submit-row">
+                  <button class="btn btn-ghost" type="button" id="back-3">← Back</button>
+                  <button class="btn" type="submit" id="apply-submit">Submit application</button>
+                </div>
+                <p class="hint">
+                  No payment or subscription is required to become a partner. We verify every business
+                  before approving it.
+                </p>
+              </div>
+            </fieldset>
+          </form>
+        </section>
+      </div>
+    </main>
+
+    <main class="success-wrap" id="success-view" hidden>
+      <div class="container">
+        <section class="card success-card">
+          <div class="success-icon" aria-hidden="true">📬</div>
+          <p class="eyebrow" style="justify-content: center">Application received</p>
+          <h1>Thank you — we have your application.</h1>
+          <p id="success-message">
+            Our team reviews new partners within two business days. We will email your referral code and
+            dashboard login once you are approved.
+          </p>
+          <div class="success-actions">
+            <a class="btn" href="/">Back to Little Munchkins</a>
+            <a class="btn btn-soft" href="/gift-shop">Browse the gift shop</a>
+          </div>
+          <p class="hint" style="margin-top: 20px">
+            Questions about the programme? Reply to the confirmation email and we will help.
+          </p>
+        </section>
+      </div>
+    </main>
+
+    <script>
+      (() => {
+        'use strict';
+
+        const form = document.getElementById('apply-form');
+        const signupView = document.getElementById('signup-view');
+        const successView = document.getElementById('success-view');
+        const successMessage = document.getElementById('success-message');
+        const submitButton = document.getElementById('apply-submit');
+        const steps = Array.from(document.querySelectorAll('.steps li'));
+        const panels = Array.from(document.querySelectorAll('[data-step-panel]'));
+        const errorOne = document.getElementById('step1-error');
+        const errorTwo = document.getElementById('step2-error');
+        const errorFinal = document.getElementById('apply-error');
+        let submitting = false;
+
+        const value = (name) => String(new FormData(form).get(name) || '').trim();
+        const setError = (box, message) => {
+          if (box) box.textContent = message || '';
+        };
+
+        function showStep(next) {
+          panels.forEach((panel) => {
+            panel.hidden = panel.getAttribute('data-step-panel') !== String(next);
+          });
+          steps.forEach((item) => {
+            if (item.getAttribute('data-step') === String(next)) item.setAttribute('aria-current', 'step');
+            else item.removeAttribute('aria-current');
+          });
+          setError(errorOne, '');
+          setError(errorTwo, '');
+          setError(errorFinal, '');
+          const panel = panels.find((item) => item.getAttribute('data-step-panel') === String(next));
+          const first = panel && panel.querySelector('input, select');
+          if (first) first.focus({ preventScroll: true });
+        }
+
+        function validEmail(email) {
+          return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+        }
+
+        function validateStepOne() {
+          if (value('businessName').length < 2) return 'Enter your business or organisation name.';
+          if (value('contactName').length < 2) return 'Enter the contact name.';
+          if (!validEmail(value('email'))) return 'Enter a valid email address.';
+          const phone = value('phone').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+          if (!/^\d{10}$/.test(phone)) return 'Enter a 10-digit mobile number.';
+          if (!value('businessType')) return 'Choose the kind of business you run.';
+          if (value('address').length < 5) return 'Enter your business address.';
+          if (value('city').length < 2) return 'Enter your city.';
+          return '';
+        }
+
+        function validateStepTwo() {
+          const pan = value('panNumber').toUpperCase();
+          if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) {
+            return 'Enter a valid 10-character PAN (for example ABCDE1234F).';
+          }
+          const gst = value('gstNumber').toUpperCase();
+          if (gst && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gst)) {
+            return 'Enter a valid 15-character GSTIN, or leave it blank.';
+          }
+          return '';
+        }
+
+        document.getElementById('next-1').addEventListener('click', () => {
+          const problem = validateStepOne();
+          if (problem) {
+            setError(errorOne, problem);
+            return;
+          }
+          showStep(2);
+        });
+
+        document.getElementById('back-2').addEventListener('click', () => showStep(1));
+        document.getElementById('next-2').addEventListener('click', () => {
+          const problem = validateStepTwo();
+          if (problem) {
+            setError(errorTwo, problem);
+            return;
+          }
+          showStep(3);
+        });
+        document.getElementById('back-3').addEventListener('click', () => showStep(2));
+
+        async function loadTerms() {
+          try {
+            const response = await fetch('/api/partner/config', { headers: { accept: 'application/json' } });
+            const data = await response.json();
+            if (!response.ok || !data || !data.commission) return;
+            const commission = data.commission;
+            const rate = Math.round((Number(commission.percentage) || 0) * 100);
+            const list = document.getElementById('commission-list');
+            if (!list) return;
+            list.innerHTML = '';
+            [
+              `<strong>${rate}%</strong> of the subscription revenue for every family you refer.`,
+              `Commission is held for <strong>${Number(commission.holdDays) || 0} days</strong>, then becomes payable.`,
+              `Minimum payout request: <strong>₹${Number(commission.payoutMinAmount) || 0}</strong>. Paid to your UPI or bank account.`,
+              `Referral credit lasts <strong>${Number(commission.attributionDays) || 30} days</strong> from the first click.`,
+            ].forEach((html) => {
+              const item = document.createElement('li');
+              item.innerHTML = html;
+              list.appendChild(item);
+            });
+          } catch {
+            /* the default list is already on screen */
+          }
+        }
+
+        form.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          if (submitting) return;
+          setError(errorFinal, '');
+
+          const firstProblem = validateStepOne();
+          if (firstProblem) {
+            showStep(1);
+            setError(errorOne, firstProblem);
+            return;
+          }
+          const secondProblem = validateStepTwo();
+          if (secondProblem) {
+            showStep(2);
+            setError(errorTwo, secondProblem);
+            return;
+          }
+          if (!form.elements.agreeToTerms.checked) {
+            setError(errorFinal, 'Please accept the partner terms to continue.');
+            return;
+          }
+
+          const payload = {
+            businessName: value('businessName'),
+            contactName: value('contactName'),
+            email: value('email'),
+            phone: value('phone').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, ''),
+            businessType: value('businessType'),
+            address: value('address'),
+            city: value('city'),
+            website: value('website'),
+            panNumber: value('panNumber').toUpperCase(),
+            gstNumber: value('gstNumber').toUpperCase(),
+            agreeToTerms: true,
+          };
+
+          submitting = true;
+          submitButton.disabled = true;
+          submitButton.textContent = 'Submitting…';
+          try {
+            const response = await fetch('/api/partner/apply', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json', accept: 'application/json' },
+              body: JSON.stringify(payload),
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+              throw new Error(data.error || 'We could not submit your application. Please try again.');
+            }
+            signupView.hidden = true;
+            successView.hidden = false;
+            if (data.message) successMessage.textContent = data.message;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          } catch (err) {
+            setError(errorFinal, err.message);
+            submitting = false;
+            submitButton.disabled = false;
+            submitButton.textContent = 'Submit application';
+          }
+        });
+
+        loadTerms();
+      })();
+    </script>
+  </body>
+</html>

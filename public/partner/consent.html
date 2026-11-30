@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Approve a birthday site · Little Munchkins</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#F5FBFA" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/vendor/vendor.css" />
+    <link rel="stylesheet" href="/partner/partner.css" />
+  </head>
+  <body>
+    <div class="consent-wrap">
+      <main class="consent-card" id="consent-card">
+        <p class="eyebrow">Little Munchkins</p>
+        <h1 id="consent-title">Checking this request…</h1>
+        <p id="consent-lead">
+          A partner has asked to create a birthday website on your behalf. Please review the details
+          below.
+        </p>
+
+        <div class="consent-summary" id="consent-summary" hidden>
+          <div><span>Requested by</span><strong id="summary-partner">—</strong></div>
+          <div><span>For</span><strong id="summary-child">—</strong></div>
+          <div><span>Parent</span><strong id="summary-parent">—</strong></div>
+          <div><span>Party date</span><strong id="summary-date">—</strong></div>
+          <div><span>Plan</span><strong id="summary-plan">—</strong></div>
+        </div>
+
+        <div class="consent-summary" id="consent-expiry" hidden>
+          <div><span>This link expires</span><strong id="summary-expires">—</strong></div>
+        </div>
+
+        <div class="consent-actions" id="consent-actions" hidden>
+          <button class="btn" type="button" id="approve-button">Approve and continue</button>
+          <button class="btn btn-ghost" type="button" id="decline-button">Decline</button>
+        </div>
+
+        <p class="form-error" id="consent-error" role="alert"></p>
+        <p class="hint" id="consent-note" style="margin-top: 18px">
+          Approving lets the partner create and pay for the site. You can remove their access at any
+          time from your dashboard.
+        </p>
+
+        <div class="success-actions" id="consent-done" hidden>
+          <a class="btn" href="/">Back to Little Munchkins</a>
+        </div>
+      </main>
+    </div>
+
+    <script>
+      (() => {
+        'use strict';
+
+        const params = new URLSearchParams(window.location.search);
+        const pathMatch = window.location.pathname.match(/\/consent\/([A-Za-z0-9]+)/);
+        const token = String(params.get('token') || (pathMatch && pathMatch[1]) || '').trim();
+
+        const $ = (selector) => document.querySelector(selector);
+        const title = $('#consent-title');
+        const lead = $('#consent-lead');
+        const summary = $('#consent-summary');
+        const expiry = $('#consent-expiry');
+        const actions = $('#consent-actions');
+        const error = $('#consent-error');
+        const note = $('#consent-note');
+        const done = $('#consent-done');
+
+        const when = (iso) => {
+          if (!iso) return '—';
+          const date = new Date(iso);
+          if (Number.isNaN(date.getTime())) return '—';
+          return date.toLocaleString('en-IN', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+          });
+        };
+
+        function setText(id, value) {
+          const node = $(`#${id}`);
+          if (node) node.textContent = value || '—';
+        }
+
+        function showError(message) {
+          error.textContent = message || '';
+        }
+
+        function renderConsent(consent) {
+          setText('summary-partner', consent.partnerName);
+          setText('summary-child', consent.childName);
+          setText('summary-parent', consent.parentName);
+          setText('summary-date', consent.partyDate || 'To be decided');
+          setText('summary-plan', consent.planName);
+          setText('summary-expires', when(consent.expiresAt));
+          summary.hidden = false;
+          expiry.hidden = false;
+
+          if (consent.status === 'approved') {
+            title.textContent = 'You approved this request';
+            lead.textContent =
+              'Thank you. The partner can now create and pay for the site. You will receive the site link by email.';
+            actions.hidden = true;
+            note.hidden = true;
+            done.hidden = false;
+            expiry.hidden = true;
+            return;
+          }
+          if (consent.status === 'declined') {
+            title.textContent = 'You declined this request';
+            lead.textContent = 'Nothing will be created. You can close this page safely.';
+            actions.hidden = true;
+            note.hidden = true;
+            done.hidden = false;
+            expiry.hidden = true;
+            return;
+          }
+          if (consent.status === 'expired') {
+            title.textContent = 'This request has expired';
+            lead.textContent = 'Ask the partner to send a new consent request if you still want the site.';
+            actions.hidden = true;
+            note.hidden = true;
+            expiry.hidden = true;
+            return;
+          }
+
+          title.textContent = `${consent.partnerName || 'Your party organizer'} wants to create a site`;
+          lead.textContent = `Review the details for ${
+            consent.childName || 'your child'
+          } and approve only if you asked for this site.`;
+          actions.hidden = false;
+          done.hidden = true;
+        }
+
+        async function load() {
+          if (!token) {
+            title.textContent = 'This link is incomplete';
+            lead.textContent = 'Open the link from the SMS or email the partner sent you.';
+            actions.hidden = true;
+            note.hidden = true;
+            return;
+          }
+          try {
+            const response = await fetch(`/api/consent/${encodeURIComponent(token)}`, {
+              headers: { accept: 'application/json' },
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data.ok) {
+              throw new Error(data.error || 'This approval link is not valid.');
+            }
+            renderConsent(data.consent || {});
+          } catch (err) {
+            title.textContent = 'We could not open this request';
+            lead.textContent = err.message;
+            actions.hidden = true;
+            note.hidden = true;
+          }
+        }
+
+        async function decide(action) {
+          showError('');
+          const button = action === 'approve' ? $('#approve-button') : $('#decline-button');
+          button.disabled = true;
+          button.textContent = action === 'approve' ? 'Approving…' : 'Declining…';
+          try {
+            const response = await fetch(`/api/consent/${encodeURIComponent(token)}/${action}`, {
+              method: 'POST',
+              headers: { accept: 'application/json', 'content-type': 'application/json' },
+              body: JSON.stringify({}),
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data.ok) {
+              throw new Error(data.error || 'That did not work. Please try again.');
+            }
+            renderConsent(data.consent || { status: data.status });
+          } catch (err) {
+            showError(err.message);
+            button.disabled = false;
+            button.textContent = action === 'approve' ? 'Approve and continue' : 'Decline';
+          }
+        }
+
+        $('#approve-button').addEventListener('click', () => decide('approve'));
+        $('#decline-button').addEventListener('click', () => decide('decline'));
+
+        load();
+      })();
+    </script>
+  </body>
+</html>

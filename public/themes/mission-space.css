@@ -1,0 +1,41 @@
+/*
+ * Mission Space - black, rocket orange and silver.
+ * Loaded by the tenant page renderer after the base stylesheet, so these
+ * :root values replace the default palette without touching the markup.
+ */
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&family=Space+Mono:wght@400;700&display=swap');
+
+:root {
+  --pink: #b35c00;
+  --purple: #3b3b45;
+  --teal: #4a5a66;
+  --yellow: #ff9100;
+  --ink: #0b090a;
+  --ink-soft: #4c5058;
+  --paper: #d3d3d3;
+  --paper-veil: rgba(211, 211, 211, 0.9);
+  --white: #ffffff;
+  --line: #b9bcc1;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow: 0 18px 42px rgba(11, 9, 10, 0.28);
+  --shadow-sm: 0 7px 18px rgba(11, 9, 10, 0.2);
+  --font-display: 'Orbitron', 'Trebuchet MS', sans-serif;
+  --font-body: 'Space Mono', 'Consolas', monospace;
+  --heading-colour: #0b090a;
+}
+
+/* Decorative touch: a black star field and a rocket-orange horizon glow. */
+body {
+  background-image:
+    radial-gradient(circle at 7% 14%, #0b090a 0 1px, transparent 2px),
+    radial-gradient(circle at 18% 42%, #0b090a 0 1px, transparent 2px),
+    radial-gradient(circle at 31% 22%, #0b090a 0 2px, transparent 3px),
+    radial-gradient(circle at 68% 12%, #0b090a 0 1px, transparent 2px),
+    radial-gradient(circle at 82% 33%, #0b090a 0 2px, transparent 3px),
+    radial-gradient(circle at 92% 68%, #0b090a 0 1px, transparent 2px),
+    radial-gradient(circle at 54% 86%, #0b090a 0 1px, transparent 2px),
+    radial-gradient(ellipse 42rem 18rem at 50% 108%, rgba(255, 145, 0, 0.42), transparent 70%),
+    linear-gradient(180deg, #d3d3d3 0%, #bfc2c6 100%);
+  background-size: 170px 170px, 220px 220px, 280px 280px, 190px 190px, 240px 240px, 210px 210px, 260px 260px, auto, auto;
+}

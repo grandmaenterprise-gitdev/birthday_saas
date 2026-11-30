@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="theme-color" content="#fff7fb" />
+    <title>Your birthday site is live · Little Munchkins</title>
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <style>
+      @font-face {
+        font-family: 'Fredoka';
+        src: url('/fonts/fredoka-latin.woff2') format('woff2');
+        font-weight: 400 700;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Nunito';
+        src: url('/fonts/nunito-latin.woff2') format('woff2');
+        font-weight: 400 800;
+        font-style: normal;
+        font-display: swap;
+      }
+      :root {
+        --pink: #ff6b9d;
+        --pink-deep: #e9407b;
+        --purple: #7a5af8;
+        --teal: #0f9d8f;
+        --ink: #2a1a30;
+        --muted: #6b5673;
+        --paper: #fff7fb;
+        --line: #f0e2ec;
+        --white: #ffffff;
+      }
+      * { box-sizing: border-box; }
+      html, body { min-height: 100%; }
+      body {
+        margin: 0;
+        padding: 26px 16px 54px;
+        background:
+          radial-gradient(900px 520px at 8% -10%, #ffe8f2 0%, transparent 60%),
+          radial-gradient(800px 520px at 100% 0%, #ece8ff 0%, transparent 55%),
+          var(--paper);
+        color: var(--ink);
+        font-family: 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      a { color: inherit; }
+      .shell { width: min(640px, 100%); margin: 0 auto; }
+      .brand {
+        display: inline-flex; align-items: center; gap: 10px; margin: 8px 4px 22px;
+        color: var(--ink); text-decoration: none; font-weight: 800; letter-spacing: -.01em;
+      }
+      .brand-mark {
+        width: 38px; height: 38px; display: grid; place-items: center; border-radius: 13px;
+        background: linear-gradient(135deg, var(--pink), var(--purple)); color: #fff; font-size: 19px;
+        box-shadow: 0 8px 18px rgba(233, 64, 123, .22);
+      }
+      .card {
+        position: relative; overflow: hidden; background: var(--white); border: 1px solid rgba(122, 90, 248, .10);
+        border-radius: 28px; padding: clamp(26px, 5vw, 46px);
+        box-shadow: 0 22px 60px rgba(122, 90, 248, .14), 0 3px 8px rgba(42, 26, 48, .03);
+      }
+      .card[hidden] { display: none !important; }
+      .eyebrow {
+        margin: 0 0 12px; font-size: 12px; font-weight: 800; letter-spacing: .16em;
+        text-transform: uppercase; color: var(--purple);
+      }
+      h1 {
+        margin: 0 0 14px; font-family: 'Fredoka', 'Trebuchet MS', sans-serif; font-weight: 700;
+        font-size: clamp(30px, 6vw, 44px); line-height: 1.1; letter-spacing: -.02em;
+      }
+      h2 { margin: 0 0 10px; font-family: 'Fredoka', 'Trebuchet MS', sans-serif; font-size: 24px; }
+      p { margin: 0 0 14px; font-size: 16px; line-height: 1.65; color: var(--muted); }
+      .lead { font-size: clamp(16px, 2.4vw, 18px); color: var(--ink); }
+      .cake {
+        width: 84px; height: 84px; display: grid; place-items: center; border-radius: 28px;
+        background: linear-gradient(135deg, #fff0f6, #f1edff); font-size: 44px;
+        box-shadow: inset 0 0 0 1px rgba(122, 90, 248, .08); margin-bottom: 20px;
+        animation: bob 2.8s ease-in-out infinite;
+      }
+      @keyframes bob { 0%,100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-6px) rotate(2deg); } }
+      .box {
+        background: #fff7fb; border: 1px solid #ffe0ec; border-radius: 18px;
+        padding: 18px 18px 16px; margin: 18px 0;
+      }
+      .box.alt { background: #f7f4ff; border-color: #e8e1ff; }
+      .box-label { margin: 0 0 7px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #9b7d8d; }
+      .box-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+      .box-value {
+        flex: 1 1 240px; min-width: 0; font-size: 16px; font-weight: 800; color: var(--ink);
+        word-break: break-all; text-decoration: none;
+      }
+      .box-value.link { color: var(--pink-deep); text-decoration: underline; text-underline-offset: 3px; }
+      code.box-value { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .03em; }
+      .copy {
+        border: 1px solid #f1d8e4; background: #fff; color: var(--pink-deep); border-radius: 10px;
+        padding: 8px 12px; font: 800 13px 'Nunito', sans-serif; cursor: pointer; transition: transform .15s, background .15s;
+      }
+      .copy:hover { background: #fff3f8; transform: translateY(-1px); }
+      .copy.done { background: #e8fbf4; border-color: #bfeadf; color: #087b6f; }
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+        min-height: 54px; padding: 14px 24px; border: 0; border-radius: 999px; text-decoration: none;
+        font: 800 16px 'Nunito', sans-serif; cursor: pointer; transition: transform .15s, box-shadow .15s;
+      }
+      .btn-primary {
+        margin-top: 8px; background: linear-gradient(135deg, var(--pink), var(--purple)); color: #fff;
+        box-shadow: 0 14px 28px rgba(233, 64, 123, .26);
+      }
+      .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 18px 32px rgba(233, 64, 123, .3); }
+      .btn-soft { background: #fff; color: var(--ink); border: 1px solid var(--line); box-shadow: none; }
+      .btn-soft:hover { transform: translateY(-1px); background: #fff9fc; }
+      .actions { display: grid; gap: 10px; margin-top: 14px; }
+      .fine { margin: 18px 0 0; font-size: 13px; line-height: 1.6; color: #8d7c97; text-align: center; }
+      .status {
+        display: inline-flex; align-items: center; gap: 8px; margin-bottom: 16px; padding: 8px 12px;
+        border-radius: 999px; background: #e8fbf4; color: #087b6f; font-size: 13px; font-weight: 800;
+      }
+      .status.warn { background: #fff4e6; color: #9a5b00; }
+      .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+      .loader { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #f4dbe7; border-top-color: var(--pink); animation: spin .8s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .pending-row { display: flex; align-items: center; gap: 14px; }
+      .tiny { font-size: 12px; color: #9e8fa7; }
+      .confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+      .confetti span {
+        position: absolute; top: -12px; width: 9px; height: 14px; border-radius: 2px; opacity: .55;
+        animation: fall linear infinite;
+      }
+      @keyframes fall { to { transform: translate3d(20px, 108vh, 0) rotate(540deg); } }
+      @media (prefers-reduced-motion: reduce) {
+        .cake, .confetti span, .loader { animation: none !important; }
+        .btn, .copy { transition: none !important; }
+      }
+      @media (max-width: 520px) {
+        body { padding: 16px 12px 36px; }
+        .card { border-radius: 22px; }
+        .box-row { align-items: stretch; }
+        .copy { width: 100%; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="confetti" aria-hidden="true"></div>
+    <main class="shell">
+      <a class="brand" href="/"><span class="brand-mark">🎈</span> Little Munchkins</a>
+
+      <section class="card" id="loading-card" aria-live="polite">
+        <div class="cake" aria-hidden="true">🎂</div>
+        <p class="eyebrow">Payment confirmed</p>
+        <h1>Setting up the party…</h1>
+        <p class="lead">We are putting the balloons up and creating your birthday site. This usually takes a few seconds.</p>
+        <div class="pending-row">
+          <div class="loader" aria-hidden="true"></div>
+          <p class="tiny" id="loading-note">Checking your order securely…</p>
+        </div>
+      </section>
+
+      <section class="card" id="success-card" hidden aria-live="polite">
+        <div class="status"><span class="dot"></span> Payment received</div>
+        <div class="cake" aria-hidden="true">🎉</div>
+        <p class="eyebrow">Your birthday website</p>
+        <h1>Your site is live!</h1>
+        <p class="lead" id="success-lead">The party page is ready. Share the link, then make it yours from your dashboard.</p>
+
+        <div class="box">
+          <p class="box-label">Your site URL</p>
+          <div class="box-row">
+            <a class="box-value link" id="site-link" href="/" target="_blank" rel="noopener">—</a>
+            <button class="copy" id="copy-site" type="button">Copy link</button>
+          </div>
+        </div>
+
+        <div class="box alt" id="password-box">
+          <p class="box-label">Dashboard password</p>
+          <div class="box-row">
+            <code class="box-value" id="password-value">Checking…</code>
+            <button class="copy" id="copy-password" type="button">Copy password</button>
+          </div>
+          <p class="tiny" id="password-note" style="margin:10px 0 0;">Also sent to your email. Save it somewhere safe.</p>
+        </div>
+
+        <a class="btn btn-primary" id="open-dashboard" href="/">Go to Dashboard →</a>
+        <div class="actions">
+          <a class="btn btn-soft" id="share-whatsapp" href="#" target="_blank" rel="noopener">Share on WhatsApp</a>
+          <a class="btn btn-soft" id="preview-site" href="/" target="_blank" rel="noopener">View the birthday site</a>
+        </div>
+        <p class="fine">The dashboard button signs you in automatically. This link works once; after that, use the password above.</p>
+      </section>
+
+      <section class="card" id="pending-card" hidden aria-live="polite">
+        <div class="cake" aria-hidden="true">⏳</div>
+        <p class="eyebrow">Still confirming</p>
+        <h1>The payment is taking a little longer</h1>
+        <p class="lead">Cashfree has not confirmed the payment yet. We are still checking every few seconds — keep this page open.</p>
+        <div class="pending-row">
+          <div class="loader" aria-hidden="true"></div>
+          <p class="tiny" id="pending-note">Waiting for the payment webhook…</p>
+        </div>
+        <p class="fine">If you already paid, do not pay again. Refresh this page in a minute or check your email for the site link.</p>
+      </section>
+
+      <section class="card" id="error-card" hidden aria-live="assertive">
+        <div class="cake" aria-hidden="true">🎈</div>
+        <p class="eyebrow">One small bump</p>
+        <h1 id="error-title">We could not confirm this order</h1>
+        <p class="lead" id="error-message">Please open the link from your email, or contact us and we will sort it out.</p>
+        <a class="btn btn-primary" href="/">Back to Little Munchkins</a>
+        <p class="fine">No payment is taken twice. If money left your account, send us the order reference and we will find it.</p>
+      </section>
+    </main>
+
+    <script>
+      (() => {
+        'use strict';
+        const $ = (id) => document.getElementById(id);
+        const params = new URLSearchParams(window.location.search);
+        const orderId = String(params.get('order_id') || '').trim();
+        const token = String(params.get('token') || '').trim();
+        const cards = {
+          loading: $('loading-card'),
+          success: $('success-card'),
+          pending: $('pending-card'),
+          error: $('error-card'),
+        };
+        let attempts = 0;
+        let stopped = false;
+
+        // A few lightweight confetti pieces, no external assets.
+        const confetti = document.querySelector('.confetti');
+        if (confetti) {
+          const colours = ['#ff6b9d', '#7a5af8', '#0f9d8f', '#ffc94d', '#ff8fb1'];
+          for (let i = 0; i < 18; i += 1) {
+            const piece = document.createElement('span');
+            piece.style.left = `${(i * 5.7 + 3) % 100}%`;
+            piece.style.background = colours[i % colours.length];
+            piece.style.animationDuration = `${6 + (i % 5)}s`;
+            piece.style.animationDelay = `${-(i % 7)}s`;
+            piece.style.transform = `rotate(${i * 19}deg)`;
+            confetti.appendChild(piece);
+          }
+        }
+
+        function show(which) {
+          Object.entries(cards).forEach(([name, node]) => {
+            if (node) node.hidden = name !== which;
+          });
+        }
+
+        function showError(title, message) {
+          stopped = true;
+          $('error-title').textContent = title || 'We could not confirm this order';
+          $('error-message').textContent = message || 'Please open the link from your email, or contact us.';
+          show('error');
+        }
+
+        async function copyText(value, button) {
+          const text = String(value || '');
+          if (!text) return;
+          try {
+            if (navigator.clipboard && window.isSecureContext) {
+              await navigator.clipboard.writeText(text);
+            } else {
+              const input = document.createElement('textarea');
+              input.value = text;
+              input.setAttribute('readonly', 'readonly');
+              input.style.position = 'fixed';
+              input.style.opacity = '0';
+              document.body.appendChild(input);
+              input.select();
+              document.execCommand('copy');
+              input.remove();
+            }
+            const original = button.textContent;
+            button.textContent = 'Copied ✓';
+            button.classList.add('done');
+            window.setTimeout(() => {
+              button.textContent = original;
+              button.classList.remove('done');
+            }, 1800);
+          } catch {
+            button.textContent = 'Copy failed';
+          }
+        }
+
+        function showSuccess(data) {
+          stopped = true;
+          const siteUrl = data.siteUrl || window.location.origin;
+          const dashboardUrl = data.dashboardUrl || window.location.origin;
+          const loginUrl = data.loginToken
+            ? `${dashboardUrl}?token=${encodeURIComponent(data.loginToken)}`
+            : dashboardUrl;
+
+          $('site-link').href = siteUrl;
+          $('site-link').textContent = siteUrl;
+          $('preview-site').href = siteUrl;
+          $('open-dashboard').href = loginUrl;
+          $('share-whatsapp').href = `https://wa.me/?text=${encodeURIComponent(
+            `You are invited to the birthday party! Open the invitation here: ${siteUrl}`
+          )}`;
+
+          const password = String(data.password || '');
+          $('password-value').textContent = password || 'Check your email';
+          $('copy-password').hidden = !password;
+          $('password-note').textContent = password
+            ? 'Also sent to your email. Save it somewhere safe.'
+            : 'The password is in your welcome email. Use that email if you need to sign in again.';
+          if (data.tenantSlug) {
+            const label = data.tenantSlug
+              .replace(/-/g, ' ')
+              .replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+            $('success-lead').textContent = `${label} is ready. Share the link, then make it yours from your dashboard.`;
+          }
+          show('success');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        $('copy-site').addEventListener('click', () => copyText($('site-link').textContent, $('copy-site')));
+        $('copy-password').addEventListener('click', () => copyText($('password-value').textContent, $('copy-password')));
+
+        if (!orderId) {
+          showError('This page needs your order reference', 'Open the success link from your email, or contact us with your order reference.');
+          return;
+        }
+
+        const statusUrl = `/api/checkout/status/${encodeURIComponent(orderId)}${
+          token ? `?token=${encodeURIComponent(token)}` : ''
+        }`;
+
+        async function poll() {
+          if (stopped) return;
+          attempts += 1;
+          try {
+            const response = await fetch(statusUrl, { headers: { accept: 'application/json' }, cache: 'no-store' });
+            const payload = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+              if ([403, 404, 410].includes(response.status)) {
+                showError(
+                  response.status === 410 ? 'This order link has expired' : 'We could not confirm this order',
+                  payload.error || 'Please open the link from your email, or contact us with your order reference.'
+                );
+                return;
+              }
+              throw new Error(payload.error || `HTTP ${response.status}`);
+            }
+
+            if (payload.provisioned) {
+              // Task 12C: an activation fee submits an application, not a site.
+              if (payload.applicationId) {
+                // Each service has its own page; never fall back to the parent wizard.
+                const journey = String(payload.journey || 'vendor').toLowerCase();
+                window.location.assign(journey === 'partner' ? '/partner/start' : '/vendor/start');
+                return;
+              }
+              showSuccess(payload);
+              return;
+            }
+
+            if (attempts >= 12) {
+              show('pending');
+              $('pending-note').textContent =
+                payload.status === 'created'
+                  ? 'Cashfree has not sent the payment confirmation yet. We will keep checking.'
+                  : `Order status: ${payload.status || 'processing'}. We will keep checking.`;
+            }
+            window.setTimeout(poll, attempts >= 12 ? 4000 : 2000);
+          } catch (err) {
+            if (attempts >= 12) {
+              show('pending');
+              $('pending-note').textContent = 'We lost the connection for a moment. Retrying securely…';
+            }
+            window.setTimeout(poll, 3000);
+          }
+        }
+
+        poll();
+      })();
+    </script>
+  </body>
+</html>

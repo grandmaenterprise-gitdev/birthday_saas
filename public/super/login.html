@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Super Admin sign in · Little Munchkins</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+  <link rel="preload" href="/fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/super/super.css" />
+</head>
+<body class="login-page">
+  <main class="login-card" aria-labelledby="login-title">
+    <div class="login-brand">
+      <span class="login-brand-mark" aria-hidden="true">🎂</span>
+      <span>Little Munchkins</span>
+    </div>
+    <p class="login-eyebrow">Platform control centre</p>
+    <h1 id="login-title">Super Admin sign in</h1>
+    <p class="login-sub">One place for tenants, money, approvals and platform health.</p>
+
+    <div class="login-alert" id="login-alert" role="alert" aria-live="polite"></div>
+
+    <form id="login-form" novalidate>
+      <div class="field">
+        <label for="email">Admin email</label>
+        <input class="input" id="email" name="email" type="email" autocomplete="username"
+          inputmode="email" placeholder="admin@littlemunchkins.in" required />
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input class="input" id="password" name="password" type="password"
+          autocomplete="current-password" placeholder="Your super-admin password" required />
+      </div>
+      <button class="btn btn-primary" id="login-submit" type="submit">
+        <span id="login-submit-label">Sign in securely</span>
+      </button>
+    </form>
+
+    <p class="login-foot">
+      Protected by a 12-hour httpOnly session. Five failed attempts lock this IP for 15 minutes.
+      <br /><a href="/">← Back to littlemunchkins.in</a>
+    </p>
+  </main>
+  <script type="module" src="/super/login.js"></script>
+</body>
+</html>

@@ -1,0 +1,152 @@
+/*
+ * AI theme: Chhota Bheem Adventure
+ * Generated from validated JSON. Do not edit by hand - regenerate instead.
+ * Background scene: chhota bheem indian village playground background
+ * Bundled artwork: /assets/themes/chhota-bheem-bg.jpg
+ * Background pattern: indian village bandhani dot pattern
+ * Animations: bounce-in / float / bounce
+ */
+@import url('https://fonts.googleapis.com/css2?family=Baloo+2&family=Comic+Neue&display=swap');
+
+:root {
+  --pink: #e8590c;
+  --purple: #2f9e44;
+  --teal: #2f9e44;
+  --yellow: #a1d3ab;
+  --ink: #3b2410;
+  --ink-soft: #6b5b45;
+  --paper: #fff8ec;
+  --paper-veil: rgba(255, 248, 236, 0.9);
+  --white: #ffffff;
+  --line: #e4dacd;
+  --radius: 22px;
+  --radius-sm: 16px;
+  --btn-radius: 12px;
+  --shadow: 0 18px 45px rgba(59, 36, 16, 0.16);
+  --shadow-sm: 0 8px 20px rgba(59, 36, 16, 0.1);
+  --font-display: 'Baloo 2', 'Trebuchet MS', cursive;
+  --font-body: 'Comic Neue', 'Comic Sans MS', cursive;
+  --heading-colour: #3b2410;
+}
+
+body {
+  background-color: #fff8ec;
+  background-image: radial-gradient(circle at 50% 50%, rgba(232, 89, 12, 0.22) 0 3px, transparent 3.5px),
+    radial-gradient(ellipse 12px 22px at 8% 30%, rgba(232, 89, 12, 0.2) 0 70%, transparent 72%),
+    radial-gradient(ellipse 10px 18px at 93% 72%, rgba(232, 89, 12, 0.16) 0 70%, transparent 72%),
+    radial-gradient(circle at 12% 16%, rgba(232, 89, 12, 0.4) 0 2px, transparent 3px),
+    radial-gradient(circle at 86% 22%, rgba(232, 89, 12, 0.32) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 46% 92%, rgba(232, 89, 12, 0.28) 0 2px, transparent 3px),
+    radial-gradient(circle at 20% 20%, rgba(232, 89, 12, 0.45) 0 2px, transparent 3px),
+    radial-gradient(circle at 80% 12%, rgba(232, 89, 12, 0.36) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 64% 88%, rgba(232, 89, 12, 0.3) 0 2px, transparent 3px),
+    linear-gradient(rgba(255, 248, 236, 0.26), rgba(255, 248, 236, 0.26)),
+    url("/assets/themes/chhota-bheem-bg.jpg"),
+    linear-gradient(180deg, #fff8ec 0%, #fdebda 100%);
+  background-size: 26px 26px, auto, auto, auto, auto, auto, auto, auto, auto, cover, cover, cover;
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  background-position: center center;
+  background-attachment: fixed;
+}
+
+.next-step,
+.btn,
+.btn-primary,
+.btn-secondary,
+button.btn {
+  border-radius: var(--btn-radius);
+}
+
+body::before {
+  content: '🍃';
+  position: fixed;
+  top: 11%;
+  left: 3%;
+  z-index: 0;
+  font-size: 2.6rem;
+  line-height: 1;
+  opacity: 0.55;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 12px rgba(59, 36, 16, 0.18));
+  animation-name: theme-deco-float;
+  animation-duration: 9s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-delay: 0s;
+}
+
+body::after {
+  content: '⭐';
+  position: fixed;
+  bottom: 9%;
+  right: 4%;
+  z-index: 0;
+  font-size: 2.1rem;
+  line-height: 1;
+  opacity: 0.55;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 12px rgba(59, 36, 16, 0.18));
+  animation-name: theme-deco-float;
+  animation-duration: 9s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-delay: 1.6s;
+}
+
+/* Layout vibe: hero entrance, decoration and button-hover motion. */
+@keyframes theme-hero-bounce {
+  0% { opacity: 0; transform: translateY(38px) scale(0.96); }
+  55% { opacity: 1; transform: translateY(-10px) scale(1.02); }
+  78% { transform: translateY(4px) scale(0.995); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes theme-deco-float {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-16px) rotate(2deg); }
+}
+
+.hero {
+  animation: theme-hero-bounce 0.9s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+
+.balloon {
+  animation-name: theme-deco-float;
+  animation-duration: 6s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+body::before,
+body::after {
+  animation-name: theme-deco-float;
+  animation-duration: 9s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@keyframes theme-btn-bounce {
+  0% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-4px) scale(1.06); }
+  70% { transform: translateY(0) scale(0.98); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+.btn:hover,
+.btn:focus-visible {
+  animation: theme-btn-bounce 0.6s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero,
+  .balloon,
+  body::before,
+  body::after {
+    animation: none !important;
+  }
+  .btn:hover,
+  .btn:focus-visible {
+    animation: none !important;
+    transform: none !important;
+  }
+}

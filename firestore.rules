@@ -1,0 +1,27 @@
+rules_version = '2';
+
+// ---------------------------------------------------------------------------
+// Deny-all from clients.
+//
+// The browser NEVER talks to Firestore directly: every read/write goes through
+// server.js which authenticates with the Firebase *Admin* SDK (service account).
+// Admin SDK requests bypass these rules entirely, so locking everything down
+// here is both safe and intentional.
+//
+// This also covers the marketplace collections (vendorApplications, vendors,
+// products, marketplaceOrders, pendingCarts, commissionLedger, payoutRequests
+// and marketplaceImages) and the partner programme (partnerApplications,
+// partners, referrals, partnerCommissions, partnerPayouts, delegatedTenants
+// and partnerConsents). Vendor/partner sessions use a signed JWT and the
+// platform super-admin uses the ADMIN_PASSWORD key, both checked in server.js.
+//
+// Deploy with:  firebase deploy --only firestore:rules
+// ---------------------------------------------------------------------------
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

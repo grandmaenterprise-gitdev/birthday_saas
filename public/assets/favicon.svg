@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Little Munchkins">
+  <defs>
+    <linearGradient id="bg" x1="8" y1="4" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FF6B9D"/>
+      <stop offset="1" stop-color="#7A5AF8"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="18" fill="url(#bg)"/>
+  <path d="M13 48h38M17 48v-11h30v11M22 37v-5.2a10 10 0 0 1 20 0V37" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M32 21.5v-4.2" stroke="#FFC93C" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="32" cy="13" r="3.2" fill="#FFC93C"/>
+  <circle cx="19.5" cy="24" r="2.1" fill="#FFC93C"/>
+  <circle cx="44.5" cy="24" r="2.1" fill="#FFC93C"/>
+</svg>

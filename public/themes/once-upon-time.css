@@ -1,0 +1,35 @@
+/*
+ * Once Upon a Time - royal purple, blush and rose gold.
+ * Loaded by the tenant page renderer after the base stylesheet, so these
+ * :root values replace the default palette without touching the markup.
+ */
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Lora:wght@400;500;600;700&display=swap');
+
+:root {
+  --pink: #7209b7;
+  --purple: #f72585;
+  --teal: #a86b53;
+  --yellow: #e5b299;
+  --ink: #35153f;
+  --ink-soft: #765a7d;
+  --paper: #fff7f4;
+  --paper-veil: rgba(255, 247, 244, 0.9);
+  --white: #ffffff;
+  --line: #efd9d2;
+  --radius: 22px;
+  --radius-sm: 14px;
+  --shadow: 0 20px 48px rgba(114, 9, 183, 0.15);
+  --shadow-sm: 0 8px 22px rgba(247, 37, 133, 0.1);
+  --font-display: 'Cormorant Garamond', 'Baskerville', Georgia, serif;
+  --font-body: 'Lora', Georgia, serif;
+  --heading-colour: #7209b7;
+}
+
+/* Decorative touch: a soft rose-gold wash with a delicate page vignette. */
+body {
+  background-image:
+    radial-gradient(circle at 14% 18%, rgba(229, 178, 153, 0.3), transparent 32%),
+    radial-gradient(circle at 86% 10%, rgba(247, 37, 133, 0.12), transparent 30%),
+    radial-gradient(circle at 50% 100%, rgba(114, 9, 183, 0.1), transparent 40%),
+    linear-gradient(180deg, #fff7f4 0%, #fff0f6 100%);
+}

@@ -1,0 +1,39 @@
+/*
+ * Confetti Pop - hot pink, yellow and purple.
+ * Loaded by the tenant page renderer after the base stylesheet, so these
+ * :root values replace the default palette without touching the markup.
+ */
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700;12..96,800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap');
+
+:root {
+  --pink: #ff006e;
+  --purple: #8338ec;
+  --teal: #6a1fb8;
+  --yellow: #ffbe0b;
+  --ink: #2b1238;
+  --ink-soft: #765486;
+  --paper: #fffaf1;
+  --paper-veil: rgba(255, 250, 241, 0.9);
+  --white: #ffffff;
+  --line: #f3ddba;
+  --radius: 26px;
+  --radius-sm: 16px;
+  --shadow: 0 20px 48px rgba(131, 56, 236, 0.2);
+  --shadow-sm: 0 9px 22px rgba(255, 0, 110, 0.12);
+  --font-display: 'Bricolage Grotesque', 'Trebuchet MS', sans-serif;
+  --font-body: 'DM Sans', 'Segoe UI', system-ui, sans-serif;
+  --heading-colour: #2b1238;
+}
+
+/* Decorative touch: scattered confetti flecks above the paper backdrop. */
+body {
+  background-image:
+    linear-gradient(115deg, transparent 46%, rgba(255, 0, 110, 0.28) 46% 48%, transparent 48%),
+    linear-gradient(65deg, transparent 55%, rgba(255, 190, 11, 0.32) 55% 57%, transparent 57%),
+    linear-gradient(145deg, transparent 25%, rgba(131, 56, 236, 0.22) 25% 27%, transparent 27%),
+    radial-gradient(circle at 15% 20%, rgba(255, 0, 110, 0.11), transparent 26%),
+    radial-gradient(circle at 84% 15%, rgba(255, 190, 11, 0.16), transparent 24%),
+    radial-gradient(circle at 70% 85%, rgba(131, 56, 236, 0.12), transparent 28%),
+    linear-gradient(180deg, #fffaf1 0%, #fff4fb 100%);
+  background-size: 220px 220px, 260px 260px, 300px 300px, auto, auto, auto, auto;
+}

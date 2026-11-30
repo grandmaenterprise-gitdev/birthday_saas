@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vendor dashboard · Little Munchkins</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#FFF7FB" />
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+  <link rel="preload" href="/fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/vendor/vendor.css" />
+  <link rel="stylesheet" href="/vendor/dashboard.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">🎂</span>
+        Little Munchkins
+      </a>
+      <nav class="header-links" aria-label="Marketplace">
+        <a href="/gift-shop">Gift shop</a>
+        <a href="/vendor/start">Vendor application</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="login-wrap" id="login-view" hidden>
+    <div class="container">
+      <div class="card login-card">
+        <p class="eyebrow">Vendor portal</p>
+        <h1>Welcome back</h1>
+        <p>Sign in with the email and temporary password from your approval email, or use your verified mobile number.</p>
+
+        <div class="login-tabs" role="tablist" aria-label="Sign-in method">
+          <button class="login-tab is-active" type="button" role="tab" aria-selected="true" data-login-tab="email">Email</button>
+          <button class="login-tab" type="button" role="tab" aria-selected="false" data-login-tab="phone">Phone</button>
+        </div>
+
+        <form id="login-form" novalidate data-login-panel="email">
+          <div class="form-stack">
+            <label class="field">
+              <span>Business email</span>
+              <input name="email" type="email" autocomplete="email" required />
+            </label>
+            <label class="field">
+              <span>Password</span>
+              <input name="password" type="password" autocomplete="current-password" required />
+            </label>
+            <p class="form-error" id="login-error" role="alert"></p>
+            <button class="btn" type="submit" id="login-submit">Sign in</button>
+            <p class="hint">
+              Not a vendor yet? <a href="/vendor/start">Apply to sell with us</a>.
+            </p>
+          </div>
+        </form>
+
+        <form id="phone-login-form" data-login-panel="phone" novalidate hidden>
+          <div class="form-stack">
+            <label class="field">
+              <span>Verified mobile number</span>
+              <input name="phone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel-national" placeholder="98765 43210" required />
+            </label>
+            <div class="login-inline">
+              <button class="btn btn-ghost" type="button" id="phone-send-otp">Send OTP</button>
+              <span class="hint" id="phone-otp-hint">We text a 6-digit code to this number.</span>
+            </div>
+            <label class="field" id="phone-otp-field" hidden>
+              <span>6-digit code</span>
+              <input name="code" inputmode="numeric" maxlength="8" autocomplete="one-time-code" placeholder="123456" />
+            </label>
+            <p class="form-error" id="phone-login-error" role="alert"></p>
+            <button class="btn" type="submit" id="phone-login-submit" disabled>Verify &amp; sign in</button>
+            <p class="hint">
+              Use the number on your approved vendor application. <a href="/vendor/start">Apply to sell with us</a>.
+            </p>
+          </div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <div id="app-view" hidden>
+    <div class="dash-topbar">
+      <div class="container dash-topbar-inner">
+        <div class="dash-user">
+          <span class="dash-avatar" id="vendor-initial" aria-hidden="true">LM</span>
+          <span>
+            <strong id="vendor-name">Vendor</strong><br />
+            <span id="vendor-email"></span>
+          </span>
+        </div>
+        <div class="row-actions">
+          <a class="btn btn-ghost btn-sm" href="/gift-shop">View gift shop</a>
+          <button class="btn btn-soft btn-sm" id="logout-button" type="button">Sign out</button>
+        </div>
+      </div>
+      <div class="container">
+        <div class="dash-nav" role="tablist" aria-label="Vendor sections">
+          <button class="dash-tab" type="button" role="tab" aria-selected="true" data-tab="overview">Overview</button>
+          <button class="dash-tab" type="button" role="tab" aria-selected="false" data-tab="products">Products</button>
+          <button class="dash-tab" type="button" role="tab" aria-selected="false" data-tab="orders">Orders</button>
+          <button class="dash-tab" type="button" role="tab" aria-selected="false" data-tab="earnings">Earnings</button>
+          <button class="dash-tab" type="button" role="tab" aria-selected="false" data-tab="settings">Settings</button>
+        </div>
+      </div>
+    </div>
+
+    <main class="container dash-main">
+      <div class="loading-block" id="dash-loading">Loading your dashboard…</div>
+
+      <section class="dash-section" id="tab-overview" role="tabpanel" hidden>
+        <div class="section-head">
+          <div>
+            <h1>Hello, <span id="overview-name">vendor</span>.</h1>
+            <p>Here is what needs your attention today.</p>
+          </div>
+          <button class="btn btn-sm" type="button" data-new-product>Add a product</button>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-card">
+            <span>New orders</span>
+            <strong id="stat-new-orders">0</strong>
+            <small>Paid and waiting to be packed</small>
+          </div>
+          <div class="stat-card">
+            <span>Live products</span>
+            <strong id="stat-published">0</strong>
+            <small><span id="stat-pending">0</span> awaiting review</small>
+          </div>
+          <div class="stat-card">
+            <span>Delivered orders</span>
+            <strong id="stat-delivered">0</strong>
+            <small>Of <span id="stat-orders">0</span> total orders</small>
+          </div>
+          <div class="stat-card">
+            <span>Lifetime earnings</span>
+            <strong id="stat-earnings">₹0</strong>
+            <small>After 15% platform commission</small>
+          </div>
+        </div>
+        <div class="split-grid">
+          <div class="panel">
+            <h2>Latest orders</h2>
+            <div class="list-rows" id="overview-orders"></div>
+          </div>
+          <div class="panel">
+            <h2>Account status</h2>
+            <div class="bank-summary" id="overview-account"></div>
+            <p class="hint" style="margin-top:12px">
+              Need to change your bank account? Use the Settings tab. Changes are reviewed by the
+              platform before payouts resume.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="dash-section" id="tab-products" role="tabpanel" hidden>
+        <div class="section-head">
+          <div>
+            <h1>Products</h1>
+            <p>Drafts stay private. Submitting for review pauses edits until the platform approves.</p>
+          </div>
+          <button class="btn btn-sm" type="button" data-new-product>New product</button>
+        </div>
+        <div class="toolbar">
+          <select id="product-filter" aria-label="Filter products">
+            <option value="">All products</option>
+            <option value="draft">Drafts</option>
+            <option value="pending_moderation">Awaiting review</option>
+            <option value="published">Live</option>
+            <option value="rejected">Needs changes</option>
+            <option value="archived">Archived</option>
+          </select>
+          <span class="spacer"></span>
+          <span class="hint" id="product-count"></span>
+        </div>
+        <div class="product-table" id="product-list"></div>
+        <div class="empty" id="product-empty" hidden>
+          No products yet. Add your first gift to start selling.
+        </div>
+      </section>
+
+      <section class="dash-section" id="tab-orders" role="tabpanel" hidden>
+        <div class="section-head">
+          <div>
+            <h1>Orders</h1>
+            <p>Update the status as you pack, ship and deliver. Buyers get an email on every change.</p>
+          </div>
+          <button class="btn btn-soft btn-sm" type="button" id="orders-refresh">Refresh</button>
+        </div>
+        <div class="toolbar">
+          <select id="order-filter" aria-label="Filter orders">
+            <option value="">All orders</option>
+            <option value="paid">Needs packing</option>
+            <option value="processing">Processing</option>
+            <option value="shipped">Shipped</option>
+            <option value="delivered">Delivered</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+          <span class="spacer"></span>
+          <span class="hint" id="order-count"></span>
+        </div>
+        <div class="simple-table" id="order-list"></div>
+        <div class="empty" id="order-empty" hidden>No orders in this view yet.</div>
+      </section>
+
+      <section class="dash-section" id="tab-earnings" role="tabpanel" hidden>
+        <div class="section-head">
+          <div>
+            <h1>Earnings &amp; payouts</h1>
+            <p>Delivered orders become payable 15 days after delivery, once returns and disputes close.</p>
+          </div>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-card">
+            <span>Available now</span>
+            <strong id="earn-available">₹0</strong>
+            <small>Ready to request</small>
+          </div>
+          <div class="stat-card">
+            <span>On hold</span>
+            <strong id="earn-held">₹0</strong>
+            <small>Delivered within the 15-day hold</small>
+          </div>
+          <div class="stat-card">
+            <span>In payouts</span>
+            <strong id="earn-committed">₹0</strong>
+            <small>Requested, approved or paid</small>
+          </div>
+          <div class="stat-card">
+            <span>Lifetime delivered</span>
+            <strong id="earn-lifetime">₹0</strong>
+            <small>Before platform commission</small>
+          </div>
+        </div>
+        <div class="split-grid">
+          <div class="panel">
+            <h2>Request a payout</h2>
+            <p class="muted" id="payout-note">Minimum request ₹1,000.</p>
+            <form id="payout-form" novalidate>
+              <div class="form-stack" style="margin-top:12px">
+                <label class="field">
+                  <span>Amount (₹)</span>
+                  <input name="amount" inputmode="decimal" required />
+                </label>
+                <label class="field">
+                  <span>Note for the finance team (optional)</span>
+                  <input name="note" maxlength="300" />
+                </label>
+                <label class="terms">
+                  <input type="checkbox" name="confirm" required />
+                  <span>I confirm the bank details on file are correct for this payout.</span>
+                </label>
+                <p class="form-error" id="payout-error" role="alert"></p>
+                <button class="btn" type="submit" id="payout-submit">Request payout</button>
+              </div>
+            </form>
+          </div>
+          <div class="panel">
+            <h2>Payout history</h2>
+            <div class="list-rows" id="payout-list"></div>
+            <div class="empty" id="payout-empty" hidden>No payouts requested yet.</div>
+            <div class="bank-summary" id="earn-bank" style="margin-top:14px"></div>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Delivered orders</h2>
+          <div class="simple-table" id="earn-orders"></div>
+          <div class="empty" id="earn-orders-empty" hidden>No delivered orders yet.</div>
+        </div>
+      </section>
+
+
+      <section class="dash-section" id="tab-settings" role="tabpanel" hidden>
+        <div class="section-head">
+          <div>
+            <h1>Settings</h1>
+            <p>Keep your contact details current. Bank changes are reviewed before they take effect.</p>
+          </div>
+        </div>
+        <div class="split-grid">
+          <div class="panel">
+            <h2>Business profile</h2>
+            <form id="profile-form" novalidate>
+              <div class="form-stack">
+                <label class="field">
+                  <span>Business name</span>
+                  <input name="businessName" maxlength="120" required />
+                </label>
+                <label class="field">
+                  <span>Contact person</span>
+                  <input name="contactName" maxlength="120" required />
+                </label>
+                <div class="grid-2">
+                  <label class="field">
+                    <span>Mobile number</span>
+                    <input name="phone" type="tel" required />
+                  </label>
+                  <label class="field">
+                    <span>Category</span>
+                    <select name="category" required id="profile-category"></select>
+                  </label>
+                </div>
+                <label class="field">
+                  <span>GSTIN</span>
+                  <input name="gstNumber" maxlength="15" />
+                </label>
+                <p class="form-error" id="profile-error" role="alert"></p>
+                <button class="btn" type="submit" id="profile-submit">Save profile</button>
+              </div>
+            </form>
+          </div>
+          <div class="panel">
+            <h2>Payout bank account</h2>
+            <div class="bank-summary" id="settings-bank"></div>
+            <form id="bank-form" novalidate style="margin-top:14px">
+              <div class="form-stack">
+                <label class="field">
+                  <span>Account holder name</span>
+                  <input name="accountName" maxlength="120" required />
+                </label>
+                <label class="field">
+                  <span>New account number</span>
+                  <input name="accountNumber" inputmode="numeric" maxlength="18" required />
+                </label>
+                <label class="field">
+                  <span>IFSC code</span>
+                  <input name="ifsc" maxlength="11" required />
+                </label>
+                <p class="form-error" id="bank-error" role="alert"></p>
+                <button class="btn btn-soft" type="submit" id="bank-submit">Request bank change</button>
+              </div>
+            </form>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Password</h2>
+          <form id="password-form" novalidate>
+            <div class="grid-3">
+              <label class="field">
+                <span>Current password</span>
+                <input name="currentPassword" type="password" autocomplete="current-password" required />
+              </label>
+              <label class="field">
+                <span>New password</span>
+                <input name="newPassword" type="password" autocomplete="new-password" minlength="8" required />
+              </label>
+              <label class="field">
+                <span>Confirm new password</span>
+                <input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required />
+              </label>
+            </div>
+            <p class="form-error" id="password-error" role="alert"></p>
+            <button class="btn btn-soft" type="submit" id="password-submit" style="margin-top:12px">Update password</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+
+  <div class="modal-overlay" id="product-overlay" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
+      <div class="modal-head">
+        <h2 id="product-modal-title">New product</h2>
+        <button class="icon-button" id="product-close" type="button" aria-label="Close">✕</button>
+      </div>
+      <form id="product-form" novalidate>
+        <div class="modal-body">
+          <div class="form-stack">
+            <label class="field">
+              <span>Product name *</span>
+              <input name="name" maxlength="160" required />
+            </label>
+            <div class="grid-2">
+              <label class="field">
+                <span>Category *</span>
+                <select name="category" required id="product-category"></select>
+              </label>
+              <label class="field">
+                <span>SKU *</span>
+                <input name="sku" maxlength="60" required />
+              </label>
+            </div>
+            <label class="field">
+              <span>Description *</span>
+              <textarea name="description" maxlength="4000" required></textarea>
+              <small>At least 10 characters. Describe materials, size and what is included.</small>
+            </label>
+            <div class="grid-2">
+              <label class="field">
+                <span>Price (₹) *</span>
+                <input name="price" inputmode="decimal" required />
+              </label>
+              <label class="field">
+                <span>Sale price (₹)</span>
+                <input name="salePrice" inputmode="decimal" />
+                <small>Leave blank for no sale.</small>
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field">
+                <span>Stock *</span>
+                <input name="stock" inputmode="numeric" required />
+              </label>
+              <label class="field">
+                <span>Weight (grams) *</span>
+                <input name="weightGrams" inputmode="numeric" required />
+              </label>
+            </div>
+            <div class="grid-3">
+              <label class="field">
+                <span>Length (cm)</span>
+                <input name="length" inputmode="decimal" required />
+              </label>
+              <label class="field">
+                <span>Width (cm)</span>
+                <input name="width" inputmode="decimal" required />
+              </label>
+              <label class="field">
+                <span>Height (cm)</span>
+                <input name="height" inputmode="decimal" required />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field">
+                <span>Estimated delivery *</span>
+                <input name="estimatedDeliveryDays" placeholder="3-5 days" maxlength="40" required />
+              </label>
+              <label class="field">
+                <span>Return policy *</span>
+                <input name="returnPolicy" maxlength="500" placeholder="7 day replacement for damaged items." required />
+              </label>
+            </div>
+            <div class="field">
+              <span>Product photos (up to 5) *</span>
+              <input id="product-images" type="file" accept="image/png,image/jpeg,image/webp" />
+              <small>JPG, PNG or WebP under 2 MB each. The first photo is the cover.</small>
+              <div class="photo-strip" id="photo-strip"></div>
+            </div>
+            <p class="form-error" id="product-error" role="alert"></p>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost btn-sm" id="product-cancel" type="button">Cancel</button>
+          <div class="row-actions">
+            <button class="btn btn-soft btn-sm" type="submit" data-product-save="draft">Save draft</button>
+            <button class="btn btn-sm" type="submit" data-product-save="submit">Save &amp; submit for review</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+
+  <div class="modal-overlay" id="order-overlay" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="order-modal-title">
+      <div class="modal-head">
+        <h2 id="order-modal-title">Order details</h2>
+        <button class="icon-button" id="order-close" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" id="order-detail"></div>
+      <form id="order-form" novalidate>
+        <div class="modal-body">
+          <div class="form-stack">
+            <label class="field">
+              <span>Move this order to</span>
+              <select name="status" id="order-status" required></select>
+            </label>
+            <div class="grid-2" id="tracking-fields" hidden>
+              <label class="field">
+                <span>Courier</span>
+                <input name="carrier" maxlength="80" placeholder="Delhivery" />
+              </label>
+              <label class="field">
+                <span>Tracking number</span>
+                <input name="trackingNumber" maxlength="80" />
+              </label>
+            </div>
+            <label class="field" id="order-note-field">
+              <span>Note (optional)</span>
+              <input name="note" maxlength="300" placeholder="Shared with the buyer timeline" />
+            </label>
+            <p class="form-error" id="order-error" role="alert"></p>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost btn-sm" id="order-cancel" type="button">Close</button>
+          <button class="btn btn-sm" type="submit" id="order-submit">Update order</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/vendor/dashboard.js"></script>
+</body>
+</html>

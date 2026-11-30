@@ -1,0 +1,38 @@
+/*
+ * Little Star - navy, gold and white.
+ * Loaded by the tenant page renderer after the base stylesheet, so these
+ * :root values replace the default palette without touching the markup.
+ */
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+
+:root {
+  --pink: #1a1b41;
+  --purple: #3d3e72;
+  --teal: #9a7b15;
+  --yellow: #f9dc5c;
+  --ink: #1a1b41;
+  --ink-soft: #5b5c7a;
+  --paper: #fbfaf3;
+  --paper-veil: rgba(251, 250, 243, 0.88);
+  --white: #ffffff;
+  --line: #e7e2c8;
+  --radius: 18px;
+  --radius-sm: 12px;
+  --shadow: 0 20px 50px rgba(26, 27, 65, 0.16);
+  --shadow-sm: 0 8px 22px rgba(26, 27, 65, 0.1);
+  --font-display: 'Playfair Display', Georgia, serif;
+  --font-body: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --heading-colour: #1a1b41;
+}
+
+/* Decorative touch: a quiet gold constellation behind the content. */
+body {
+  background-image:
+    radial-gradient(circle at 8% 12%, rgba(249, 220, 92, 0.34) 0 2px, transparent 3px),
+    radial-gradient(circle at 22% 34%, rgba(249, 220, 92, 0.28) 0 1px, transparent 2px),
+    radial-gradient(circle at 78% 16%, rgba(249, 220, 92, 0.32) 0 2px, transparent 3px),
+    radial-gradient(circle at 91% 42%, rgba(249, 220, 92, 0.26) 0 1px, transparent 2px),
+    radial-gradient(circle at 64% 88%, rgba(249, 220, 92, 0.24) 0 2px, transparent 3px),
+    radial-gradient(circle at 12% 72%, rgba(26, 27, 65, 0.08) 0 1px, transparent 2px),
+    linear-gradient(180deg, #fbfaf3 0%, #f7f3df 100%);
+}

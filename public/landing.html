@@ -1,0 +1,4589 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Little Munchkins — Beautiful birthday websites in minutes</title>
+  <meta
+    name="description"
+    content="Create a stunning personalised birthday website in minutes. Add photos from Google Drive, share a private link on WhatsApp, and track RSVPs — all from your phone."
+  />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#FFF7FB" />
+  <link rel="canonical" href="https://littlemunchkins.in/" />
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Little Munchkins" />
+  <meta property="og:title" content="Your child's celebration deserves its own website" />
+  <meta
+    property="og:description"
+    content="Six beautiful themes, Google Drive photos, private guest links and effortless RSVPs. Live in about five minutes."
+  />
+  <meta property="og:url" content="https://littlemunchkins.in/" />
+  <meta property="og:image" content="https://littlemunchkins.in/assets/og-landing.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Little Munchkins birthday websites" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Your child's celebration deserves its own website" />
+  <meta
+    name="twitter:description"
+    content="Six beautiful themes, Google Drive photos, private guest links and effortless RSVPs."
+  />
+  <meta name="twitter:image" content="https://littlemunchkins.in/assets/og-landing.png" />
+
+  <link rel="preload" href="/fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script>
+    document.documentElement.classList.add('js');
+  </script>
+  <style>
+    @font-face {
+      font-family: 'Fredoka';
+      font-style: normal;
+      font-weight: 400 700;
+      font-display: swap;
+      src: url('/fonts/fredoka-latin.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Nunito';
+      font-style: normal;
+      font-weight: 400 800;
+      font-display: swap;
+      src: url('/fonts/nunito-latin.woff2') format('woff2');
+    }
+
+    :root {
+      --pink: #ff6b9d;
+      --pink-deep: #c92d68;
+      --pink-soft: #ffe1eb;
+      --purple: #7a5af8;
+      --purple-soft: #eeeaff;
+      --yellow: #ffc93c;
+      --yellow-soft: #fff5d6;
+      --green: #0f9d8f;
+      --ink: #2a1a30;
+      --muted: #6b5673;
+      --bg: #fff7fb;
+      --card: #ffffff;
+      --line: #f0d9e4;
+      --shadow-soft: 0 8px 20px rgba(122, 90, 248, 0.12);
+      --shadow-hover: 0 18px 40px rgba(122, 90, 248, 0.18);
+      --radius: 24px;
+      --container: 1080px;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Nunito', 'Segoe UI', system-ui, sans-serif;
+      font-size: 17px;
+      line-height: 1.65;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body.is-locked {
+      overflow: hidden;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    p {
+      margin-top: 0;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+      font-family: 'Fredoka', 'Trebuchet MS', sans-serif;
+      font-weight: 600;
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    h1 {
+      font-size: clamp(2.55rem, 5.2vw, 4.35rem);
+      margin-bottom: 22px;
+    }
+
+    h2 {
+      font-size: clamp(2rem, 3.6vw, 3rem);
+      margin-bottom: 16px;
+    }
+
+    h3 {
+      font-size: 1.25rem;
+      margin-bottom: 8px;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    img,
+    svg,
+    iframe {
+      max-width: 100%;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    button {
+      color: inherit;
+    }
+
+    :focus-visible {
+      outline: 3px solid rgba(122, 90, 248, 0.52);
+      outline-offset: 3px;
+    }
+
+    ::selection {
+      background: var(--yellow);
+      color: var(--ink);
+    }
+
+    .container {
+      width: min(var(--container), calc(100% - 40px));
+      margin-inline: auto;
+    }
+
+    section {
+      scroll-margin-top: 88px;
+    }
+
+    .section {
+      padding: 80px 0;
+      content-visibility: auto;
+      contain-intrinsic-size: auto 760px;
+    }
+
+    .section-tight {
+      padding: 64px 0;
+    }
+
+    .section-head {
+      max-width: 680px;
+      margin: 0 auto 48px;
+      text-align: center;
+    }
+
+    .section-head p {
+      color: var(--muted);
+      font-size: 1.08rem;
+      margin-bottom: 0;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      color: var(--pink-deep);
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      content: '';
+      width: 20px;
+      height: 3px;
+      border-radius: 99px;
+      background: var(--pink);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    .skip-link {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 100;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: var(--ink);
+      color: #fff;
+      font-weight: 700;
+      transform: translateY(-150%);
+      transition: transform 0.2s ease;
+    }
+
+    .skip-link:focus {
+      transform: translateY(0);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      min-height: 52px;
+      padding: 13px 26px;
+      border: 2px solid transparent;
+      border-radius: 999px;
+      font-family: 'Nunito', 'Segoe UI', sans-serif;
+      font-size: 1rem;
+      font-weight: 800;
+      line-height: 1.15;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #e33b78 0%, #b92359 100%);
+      color: #fff;
+      box-shadow: 0 10px 24px rgba(201, 45, 104, 0.25);
+    }
+
+    .btn-primary:hover {
+      box-shadow: 0 16px 32px rgba(201, 45, 104, 0.32);
+    }
+
+    .btn-secondary {
+      border-color: var(--pink);
+      background: #fff;
+      color: var(--pink-deep);
+      box-shadow: 0 4px 14px rgba(255, 107, 157, 0.1);
+    }
+
+    .btn-secondary:hover {
+      background: #fff4f8;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .btn-ghost {
+      min-height: 44px;
+      padding: 8px 18px;
+      border-color: var(--line);
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .btn-block {
+      width: 100%;
+    }
+
+    .btn[disabled] {
+      cursor: wait;
+      opacity: 0.66;
+      transform: none;
+    }
+
+    .js .reveal {
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity 0.55s ease, transform 0.55s ease;
+    }
+
+    .js .reveal.is-visible {
+      opacity: 1;
+      transform: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+
+      .js .reveal {
+        opacity: 1;
+        transform: none;
+      }
+    }
+
+    /* ------------------------------- header -------------------------------- */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      border-bottom: 1px solid rgba(240, 217, 228, 0.8);
+      background: #fff7fb;
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      min-height: 74px;
+    }
+
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex: 0 0 auto;
+      font-family: 'Fredoka', 'Trebuchet MS', sans-serif;
+      font-size: 1.22rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .logo-mark {
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 13px;
+      background: linear-gradient(145deg, var(--pink) 0%, var(--purple) 100%);
+      box-shadow: 0 5px 14px rgba(122, 90, 248, 0.24);
+    }
+
+    .logo-mark svg {
+      width: 23px;
+      height: 23px;
+    }
+
+    .primary-nav {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .primary-nav a {
+      color: var(--muted);
+      font-size: 0.92rem;
+      font-weight: 700;
+      transition: color 0.18s ease;
+    }
+
+    .primary-nav a:hover {
+      color: var(--pink-deep);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .header-cta {
+      min-height: 44px;
+      padding: 9px 20px;
+      font-size: 0.9rem;
+    }
+
+    /* Existing customers sign in with their phone at `/host`, which hands them
+       the console that fits their account (a site, the site picker, or the
+       wizard when they have no site yet). */
+    .header-login {
+      min-height: 44px;
+      padding: 9px 18px;
+      font-size: 0.9rem;
+      white-space: nowrap;
+    }
+
+    /* The mobile menu carries its own Log in link, so the header button steps aside. */
+    .primary-nav .nav-login {
+      display: none;
+    }
+
+    body.is-signed-in .header-login,
+    body.is-signed-in .nav-login,
+    body.is-signed-in .footer-login {
+      display: none;
+    }
+
+    .nav-toggle {
+      display: none;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .nav-toggle span {
+      display: block;
+      width: 18px;
+      height: 2px;
+      margin: 4px auto;
+      border-radius: 99px;
+      background: var(--ink);
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    .nav-toggle[aria-expanded='true'] span:nth-child(1) {
+      transform: translateY(6px) rotate(45deg);
+    }
+
+    .nav-toggle[aria-expanded='true'] span:nth-child(2) {
+      opacity: 0;
+    }
+
+    .nav-toggle[aria-expanded='true'] span:nth-child(3) {
+      transform: translateY(-6px) rotate(-45deg);
+    }
+    /* -------------------------------- hero --------------------------------- */
+    .hero {
+      position: relative;
+      padding: 64px 0 92px;
+      overflow: clip;
+    }
+
+    .hero-glow {
+      position: absolute;
+      z-index: -1;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .hero-glow-one {
+      top: -120px;
+      right: -130px;
+      width: 520px;
+      height: 520px;
+      background: radial-gradient(circle, rgba(255, 201, 60, 0.22), transparent 68%);
+    }
+
+    .hero-glow-two {
+      left: -180px;
+      bottom: 20px;
+      width: 480px;
+      height: 480px;
+      background: radial-gradient(circle, rgba(122, 90, 248, 0.14), transparent 68%);
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+      align-items: center;
+      gap: 58px;
+    }
+
+    .hero-copy {
+      position: relative;
+      z-index: 2;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 20px;
+      padding: 8px 15px;
+      border: 1px solid #f6c3d5;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.8);
+      color: var(--pink-deep);
+      font-size: 0.8rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .hero h1 .highlight {
+      position: relative;
+      color: var(--pink-deep);
+      white-space: nowrap;
+    }
+
+    .hero h1 .highlight::after {
+      content: '';
+      position: absolute;
+      right: 2%;
+      bottom: -4px;
+      left: 2%;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--yellow);
+      opacity: 0.55;
+      transform: rotate(-1deg);
+      z-index: -1;
+    }
+
+    .hero-sub {
+      max-width: 530px;
+      margin-bottom: 30px;
+      color: var(--muted);
+      font-size: 1.15rem;
+      line-height: 1.7;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+
+    .trust-line {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .trust-line p {
+      margin: 0;
+      font-weight: 700;
+    }
+
+    .trust-stars {
+      display: block;
+      margin-bottom: 1px;
+      color: #e7a800;
+      font-size: 0.82rem;
+      letter-spacing: 0.12em;
+      line-height: 1.3;
+    }
+
+    .avatar-stack {
+      display: flex;
+      padding-left: 6px;
+    }
+
+    .avatar {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      margin-left: -6px;
+      border: 3px solid var(--bg);
+      border-radius: 50%;
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+
+    .avatar-a { background: #7a5af8; }
+    .avatar-b { background: #e33b78; }
+    .avatar-c { background: #0f9d8f; }
+    .avatar-d { background: #d88a00; }
+    .hero-visual {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-height: 620px;
+    }
+
+    .phone {
+      position: relative;
+      z-index: 2;
+      width: min(318px, 88%);
+      aspect-ratio: 9 / 18.7;
+      padding: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 43px;
+      background: linear-gradient(150deg, #392342 0%, #1e1222 62%, #3d2437 100%);
+      box-shadow: 0 30px 70px rgba(42, 26, 48, 0.28), inset 0 0 0 2px rgba(255, 255, 255, 0.1);
+      transform: rotate(1.7deg);
+    }
+
+    .phone-screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      border-radius: 34px;
+      background: #fff7fb;
+    }
+
+    .phone-screen iframe {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #fff7fb;
+    }
+
+    .phone-placeholder {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 70px 22px 96px;
+      background:
+        radial-gradient(circle at 18% 18%, rgba(255, 201, 60, 0.5) 0 3px, transparent 4px),
+        radial-gradient(circle at 82% 28%, rgba(122, 90, 248, 0.3) 0 2px, transparent 3px),
+        radial-gradient(circle at 74% 78%, rgba(255, 107, 157, 0.24) 0 2px, transparent 3px),
+        linear-gradient(180deg, #fff9fc 0%, #ffe7f1 100%);
+      color: var(--muted);
+      text-align: center;
+      font-size: 0.78rem;
+      transition: opacity 0.35s ease;
+    }
+
+    .phone.is-loaded .phone-placeholder {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .phone-mini-eyebrow {
+      color: var(--pink-deep);
+      font-size: 0.56rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .phone-placeholder strong {
+      max-width: 220px;
+      color: var(--ink);
+      font-family: 'Fredoka', 'Trebuchet MS', sans-serif;
+      font-size: 1.38rem;
+      font-weight: 600;
+      line-height: 1.12;
+    }
+
+    .phone-mini-copy {
+      max-width: 210px;
+      font-size: 0.7rem;
+      line-height: 1.45;
+    }
+
+    .phone-mini-date {
+      margin-top: 5px;
+      padding: 6px 10px;
+      border: 1px solid #f2c8d9;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.72);
+      color: var(--ink);
+      font-size: 0.58rem;
+      font-weight: 800;
+    }
+
+    .phone-mini-rsvp {
+      display: grid;
+      place-items: center;
+      min-width: 138px;
+      min-height: 36px;
+      margin-top: 8px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #e33b78, #b92359);
+      color: #fff;
+      font-size: 0.64rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      box-shadow: 0 8px 18px rgba(201, 45, 104, 0.24);
+    }
+
+    .phone-load {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      z-index: 4;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 8px 14px;
+      border: 1px solid rgba(201, 45, 104, 0.2);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.94);
+      color: var(--pink-deep);
+      font-size: 0.62rem;
+      font-weight: 800;
+      white-space: nowrap;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(42, 26, 48, 0.12);
+      transform: translateX(-50%);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .phone-load:hover {
+      transform: translateX(-50%) translateY(-2px);
+      box-shadow: 0 12px 24px rgba(42, 26, 48, 0.16);
+    }
+
+    .phone-load span {
+      font-size: 0.55rem;
+    }
+
+    .phone.is-loaded .phone-load {
+      display: none;
+    }
+
+    .phone-notch {
+      position: absolute;
+      top: 17px;
+      left: 50%;
+      z-index: 3;
+      width: 86px;
+      height: 22px;
+      border-radius: 999px;
+      background: #1e1222;
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+
+    .hero-float {
+      position: absolute;
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 14px;
+      border: 1px solid rgba(240, 217, 228, 0.9);
+      border-radius: 17px;
+      background: #fff;
+      box-shadow: var(--shadow-hover);
+    }
+
+    .hero-float strong {
+      display: block;
+      color: var(--ink);
+      font-size: 0.82rem;
+      line-height: 1.2;
+    }
+
+    .hero-float small {
+      display: block;
+      color: var(--muted);
+      font-size: 0.68rem;
+      line-height: 1.3;
+    }
+
+    .float-icon {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      background: var(--pink-soft);
+      font-size: 1rem;
+    }
+
+    .hero-float-rsvp {
+      top: 21%;
+      left: -16px;
+    }
+
+    .hero-float-drive {
+      right: -20px;
+      bottom: 17%;
+    }
+
+    .hero-spark {
+      position: absolute;
+      z-index: 1;
+      color: var(--pink);
+      line-height: 1;
+      opacity: 0.75;
+      user-select: none;
+    }
+
+    .hero-spark-one { top: 6%; right: 13%; font-size: 1.6rem; color: var(--yellow); }
+    .hero-spark-two { bottom: 8%; left: 3%; font-size: 1.1rem; color: var(--purple); }
+    .hero-spark-three { top: 44%; right: -3%; font-size: 1rem; color: var(--pink); }
+
+    .confetti {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    .confetti span {
+      position: absolute;
+      top: var(--y);
+      left: var(--x);
+      width: 9px;
+      height: 18px;
+      border-radius: 3px;
+      background: var(--c);
+      opacity: 0.42;
+      transform: rotate(var(--r));
+    }
+
+    /* ----------------------------- how it works ---------------------------- */
+    .how {
+      background: #fff;
+      border-block: 1px solid rgba(240, 217, 228, 0.65);
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 22px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .step {
+      position: relative;
+      padding: 32px 26px 30px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, #fff 0%, #fffafd 100%);
+      box-shadow: var(--shadow-soft);
+      transition: transform 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .step:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-hover);
+    }
+
+    .step-number {
+      display: inline-grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      margin-bottom: 18px;
+      border-radius: 50%;
+      background: var(--purple-soft);
+      color: var(--purple);
+      font-family: 'Fredoka', 'Trebuchet MS', sans-serif;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .step:nth-child(2) .step-number {
+      background: var(--pink-soft);
+      color: var(--pink-deep);
+    }
+
+    .step:nth-child(3) .step-number {
+      background: var(--yellow-soft);
+      color: #8b6100;
+    }
+
+    .step-icon {
+      position: absolute;
+      top: 27px;
+      right: 25px;
+      font-size: 1.75rem;
+      line-height: 1;
+    }
+
+    .step h3 {
+      margin-bottom: 8px;
+      font-size: 1.3rem;
+    }
+
+    .step p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+
+    /* ------------------------------- themes -------------------------------- */
+    .themes {
+      background:
+        radial-gradient(ellipse 34rem 18rem at 50% 0%, rgba(255, 201, 60, 0.12), transparent 70%),
+        var(--bg);
+    }
+
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 22px;
+    }
+
+    .theme-card {
+      position: relative;
+      display: block;
+      width: 100%;
+      padding: 9px;
+      border: 1px solid var(--line);
+      border-radius: 25px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      box-shadow: var(--shadow-soft);
+      transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+
+    .theme-card:hover {
+      transform: translateY(-4px) scale(1.006);
+      border-color: #e7b9cb;
+      box-shadow: var(--shadow-hover);
+    }
+
+    .theme-thumb {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      height: 178px;
+      padding: 22px;
+      overflow: hidden;
+      border-radius: 18px;
+      isolation: isolate;
+    }
+
+    .theme-thumb::after {
+      content: 'Live preview ↗';
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.88);
+      color: var(--ink);
+      font-family: 'Nunito', sans-serif;
+      font-size: 0.62rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .theme-card:hover .theme-thumb::after,
+    .theme-card:focus-visible .theme-thumb::after {
+      opacity: 1;
+      transform: none;
+    }
+
+    .theme-thumb small {
+      position: relative;
+      z-index: 1;
+      margin-bottom: 3px;
+      font-size: 0.61rem;
+      font-weight: 800;
+      letter-spacing: 0.17em;
+      text-transform: uppercase;
+      opacity: 0.8;
+    }
+
+    .theme-thumb strong {
+      position: relative;
+      z-index: 1;
+      display: block;
+      font-family: 'Fredoka', 'Trebuchet MS', sans-serif;
+      font-size: 1.45rem;
+      font-weight: 500;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+    }
+
+    .theme-thumb em {
+      position: relative;
+      z-index: 1;
+      display: block;
+      width: 62%;
+      height: 5px;
+      margin-top: 12px;
+      border-radius: 99px;
+      background: currentColor;
+      opacity: 0.26;
+    }
+
+    .theme-thumb i {
+      position: absolute;
+      z-index: 0;
+      display: block;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .theme-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 12px 9px;
+    }
+
+    .theme-meta strong {
+      display: block;
+      font-family: 'Fredoka', 'Trebuchet MS', sans-serif;
+      font-size: 1.02rem;
+      font-weight: 500;
+      line-height: 1.25;
+    }
+
+    .theme-meta span {
+      display: block;
+      margin-top: 1px;
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
+
+    .theme-arrow {
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--bg);
+      color: var(--pink-deep);
+      font-size: 1rem;
+    }
+    .theme-thumb-little-star {
+      background: radial-gradient(circle at 80% 18%, #f9dc5c 0 3px, transparent 4px),
+        radial-gradient(circle at 22% 31%, #f9dc5c 0 1.5px, transparent 2.5px),
+        radial-gradient(circle at 61% 74%, rgba(249, 220, 92, 0.6) 0 1px, transparent 2px),
+        linear-gradient(145deg, #232451 0%, #11122f 100%);
+      color: #f9dc5c;
+    }
+
+    .theme-thumb-little-star strong {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-weight: 600;
+    }
+
+    .theme-thumb-little-star i {
+      top: -35px;
+      right: -30px;
+      width: 130px;
+      height: 130px;
+      border: 1px solid rgba(249, 220, 92, 0.3);
+    }
+
+    .theme-thumb-happy-cloud {
+      background:
+        radial-gradient(ellipse 16rem 8rem at 10% 14%, rgba(160, 196, 255, 0.82), transparent 70%),
+        radial-gradient(ellipse 13rem 7rem at 90% 82%, rgba(202, 255, 191, 0.75), transparent 72%),
+        linear-gradient(155deg, #eaf4ff 0%, #fff5e8 100%);
+      color: #253653;
+    }
+
+    .theme-thumb-happy-cloud i {
+      top: 22px;
+      right: 29px;
+      width: 58px;
+      height: 22px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.75);
+      box-shadow: -22px 7px 0 rgba(255, 255, 255, 0.55);
+    }
+
+    .theme-thumb-confetti-pop {
+      background:
+        linear-gradient(115deg, transparent 42%, rgba(255, 190, 11, 0.95) 42% 47%, transparent 47%),
+        linear-gradient(65deg, transparent 64%, rgba(131, 56, 236, 0.72) 64% 69%, transparent 69%),
+        radial-gradient(circle at 82% 75%, rgba(255, 255, 255, 0.24) 0 3px, transparent 4px),
+        linear-gradient(145deg, #ff006e 0%, #d9005d 100%);
+      color: #fff;
+    }
+
+    .theme-thumb-confetti-pop i {
+      top: 20px;
+      left: 28px;
+      width: 15px;
+      height: 15px;
+      border: 2px solid #ffbe0b;
+      border-radius: 3px;
+      transform: rotate(18deg);
+    }
+
+    .theme-thumb-once-upon-time {
+      background:
+        radial-gradient(circle at 80% 14%, rgba(229, 178, 153, 0.58), transparent 36%),
+        radial-gradient(circle at 15% 80%, rgba(247, 37, 133, 0.25), transparent 42%),
+        linear-gradient(145deg, #7209b7 0%, #4c0680 100%);
+      color: #ffe9f2;
+    }
+
+    .theme-thumb-once-upon-time strong {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-style: italic;
+      font-weight: 600;
+    }
+
+    .theme-thumb-once-upon-time i {
+      top: 24px;
+      right: 31px;
+      width: 42px;
+      height: 42px;
+      border: 1px solid rgba(255, 233, 242, 0.35);
+    }
+
+    .theme-thumb-mission-space {
+      background:
+        radial-gradient(circle at 16% 22%, #d3d3d3 0 1.5px, transparent 2.5px),
+        radial-gradient(circle at 72% 34%, #d3d3d3 0 1.5px, transparent 2.5px),
+        radial-gradient(circle at 88% 70%, #d3d3d3 0 1px, transparent 2px),
+        radial-gradient(ellipse at 50% 114%, #ff9100 0%, transparent 60%),
+        #0b090a;
+      color: #d3d3d3;
+    }
+
+    .theme-thumb-mission-space strong {
+      font-family: 'Orbitron', 'Trebuchet MS', sans-serif;
+      font-size: 1.25rem;
+      letter-spacing: 0.02em;
+    }
+
+    .theme-thumb-mission-space i {
+      top: 28px;
+      right: 34px;
+      width: 35px;
+      height: 35px;
+      border: 2px solid rgba(211, 211, 211, 0.42);
+      transform: rotate(45deg);
+      border-radius: 8px;
+    }
+
+    .theme-thumb-jurassic-party {
+      background:
+        radial-gradient(ellipse 13rem 6rem at 0% 18%, rgba(17, 93, 82, 0.75), transparent 70%),
+        radial-gradient(ellipse 12rem 6rem at 100% 44%, rgba(233, 196, 106, 0.5), transparent 70%),
+        linear-gradient(155deg, #2a9d8f 0%, #4cb5a5 52%, #e9c46a 100%);
+      color: #143d36;
+    }
+
+    .theme-thumb-jurassic-party strong {
+      font-family: 'Titan One', 'Trebuchet MS', sans-serif;
+      font-weight: 400;
+    }
+
+    .theme-thumb-jurassic-party i {
+      top: 18px;
+      right: 24px;
+      width: 48px;
+      height: 34px;
+      border-radius: 50% 50% 38% 38%;
+      background: rgba(20, 61, 54, 0.22);
+      transform: rotate(-14deg);
+    }
+    /* ------------------------------- features ------------------------------ */
+    .features {
+      background: #fff;
+      border-block: 1px solid rgba(240, 217, 228, 0.65);
+    }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .feature-card {
+      padding: 28px 25px;
+      border: 1px solid var(--line);
+      border-radius: 21px;
+      background: linear-gradient(180deg, #fff 0%, #fffbfd 100%);
+      transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+
+    .feature-card:hover {
+      transform: translateY(-3px);
+      border-color: #e7b9cb;
+      box-shadow: var(--shadow-hover);
+    }
+
+    .feature-icon {
+      display: grid;
+      place-items: center;
+      width: 48px;
+      height: 48px;
+      margin-bottom: 19px;
+      border-radius: 15px;
+      background: var(--pink-soft);
+      font-size: 1.45rem;
+      line-height: 1;
+    }
+
+    .feature-card:nth-child(2) .feature-icon { background: var(--purple-soft); }
+    .feature-card:nth-child(3) .feature-icon { background: #dff7f2; }
+    .feature-card:nth-child(4) .feature-icon { background: var(--yellow-soft); }
+    .feature-card:nth-child(5) .feature-icon { background: #ffe9d9; }
+    .feature-card:nth-child(6) .feature-icon { background: #e9f7d9; }
+
+    .feature-card h3 {
+      font-size: 1.12rem;
+      margin-bottom: 7px;
+    }
+
+    .feature-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.6;
+    }
+
+    /* -------------------------------- pricing ------------------------------ */
+    .pricing {
+      position: relative;
+      background:
+        radial-gradient(ellipse 30rem 16rem at 8% 18%, rgba(255, 107, 157, 0.09), transparent 70%),
+        radial-gradient(ellipse 32rem 18rem at 92% 74%, rgba(122, 90, 248, 0.09), transparent 70%),
+        var(--bg);
+    }
+
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 17px;
+      align-items: stretch;
+    }
+
+    .plan-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      padding: 25px 20px 22px;
+      border: 1px solid var(--line);
+      border-radius: 23px;
+      background: #fff;
+      box-shadow: var(--shadow-soft);
+      transition: transform 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .plan-card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-hover);
+    }
+
+    .plan-card.is-popular {
+      border: 2px solid var(--pink);
+      background: linear-gradient(180deg, #fff 0%, #fff5f9 100%);
+      box-shadow: 0 18px 42px rgba(201, 45, 104, 0.18);
+    }
+
+    .plan-badge {
+      position: absolute;
+      top: -13px;
+      left: 50%;
+      padding: 5px 13px;
+      border-radius: 999px;
+      background: var(--pink-deep);
+      color: #fff;
+      font-size: 0.63rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      transform: translateX(-50%);
+      box-shadow: 0 5px 13px rgba(201, 45, 104, 0.26);
+    }
+
+    .plan-name {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .plan-name .plan-star {
+      color: #e7a800;
+      font-size: 0.9rem;
+    }
+
+    .plan-price {
+      display: flex;
+      align-items: flex-start;
+      gap: 2px;
+      margin-bottom: 4px;
+      color: var(--ink);
+      font-family: 'Fredoka', 'Trebuchet MS', sans-serif;
+      font-size: 2.2rem;
+      font-weight: 600;
+      letter-spacing: -0.04em;
+      line-height: 1;
+    }
+
+    .plan-price .rupee {
+      margin-top: 5px;
+      font-size: 1rem;
+      font-weight: 500;
+    }
+
+    .plan-once {
+      margin-bottom: 17px;
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+    .plan-spec {
+      display: grid;
+      gap: 6px;
+      margin: 0 0 19px;
+      padding: 0;
+      list-style: none;
+    }
+
+    .plan-spec li {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      color: var(--ink);
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
+
+    .plan-spec li::before {
+      content: '✓';
+      flex: 0 0 auto;
+      color: var(--green);
+      font-size: 0.8rem;
+      font-weight: 800;
+      line-height: 1.55;
+    }
+
+    .plan-card .btn {
+      width: 100%;
+      min-height: 46px;
+      margin-top: auto;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+    }
+
+    .plan-card:not(.is-popular) .btn {
+      border-color: #e6c2d1;
+      background: #fff;
+      color: var(--pink-deep);
+      box-shadow: none;
+    }
+
+    .plan-card:not(.is-popular) .btn:hover {
+      border-color: var(--pink);
+      background: #fff6fa;
+    }
+
+    .all-included {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 7px 18px;
+      margin: 36px auto 0;
+      padding: 16px 24px;
+      border: 1px dashed #e6c2d1;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.7);
+      color: var(--muted);
+      font-size: 0.8rem;
+      text-align: center;
+    }
+
+    .all-included strong {
+      color: var(--ink);
+    }
+
+    .all-included span::before {
+      content: '✓';
+      margin-right: 5px;
+      color: var(--green);
+      font-weight: 800;
+    }
+    /* ----------------------------- testimonials ---------------------------- */
+    .testimonials {
+      background: #fff;
+      border-block: 1px solid rgba(240, 217, 228, 0.65);
+    }
+
+    .quote-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .quote-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      padding: 28px 25px 24px;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: linear-gradient(180deg, #fff 0%, #fffafd 100%);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .quote-card::before {
+      content: '“';
+      position: absolute;
+      top: 9px;
+      right: 19px;
+      color: var(--pink-soft);
+      font-family: Georgia, serif;
+      font-size: 4.6rem;
+      line-height: 1;
+      pointer-events: none;
+    }
+
+    .quote-stars {
+      position: relative;
+      z-index: 1;
+      margin-bottom: 15px;
+      color: #e7a800;
+      font-size: 0.84rem;
+      letter-spacing: 0.1em;
+    }
+
+    .quote-card blockquote {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      margin: 0 0 20px;
+      color: var(--ink);
+      font-size: 0.98rem;
+      line-height: 1.65;
+    }
+
+    .quote-person {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .quote-avatar {
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+
+    .quote-card:nth-child(1) .quote-avatar { background: #7a5af8; }
+    .quote-card:nth-child(2) .quote-avatar { background: #0f9d8f; }
+    .quote-card:nth-child(3) .quote-avatar { background: #d65b1f; }
+
+    .quote-person strong {
+      display: block;
+      font-size: 0.82rem;
+      line-height: 1.3;
+    }
+
+    .quote-person span {
+      display: block;
+      color: var(--muted);
+      font-size: 0.72rem;
+    }
+
+    /* --------------------------------- faq --------------------------------- */
+    .faq-list {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    .faq-item {
+      margin-bottom: 11px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: #fff;
+      box-shadow: 0 4px 13px rgba(122, 90, 248, 0.055);
+      overflow: hidden;
+    }
+
+    .faq-item summary {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 19px 54px 19px 21px;
+      color: var(--ink);
+      font-family: 'Fredoka', 'Trebuchet MS', sans-serif;
+      font-size: 1.03rem;
+      font-weight: 500;
+      line-height: 1.35;
+      list-style: none;
+      cursor: pointer;
+    }
+
+    .faq-item summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .faq-item summary::after {
+      content: '+';
+      position: absolute;
+      top: 50%;
+      right: 20px;
+      display: grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--bg);
+      color: var(--pink-deep);
+      font-family: 'Nunito', sans-serif;
+      font-size: 1.12rem;
+      font-weight: 700;
+      line-height: 1;
+      transform: translateY(-50%);
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .faq-item[open] summary::after {
+      content: '−';
+      background: var(--pink-soft);
+      transform: translateY(-50%) rotate(180deg);
+    }
+
+    .faq-item[open] summary {
+      padding-bottom: 8px;
+    }
+
+    .faq-answer {
+      padding: 0 54px 20px 21px;
+      color: var(--muted);
+      font-size: 0.95rem;
+      line-height: 1.65;
+    }
+
+    .faq-answer p {
+      margin: 0;
+    }
+    /* ------------------------------- final cta ----------------------------- */
+    .final-cta {
+      padding: 80px 0;
+      content-visibility: auto;
+      contain-intrinsic-size: auto 420px;
+    }
+
+    .cta-panel {
+      position: relative;
+      overflow: hidden;
+      padding: 58px 32px;
+      border-radius: 32px;
+      background:
+        radial-gradient(circle at 8% 20%, rgba(255, 201, 60, 0.28) 0 2px, transparent 3px),
+        radial-gradient(circle at 91% 27%, rgba(255, 255, 255, 0.45) 0 2px, transparent 3px),
+        radial-gradient(circle at 74% 88%, rgba(255, 201, 60, 0.3) 0 2px, transparent 3px),
+        linear-gradient(135deg, #7a5af8 0%, #a847d6 48%, #e33b78 100%);
+      color: #fff;
+      text-align: center;
+      box-shadow: 0 30px 60px rgba(122, 90, 248, 0.25);
+    }
+
+    .cta-panel::before,
+    .cta-panel::after {
+      content: '✦';
+      position: absolute;
+      color: rgba(255, 255, 255, 0.24);
+      font-size: 3rem;
+      line-height: 1;
+    }
+
+    .cta-panel::before {
+      top: 20px;
+      left: 7%;
+      transform: rotate(-14deg);
+    }
+
+    .cta-panel::after {
+      right: 8%;
+      bottom: 16px;
+      font-size: 2rem;
+      transform: rotate(18deg);
+    }
+
+    .cta-panel h2 {
+      max-width: 670px;
+      margin: 0 auto 12px;
+      color: #fff;
+      font-size: clamp(2rem, 4vw, 3.25rem);
+    }
+
+    .cta-panel p {
+      max-width: 540px;
+      margin: 0 auto 26px;
+      color: rgba(255, 255, 255, 0.82);
+      font-size: 1.05rem;
+    }
+
+    .cta-panel .btn-primary {
+      background: #fff;
+      color: var(--pink-deep);
+      box-shadow: 0 12px 28px rgba(42, 26, 48, 0.18);
+    }
+
+    .cta-panel .btn-primary:hover {
+      box-shadow: 0 17px 34px rgba(42, 26, 48, 0.25);
+    }
+
+    .cta-small {
+      margin-top: 15px !important;
+      margin-bottom: 0 !important;
+      color: rgba(255, 255, 255, 0.7) !important;
+      font-size: 0.75rem !important;
+    }
+
+    /* -------------------------------- footer ------------------------------- */
+    .site-footer {
+      padding: 58px 0 26px;
+      border-top: 1px solid var(--line);
+      background: #fff;
+    }
+
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr;
+      gap: 42px;
+      padding-bottom: 38px;
+    }
+
+    .footer-brand p {
+      max-width: 300px;
+      margin: 14px 0 0;
+      color: var(--muted);
+      font-size: 0.86rem;
+      line-height: 1.65;
+    }
+
+    .footer-heading {
+      margin: 5px 0 13px;
+      color: var(--ink);
+      font-family: 'Fredoka', 'Trebuchet MS', sans-serif;
+      font-size: 0.83rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .footer-links {
+      display: grid;
+      gap: 8px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .footer-links a {
+      color: var(--muted);
+      font-size: 0.84rem;
+      transition: color 0.18s ease;
+    }
+
+    .footer-links a:hover {
+      color: var(--pink-deep);
+    }
+
+    .footer-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding-top: 22px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.76rem;
+    }
+
+    .footer-bottom .heart {
+      color: var(--pink-deep);
+    }
+    /* -------------------------------- modals ------------------------------- */
+    .modal[hidden] {
+      display: none;
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(42, 26, 48, 0.58);
+      backdrop-filter: blur(5px);
+    }
+
+    .modal-panel {
+      position: relative;
+      z-index: 1;
+      width: min(620px, 100%);
+      max-height: calc(100vh - 40px);
+      overflow: auto;
+      padding: 30px;
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      border-radius: 26px;
+      background: #fff;
+      box-shadow: 0 35px 90px rgba(42, 26, 48, 0.34);
+      overscroll-behavior: contain;
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      z-index: 2;
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      background: #fff;
+      color: var(--muted);
+      font-size: 1.25rem;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+
+    .modal-close:hover {
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    .modal-kicker {
+      margin: 0 0 5px;
+      color: var(--pink-deep);
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .modal-panel h2 {
+      margin: 0 44px 6px 0;
+      font-size: 1.75rem;
+    }
+
+    .modal-lead {
+      margin: 0 0 22px;
+      color: var(--muted);
+      font-size: 0.91rem;
+    }
+
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 24px;
+      padding: 0;
+      list-style: none;
+    }
+
+    .stepper li {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: #a48eac;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .stepper li::before {
+      content: attr(data-step);
+      display: grid;
+      place-items: center;
+      width: 23px;
+      height: 23px;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      background: #fff;
+      color: var(--muted);
+      font-size: 0.68rem;
+    }
+
+    .stepper li[aria-current='step'] {
+      color: var(--ink);
+    }
+
+    .stepper li[aria-current='step']::before {
+      border-color: var(--pink-deep);
+      background: var(--pink-deep);
+      color: #fff;
+    }
+
+    .stepper .step-sep {
+      width: 22px;
+      height: 1px;
+      background: var(--line);
+    }
+
+    .checkout-step[hidden],
+    .checkout-done[hidden] {
+      display: none;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+    }
+
+    .field-full {
+      grid-column: 1 / -1;
+    }
+
+    .field label {
+      color: var(--ink);
+      font-size: 0.79rem;
+      font-weight: 800;
+      line-height: 1.3;
+    }
+
+    .field .optional {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .field input {
+      width: 100%;
+      min-height: 48px;
+      padding: 11px 13px;
+      border: 1px solid #e5cdd9;
+      border-radius: 11px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 0.94rem;
+      outline: none;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .field input::placeholder {
+      color: #a6919c;
+    }
+
+    .field input:focus {
+      border-color: var(--purple);
+      box-shadow: 0 0 0 3px rgba(122, 90, 248, 0.14);
+    }
+
+    .field input[aria-invalid='true'] {
+      border-color: var(--pink-deep);
+    }
+
+    .field-note {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.7rem;
+      line-height: 1.4;
+    }
+
+    .phone-field {
+      display: flex;
+    }
+
+    .phone-prefix {
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      padding: 0 12px;
+      border: 1px solid #e5cdd9;
+      border-right: 0;
+      border-radius: 11px 0 0 11px;
+      background: #fff8fb;
+      color: var(--ink);
+      font-size: 0.9rem;
+      font-weight: 800;
+    }
+
+    .phone-field input {
+      border-radius: 0 11px 11px 0;
+    }
+
+    .step-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 21px;
+    }
+
+    .step-actions .btn {
+      flex: 1;
+    }
+
+    .step-actions .btn-back {
+      flex: 0 0 auto;
+      min-width: 96px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--muted);
+    }
+
+    .checkout-error {
+      min-height: 20px;
+      margin: 12px 0 0;
+      color: #b01e4f;
+      font-size: 0.79rem;
+      font-weight: 700;
+    }
+    .plan-summary {
+      padding: 18px;
+      border: 1px solid #f3cadb;
+      border-radius: 15px;
+      background: linear-gradient(135deg, #fff7fb 0%, #fff 100%);
+    }
+
+    .plan-summary-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 13px;
+      padding-bottom: 13px;
+      border-bottom: 1px dashed #efd4df;
+    }
+
+    .plan-summary-top small {
+      display: block;
+      margin-bottom: 2px;
+      color: var(--pink-deep);
+      font-size: 0.65rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .plan-summary-top strong {
+      display: block;
+      font-family: 'Fredoka', 'Trebuchet MS', sans-serif;
+      font-size: 1.35rem;
+      font-weight: 500;
+      line-height: 1.2;
+    }
+
+    .summary-price {
+      color: var(--ink);
+      font-family: 'Fredoka', 'Trebuchet MS', sans-serif;
+      font-size: 1.6rem;
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .summary-specs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px 14px;
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+
+    .summary-specs span::before {
+      content: '•';
+      margin-right: 6px;
+      color: var(--pink);
+    }
+
+    .summary-includes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 12px;
+      margin: 15px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .summary-includes li {
+      position: relative;
+      padding-left: 17px;
+      color: var(--muted);
+      font-size: 0.74rem;
+      line-height: 1.4;
+    }
+
+    .summary-includes li::before {
+      content: '✓';
+      position: absolute;
+      left: 0;
+      color: var(--green);
+      font-weight: 800;
+    }
+
+    .summary-coupon {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px dashed #efd4df;
+    }
+
+    .summary-coupon label {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--ink);
+      font-size: 0.79rem;
+      font-weight: 800;
+    }
+
+    .summary-coupon-row {
+      display: flex;
+      gap: 9px;
+    }
+
+    .summary-coupon-row input {
+      flex: 1;
+      min-width: 0;
+      min-height: 44px;
+      padding: 10px 13px;
+      border: 1px solid #e5cdd9;
+      border-radius: 11px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      outline: none;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .summary-coupon-row input:focus {
+      border-color: var(--purple);
+      box-shadow: 0 0 0 3px rgba(122, 90, 248, 0.14);
+    }
+
+    .summary-coupon-row .btn {
+      flex: 0 0 auto;
+      min-width: 86px;
+      min-height: 44px;
+      padding: 10px 16px;
+      font-size: 0.82rem;
+    }
+
+    .summary-coupon-status {
+      min-height: 18px;
+      margin: 7px 0 0;
+      color: var(--green);
+      font-size: 0.74rem;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+
+    .summary-coupon-status.is-error {
+      color: #b01e4f;
+    }
+
+    .summary-breakdown {
+      margin-top: 14px;
+      padding-top: 13px;
+      border-top: 1px dashed #efd4df;
+    }
+
+    .summary-breakdown-line {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 7px;
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .summary-breakdown-line.is-discount {
+      color: var(--green);
+    }
+
+    .summary-breakdown-line.is-discount span:last-child {
+      white-space: nowrap;
+    }
+
+    .summary-breakdown-line.is-total {
+      margin: 10px 0 0;
+      padding-top: 9px;
+      border-top: 1px solid #efd4df;
+      color: var(--ink);
+      font-size: 0.98rem;
+      font-weight: 900;
+    }
+
+    .summary-coupon .optional {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .checkout-terms {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      margin-top: 15px;
+      color: var(--muted);
+      font-size: 0.73rem;
+      line-height: 1.5;
+    }
+
+    .checkout-terms input {
+      width: 16px;
+      height: 16px;
+      margin: 3px 0 0;
+      accent-color: var(--pink-deep);
+    }
+
+    .checkout-terms a {
+      color: var(--pink-deep);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .checkout-done {
+      padding: 8px 2px 2px;
+      text-align: center;
+    }
+
+    .done-icon {
+      display: grid;
+      place-items: center;
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 14px;
+      border-radius: 50%;
+      background: #dff7f2;
+      font-size: 1.8rem;
+    }
+
+    .checkout-done h3 {
+      margin-bottom: 7px;
+      font-size: 1.45rem;
+    }
+
+    .checkout-done p {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .order-reference {
+      display: inline-block;
+      margin: 4px 0 17px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Consolas', monospace;
+      font-size: 0.74rem;
+    }
+
+    .checkout-done .btn {
+      min-width: 220px;
+    }
+
+    /* ------------------------------ theme modal ---------------------------- */
+    .theme-panel {
+      width: min(1050px, 100%);
+      padding: 20px;
+      background: #fff;
+    }
+
+    .theme-panel-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 2px 46px 14px 4px;
+    }
+
+    .theme-panel-head h2 {
+      margin: 0 0 3px;
+      font-size: 1.5rem;
+    }
+
+    .theme-panel-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.83rem;
+    }
+
+    .theme-frame {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 17px;
+      background: var(--bg);
+      aspect-ratio: 16 / 10;
+    }
+
+    .theme-frame iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #fff;
+    }
+
+    .theme-frame-loading {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: linear-gradient(180deg, #fff7fb, #fff);
+      color: var(--muted);
+      font-size: 0.82rem;
+      transition: opacity 0.25s ease;
+    }
+
+    .theme-frame-loading::before {
+      content: '';
+      width: 30px;
+      height: 30px;
+      border: 3px solid var(--pink-soft);
+      border-top-color: var(--pink-deep);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    .theme-frame.is-loaded .theme-frame-loading {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .theme-panel-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 4px 2px;
+    }
+
+    .theme-open-demo {
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .theme-open-demo:hover {
+      color: var(--pink-deep);
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    /* ------------------------------- responsive ---------------------------- */
+    @media (max-width: 1020px) {
+      .hero-grid {
+        gap: 30px;
+      }
+
+      .hero-float-rsvp {
+        left: 0;
+      }
+
+      .hero-float-drive {
+        right: 0;
+      }
+
+      .pricing-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+      }
+
+      .plan-card {
+        padding: 25px 23px 22px;
+      }
+    }
+
+    @media (max-width: 860px) {
+      .nav-toggle {
+        display: block;
+      }
+
+      .header-cta {
+        display: none;
+      }
+
+      .header-login {
+        display: none;
+      }
+
+      .primary-nav .nav-login {
+        display: block;
+      }
+
+      .primary-nav {
+        position: absolute;
+        top: 74px;
+        right: 16px;
+        left: 16px;
+        display: none;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 2px;
+        padding: 10px;
+        border: 1px solid var(--line);
+        border-radius: 17px;
+        background: #fff;
+        box-shadow: var(--shadow-hover);
+      }
+
+      .primary-nav.is-open {
+        display: flex;
+      }
+
+      .primary-nav a {
+        padding: 12px 14px;
+        border-radius: 10px;
+      }
+
+      .primary-nav a:hover {
+        background: var(--bg);
+      }
+
+      .hero {
+        padding-top: 52px;
+      }
+
+      .hero-grid {
+        grid-template-columns: 1fr;
+        gap: 40px;
+      }
+
+      .hero-copy {
+        max-width: 700px;
+      }
+
+      .hero-sub {
+        max-width: 620px;
+      }
+
+      .hero-visual {
+        min-height: 620px;
+      }
+
+      .hero-float-rsvp {
+        left: 8%;
+      }
+
+      .hero-float-drive {
+        right: 8%;
+      }
+
+      .theme-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .feature-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .quote-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .quote-card:last-child {
+        grid-column: 1 / -1;
+        max-width: calc(50% - 10px);
+      }
+
+      .footer-grid {
+        grid-template-columns: 1.4fr 1fr;
+        gap: 30px;
+      }
+
+      .footer-grid > div:last-child {
+        grid-column: 1 / -1;
+      }
+
+      .footer-grid > div:last-child .footer-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 20px;
+      }
+    }
+
+    @media (max-width: 700px) {
+      body {
+        font-size: 16px;
+      }
+
+      .container {
+        width: calc(100% - 32px);
+      }
+
+      .section,
+      .final-cta {
+        padding: 48px 0;
+      }
+
+      .section-tight {
+        padding: 40px 0;
+      }
+
+      section {
+        scroll-margin-top: 80px;
+      }
+
+      .section-head {
+        margin-bottom: 32px;
+      }
+
+      .section-head p {
+        font-size: 0.98rem;
+      }
+
+      h2 {
+        font-size: clamp(1.8rem, 8vw, 2.4rem);
+      }
+
+      .hero {
+        padding: 38px 0 56px;
+      }
+
+      .hero-badge {
+        margin-bottom: 15px;
+        padding: 7px 12px;
+        font-size: 0.7rem;
+      }
+
+      h1 {
+        font-size: clamp(2.15rem, 11.2vw, 3rem);
+        margin-bottom: 17px;
+      }
+
+      .hero-sub {
+        margin-bottom: 24px;
+        font-size: 1rem;
+        line-height: 1.65;
+      }
+
+      .hero-actions {
+        flex-direction: column;
+        align-items: stretch;
+        margin-bottom: 26px;
+      }
+
+      .hero-actions .btn {
+        width: 100%;
+      }
+
+      .trust-line {
+        align-items: flex-start;
+        gap: 10px;
+        font-size: 0.8rem;
+      }
+
+      .avatar {
+        width: 31px;
+        height: 31px;
+        font-size: 0.68rem;
+      }
+
+      .hero-visual {
+        min-height: 570px;
+      }
+
+      .phone {
+        width: 272px;
+        border-radius: 38px;
+      }
+
+      .phone-screen {
+        border-radius: 29px;
+      }
+
+      .phone-notch {
+        top: 15px;
+        width: 75px;
+        height: 19px;
+      }
+
+      .hero-float {
+        padding: 8px 10px;
+        gap: 7px;
+        border-radius: 13px;
+      }
+
+      .float-icon {
+        width: 28px;
+        height: 28px;
+        border-radius: 9px;
+        font-size: 0.85rem;
+      }
+
+      .hero-float strong {
+        font-size: 0.7rem;
+      }
+
+      .hero-float small {
+        font-size: 0.58rem;
+      }
+
+      .hero-float-rsvp {
+        left: 0;
+        top: 19%;
+      }
+
+      .hero-float-drive {
+        right: 0;
+        bottom: 15%;
+      }
+
+      .hero-spark-three {
+        right: 1%;
+      }
+
+      .steps,
+      .theme-grid,
+      .feature-grid,
+      .pricing-grid,
+      .quote-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .quote-card:last-child {
+        grid-column: auto;
+        max-width: none;
+      }
+
+      .step {
+        padding: 25px 22px;
+      }
+
+      .step-number {
+        margin-bottom: 13px;
+      }
+
+      .theme-thumb {
+        height: 190px;
+      }
+
+      .feature-card {
+        padding: 23px 21px;
+      }
+
+      .plan-card {
+        padding: 25px 22px 22px;
+      }
+
+      .plan-card.is-popular {
+        order: -1;
+      }
+
+      .all-included {
+        display: grid;
+        gap: 7px;
+        margin-top: 26px;
+        padding: 15px 18px;
+        text-align: left;
+      }
+
+      .faq-item summary {
+        padding: 17px 48px 17px 17px;
+        font-size: 0.95rem;
+      }
+
+      .faq-item summary::after {
+        right: 15px;
+      }
+
+      .faq-answer {
+        padding: 0 48px 18px 17px;
+        font-size: 0.9rem;
+      }
+
+      .cta-panel {
+        padding: 44px 22px;
+        border-radius: 24px;
+      }
+
+      .cta-panel p {
+        font-size: 0.95rem;
+      }
+
+      .footer-grid {
+        grid-template-columns: 1fr;
+        gap: 25px;
+        padding-bottom: 28px;
+      }
+
+      .footer-grid > div:last-child {
+        grid-column: auto;
+      }
+
+      .footer-grid > div:last-child .footer-links {
+        display: grid;
+        gap: 8px;
+      }
+
+      .footer-bottom {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+      }
+
+      .modal {
+        padding: 12px;
+      }
+
+      .modal-panel {
+        max-height: calc(100vh - 24px);
+        padding: 24px 19px;
+        border-radius: 21px;
+      }
+
+      .modal-panel h2 {
+        font-size: 1.5rem;
+      }
+
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .step-actions {
+        flex-wrap: wrap;
+      }
+
+      .step-actions .btn-back {
+        flex: 1;
+        order: 2;
+      }
+
+      .step-actions .btn-primary {
+        flex: 1 0 100%;
+        order: 1;
+      }
+
+      .summary-includes {
+        grid-template-columns: 1fr;
+      }
+
+      .theme-panel {
+        padding: 14px;
+      }
+
+      .theme-panel-head {
+        padding: 2px 42px 11px 2px;
+      }
+
+      .theme-panel-head h2 {
+        font-size: 1.25rem;
+      }
+
+      .theme-frame {
+        aspect-ratio: 4 / 3;
+      }
+
+      .theme-panel-foot {
+        flex-wrap: wrap;
+        padding-top: 11px;
+      }
+
+      .theme-panel-foot .btn {
+        width: 100%;
+        min-height: 46px;
+        order: -1;
+      }
+    }
+  </style>
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://littlemunchkins.in/#organization",
+          "name": "Little Munchkins",
+          "url": "https://littlemunchkins.in/",
+          "logo": "https://littlemunchkins.in/assets/favicon.svg",
+          "areaServed": "IN"
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://littlemunchkins.in/#website",
+          "url": "https://littlemunchkins.in/",
+          "name": "Little Munchkins",
+          "description": "Personalised birthday websites for children, with Google Drive photos, private guest links and RSVP tracking.",
+          "publisher": { "@id": "https://littlemunchkins.in/#organization" }
+        },
+        {
+          "@type": "Product",
+          "name": "Little Munchkins birthday website",
+          "description": "A private, mobile-first birthday website with themes, Drive galleries, RSVP tracking and a gift registry.",
+          "brand": { "@id": "https://littlemunchkins.in/#organization" },
+          "offers": [
+            { "@type": "Offer", "name": "Starter", "price": "999", "priceCurrency": "INR", "availability": "https://schema.org/InStock" },
+            { "@type": "Offer", "name": "Classic", "price": "1999", "priceCurrency": "INR", "availability": "https://schema.org/InStock" },
+            { "@type": "Offer", "name": "Premium", "price": "3499", "priceCurrency": "INR", "availability": "https://schema.org/InStock" },
+            { "@type": "Offer", "name": "Grand", "price": "6999", "priceCurrency": "INR", "availability": "https://schema.org/InStock" }
+          ]
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "How long does it take to set up?",
+              "acceptedAnswer": { "@type": "Answer", "text": "About 5 minutes. Pick a theme, paste your Drive link, share the URL." }
+            },
+            {
+              "@type": "Question",
+              "name": "Do guests need to install an app?",
+              "acceptedAnswer": { "@type": "Answer", "text": "No. It works in any browser. Guests verify via OTP or a secret code." }
+            },
+            {
+              "@type": "Question",
+              "name": "What happens to my photos after the subscription ends?",
+              "acceptedAnswer": { "@type": "Answer", "text": "Your site stays read-only for 90 days so you can download memories. Then it's archived." }
+            },
+            {
+              "@type": "Question",
+              "name": "Can I customize the theme?",
+              "acceptedAnswer": { "@type": "Answer", "text": "Yes. Choose colors, fonts, and rearrange sections. Premium plans include AI-generated custom themes." }
+            },
+            {
+              "@type": "Question",
+              "name": "How do guests RSVP?",
+              "acceptedAnswer": { "@type": "Answer", "text": "They verify their phone number, then fill out a form. You see responses in your dashboard in real-time." }
+            },
+            {
+              "@type": "Question",
+              "name": "What if I need more guests than my plan allows?",
+              "acceptedAnswer": { "@type": "Answer", "text": "You can upgrade anytime. Any guest limit increase kicks in immediately." }
+            }
+          ]
+        }
+      ]
+    }
+  </script>
+</head>
+<body data-content-page="landing">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="logo" href="/" aria-label="Little Munchkins home">
+        <span class="logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4 19.2h16M6 19.2v-4.4h12v4.4M8.6 14.8v-2.2c0-1.9 1.5-3.4 3.4-3.4s3.4 1.5 3.4 3.4v2.2" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M12 7.2V5.4" stroke="#FFC93C" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="12" cy="3.8" r="1.3" fill="#FFC93C"/>
+            <circle cx="7.2" cy="8.8" r="0.85" fill="#FFC93C"/>
+            <circle cx="16.8" cy="8.8" r="0.85" fill="#FFC93C"/>
+          </svg>
+        </span>
+        Little Munchkins
+      </a>
+
+      <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
+        <a href="#how-it-works">How it works</a>
+        <a href="#themes">Themes</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#faq">FAQ</a>
+        <a class="nav-login" href="/host">Log in</a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="btn btn-secondary header-login" href="/host">Log in</a>
+        <a class="btn btn-primary header-cta" href="/start">Create your site</a>
+        <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Open menu">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-glow hero-glow-one" aria-hidden="true"></div>
+      <div class="hero-glow hero-glow-two" aria-hidden="true"></div>
+      <div class="confetti" aria-hidden="true">
+        <span style="--x: 6%; --y: 16%; --r: 18deg; --c: #ffc93c"></span>
+        <span style="--x: 13%; --y: 72%; --r: -12deg; --c: #7a5af8"></span>
+        <span style="--x: 48%; --y: 9%; --r: 30deg; --c: #ff6b9d"></span>
+        <span style="--x: 91%; --y: 20%; --r: -18deg; --c: #ffc93c"></span>
+        <span style="--x: 96%; --y: 61%; --r: 25deg; --c: #7a5af8"></span>
+        <span style="--x: 75%; --y: 87%; --r: -25deg; --c: #ff6b9d"></span>
+      </div>
+
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="hero-badge" data-cms="heroEyebrow">🎉 Birthday websites, made simple</p>
+          <h1 id="hero-title" data-cms-rich="heroTitle">Your child's celebration deserves its <span class="highlight">own website</span></h1>
+          <p class="hero-sub" data-cms="heroSubtitle">
+            Create a stunning, personalized birthday site in minutes. Add photos from your Google Drive.
+            Share with guests. Track RSVPs.
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="/start" data-cms-label="primaryCtaLabel" data-cms-href="primaryCtaHref" data-cms-icon="→">Create Your Site <span aria-hidden="true">→</span></a>
+            <a class="btn btn-secondary" href="/default" target="_blank" rel="noopener" data-cms-label="secondaryCtaLabel" data-cms-href="secondaryCtaHref" data-cms-icon="↗">See Live Demo <span aria-hidden="true">↗</span></a>
+          </div>
+
+          <div class="trust-line">
+            <div class="avatar-stack" aria-hidden="true">
+              <span class="avatar avatar-a">P</span>
+              <span class="avatar avatar-b">R</span>
+              <span class="avatar avatar-c">A</span>
+              <span class="avatar avatar-d">M</span>
+            </div>
+            <div>
+              <span class="trust-stars" aria-label="Five out of five stars">★★★★★</span>
+              <p data-cms="trustLine">Loved by parents across India 🎉</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-visual" aria-label="Preview of a Little Munchkins birthday website">
+          <div class="hero-spark hero-spark-one" aria-hidden="true">✦</div>
+          <div class="hero-spark hero-spark-two" aria-hidden="true">✦</div>
+          <div class="hero-spark hero-spark-three" aria-hidden="true">✿</div>
+
+          <div class="phone" id="hero-phone">
+            <div class="phone-notch" aria-hidden="true"></div>
+            <div class="phone-screen">
+              <div class="phone-placeholder" aria-hidden="true">
+                <span class="phone-mini-eyebrow">You're invited 🎈</span>
+                <strong>Aarav is turning 7!</strong>
+                <span class="phone-mini-copy">Cake, balloons and a whole lot of giggles.</span>
+                <span class="phone-mini-date">Sunday · 4:00 PM · Rainbow Hall</span>
+                <span class="phone-mini-rsvp">RSVP</span>
+              </div>
+              <button class="phone-load" id="hero-load" type="button" aria-label="Load the live birthday invitation preview">
+                <span aria-hidden="true">▶</span> Load live preview
+              </button>
+              <noscript>
+                <a class="phone-load" href="/default">Open live demo ↗</a>
+              </noscript>
+              <iframe
+                id="hero-frame"
+                data-src="/default?demo=1"
+                title="Live preview of a birthday invitation website"
+                loading="lazy"
+                tabindex="-1"
+              ></iframe>
+            </div>
+          </div>
+
+          <div class="hero-float hero-float-rsvp" aria-hidden="true">
+            <span class="float-icon">🎟️</span>
+            <div><strong>47 RSVPs</strong><small>in just 2 days</small></div>
+          </div>
+          <div class="hero-float hero-float-drive" aria-hidden="true">
+            <span class="float-icon">📸</span>
+            <div><strong>Drive connected</strong><small>photos added instantly</small></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="section how" id="how-it-works" aria-labelledby="how-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">How it works</span>
+          <h2 id="how-title">From “I should make a website” to “look at this!”</h2>
+          <p>No design skills, no hosting setup, no forty tabs open. Three steps and you are live.</p>
+        </div>
+
+        <ol class="steps">
+          <li class="step reveal">
+            <span class="step-number" aria-hidden="true">1</span>
+            <span class="step-icon" aria-hidden="true">🎨</span>
+            <h3>Pick your theme</h3>
+            <p>Choose from 6 beautiful designs made for birthdays — sweet, silly, elegant or out of this world.</p>
+          </li>
+          <li class="step reveal">
+            <span class="step-number" aria-hidden="true">2</span>
+            <span class="step-icon" aria-hidden="true">📸</span>
+            <h3>Paste your Drive link</h3>
+            <p>Your photos and videos appear instantly on your site. No uploading, resizing or storage headaches.</p>
+          </li>
+          <li class="step reveal">
+            <span class="step-number" aria-hidden="true">3</span>
+            <span class="step-icon" aria-hidden="true">💌</span>
+            <h3>Share with guests</h3>
+            <p>WhatsApp them a private link with RSVP, venue details and your gift wishlist in one lovely place.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+    <section class="section themes" id="themes" aria-labelledby="themes-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Themes</span>
+          <h2 id="themes-title">6 stunning themes for every celebration</h2>
+          <p>Tap any theme to see it live with real photos, RSVP and all the little details.</p>
+        </div>
+
+        <div class="theme-grid">
+          <button
+            class="theme-card reveal"
+            type="button"
+            data-theme="little-star"
+            data-theme-name="Little Star"
+            data-theme-tags="Elegant · Any age"
+            aria-label="Preview the Little Star theme"
+          >
+            <span class="theme-thumb theme-thumb-little-star" aria-hidden="true">
+              <i></i>
+              <small>You're invited</small>
+              <strong>Little Star</strong>
+              <em></em>
+            </span>
+            <span class="theme-meta">
+              <span><strong>Little Star</strong><span>Elegant · Any age</span></span>
+              <span class="theme-arrow" aria-hidden="true">↗</span>
+            </span>
+          </button>
+
+          <button
+            class="theme-card reveal"
+            type="button"
+            data-theme="happy-cloud"
+            data-theme-name="Happy Cloud"
+            data-theme-tags="Playful · Ages 1–3"
+            aria-label="Preview the Happy Cloud theme"
+          >
+            <span class="theme-thumb theme-thumb-happy-cloud" aria-hidden="true">
+              <i></i>
+              <small>You're invited</small>
+              <strong>Happy Cloud</strong>
+              <em></em>
+            </span>
+            <span class="theme-meta">
+              <span><strong>Happy Cloud</strong><span>Playful · Ages 1–3</span></span>
+              <span class="theme-arrow" aria-hidden="true">↗</span>
+            </span>
+          </button>
+
+          <button
+            class="theme-card reveal"
+            type="button"
+            data-theme="confetti-pop"
+            data-theme-name="Confetti Pop"
+            data-theme-tags="Bold · Ages 4–8"
+            aria-label="Preview the Confetti Pop theme"
+          >
+            <span class="theme-thumb theme-thumb-confetti-pop" aria-hidden="true">
+              <i></i>
+              <small>You're invited</small>
+              <strong>Confetti Pop</strong>
+              <em></em>
+            </span>
+            <span class="theme-meta">
+              <span><strong>Confetti Pop</strong><span>Bold · Ages 4–8</span></span>
+              <span class="theme-arrow" aria-hidden="true">↗</span>
+            </span>
+          </button>
+          <button
+            class="theme-card reveal"
+            type="button"
+            data-theme="once-upon-time"
+            data-theme-name="Once Upon a Time"
+            data-theme-tags="Fairytale · Ages 3–7"
+            aria-label="Preview the Once Upon a Time theme"
+          >
+            <span class="theme-thumb theme-thumb-once-upon-time" aria-hidden="true">
+              <i></i>
+              <small>Once upon a time</small>
+              <strong>Once Upon a Time</strong>
+              <em></em>
+            </span>
+            <span class="theme-meta">
+              <span><strong>Once Upon a Time</strong><span>Fairytale · Ages 3–7</span></span>
+              <span class="theme-arrow" aria-hidden="true">↗</span>
+            </span>
+          </button>
+
+          <button
+            class="theme-card reveal"
+            type="button"
+            data-theme="mission-space"
+            data-theme-name="Mission Space"
+            data-theme-tags="Adventure · Ages 5–10"
+            aria-label="Preview the Mission Space theme"
+          >
+            <span class="theme-thumb theme-thumb-mission-space" aria-hidden="true">
+              <i></i>
+              <small>Mission control</small>
+              <strong>Mission Space</strong>
+              <em></em>
+            </span>
+            <span class="theme-meta">
+              <span><strong>Mission Space</strong><span>Adventure · Ages 5–10</span></span>
+              <span class="theme-arrow" aria-hidden="true">↗</span>
+            </span>
+          </button>
+
+          <button
+            class="theme-card reveal"
+            type="button"
+            data-theme="jurassic-party"
+            data-theme-name="Jurassic Party"
+            data-theme-tags="Dino-mite · Ages 2–8"
+            aria-label="Preview the Jurassic Party theme"
+          >
+            <span class="theme-thumb theme-thumb-jurassic-party" aria-hidden="true">
+              <i></i>
+              <small>You're invited</small>
+              <strong>Jurassic Party</strong>
+              <em></em>
+            </span>
+            <span class="theme-meta">
+              <span><strong>Jurassic Party</strong><span>Dino-mite · Ages 2–8</span></span>
+              <span class="theme-arrow" aria-hidden="true">↗</span>
+            </span>
+          </button>
+        </div>
+      </div>
+    </section>
+    <section class="section features" id="features" aria-labelledby="features-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Everything included</span>
+          <h2 id="features-title">A birthday site that does the little things beautifully</h2>
+          <p>Thoughtful details for parents, effortless for guests, and genuinely delightful for the birthday star.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card reveal">
+            <span class="feature-icon" aria-hidden="true">📸</span>
+            <h3>Photo &amp; Video Galleries</h3>
+            <p>Drive integration, zero upload needed. Paste one folder link and every memory lands on your site.</p>
+          </article>
+          <article class="feature-card reveal">
+            <span class="feature-icon" aria-hidden="true">🎟️</span>
+            <h3>Smart RSVPs</h3>
+            <p>Track guests, food preferences and headcounts in real time. No more chasing replies in three group chats.</p>
+          </article>
+          <article class="feature-card reveal">
+            <span class="feature-icon" aria-hidden="true">🔐</span>
+            <h3>Private by design</h3>
+            <p>OTP login and an unlisted URL keep your child's photos and party details away from search engines.</p>
+          </article>
+          <article class="feature-card reveal">
+            <span class="feature-icon" aria-hidden="true">📱</span>
+            <h3>Mobile-first</h3>
+            <p>Designed for phones because that is where 98% of your guests will open the invitation.</p>
+          </article>
+          <article class="feature-card reveal">
+            <span class="feature-icon" aria-hidden="true">🎁</span>
+            <h3>Gift Registry</h3>
+            <p>Avoid duplicate gifts with a shared wishlist. Guests claim what they plan to bring, you see it instantly.</p>
+          </article>
+          <article class="feature-card reveal">
+            <span class="feature-icon" aria-hidden="true">🎵</span>
+            <h3>Music &amp; Animations</h3>
+            <p>Delightful touches — gentle confetti, favourite songs and playful details that make kids smile.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+    <section class="section pricing" id="pricing" aria-labelledby="pricing-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Pricing</span>
+          <h2 id="pricing-title">Simple pricing, no hidden fees</h2>
+          <p>One payment. One beautiful site. Zero subscription surprises.</p>
+        </div>
+
+        <div class="pricing-grid" id="pricing-grid">
+          <article class="plan-card reveal" data-plan="starter" data-plan-name="Starter" data-price="999" data-guests="50" data-days="30">
+            <p class="plan-name">Starter</p>
+            <p class="plan-price"><span class="rupee">₹</span>999</p>
+            <p class="plan-once">one-time · GST included</p>
+            <ul class="plan-spec">
+              <li>Up to 50 guests</li>
+              <li>30 days online</li>
+              <li>RSVP tracking</li>
+              <li>Drive photo gallery</li>
+            </ul>
+            <button class="btn btn-secondary choose-plan" type="button" data-plan="starter">Choose Plan</button>
+          </article>
+
+          <article class="plan-card reveal" data-plan="classic" data-plan-name="Classic" data-price="1999" data-guests="100" data-days="90">
+            <p class="plan-name">Classic</p>
+            <p class="plan-price"><span class="rupee">₹</span>1,999</p>
+            <p class="plan-once">one-time · GST included</p>
+            <ul class="plan-spec">
+              <li>Up to 100 guests</li>
+              <li>90 days online</li>
+              <li>RSVP tracking</li>
+              <li>Photo gallery + WhatsApp share</li>
+            </ul>
+            <button class="btn btn-secondary choose-plan" type="button" data-plan="classic">Choose Plan</button>
+          </article>
+          <article
+            class="plan-card is-popular reveal"
+            data-plan="premium"
+            data-plan-name="Premium"
+            data-price="3499"
+            data-guests="200"
+            data-days="180"
+          >
+            <span class="plan-badge">Most Popular</span>
+            <p class="plan-name">Premium <span class="plan-star" aria-hidden="true">⭐</span></p>
+            <p class="plan-price"><span class="rupee">₹</span>3,499</p>
+            <p class="plan-once">one-time · GST included</p>
+            <ul class="plan-spec">
+              <li>Up to 200 guests</li>
+              <li>180 days online</li>
+              <li>Photo &amp; video galleries</li>
+              <li>Music, animations &amp; gift registry</li>
+              <li>Custom colours and fonts</li>
+            </ul>
+            <button class="btn btn-primary choose-plan" type="button" data-plan="premium">Choose Plan</button>
+          </article>
+
+          <article class="plan-card reveal" data-plan="grand" data-plan-name="Grand" data-price="6999" data-guests="500" data-days="365">
+            <p class="plan-name">Grand</p>
+            <p class="plan-price"><span class="rupee">₹</span>6,999</p>
+            <p class="plan-once">one-time · GST included</p>
+            <ul class="plan-spec">
+              <li>Up to 500 guests</li>
+              <li>365 days online</li>
+              <li>Everything in Premium</li>
+              <li>Priority WhatsApp support</li>
+            </ul>
+            <button class="btn btn-secondary choose-plan" type="button" data-plan="grand">Choose Plan</button>
+          </article>
+        </div>
+
+        <p class="all-included reveal">
+          <strong>All plans include:</strong>
+          <span>RSVP tracking</span>
+          <span>photo gallery</span>
+          <span>mobile-optimized design</span>
+          <span>WhatsApp share</span>
+        </p>
+      </div>
+    </section>
+    <section class="section testimonials" id="stories" aria-labelledby="stories-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Parent stories</span>
+          <h2 id="stories-title" data-cms="storiesHeading">What parents are saying</h2>
+          <p data-cms="storiesIntro">Early reviews from real birthday chaos — the good kind.</p>
+        </div>
+
+        <!-- TODO: Replace these placeholder testimonials with real, consented parent quotes after launch. -->
+        <div class="quote-grid" data-cms-list="testimonials">
+          <article class="quote-card reveal">
+            <div class="quote-stars" aria-label="Five out of five stars">★★★★★</div>
+            <blockquote>“We got 47 RSVPs in 2 days. This saved us so much WhatsApp chaos!”</blockquote>
+            <div class="quote-person">
+              <span class="quote-avatar" aria-hidden="true">PS</span>
+              <div><strong>Priya S.</strong><span>Bengaluru</span></div>
+            </div>
+          </article>
+
+          <article class="quote-card reveal">
+            <div class="quote-stars" aria-label="Five out of five stars">★★★★★</div>
+            <blockquote>“The Drive integration is magic. My photos were on the site in seconds.”</blockquote>
+            <div class="quote-person">
+              <span class="quote-avatar" aria-hidden="true">RM</span>
+              <div><strong>Rahul M.</strong><span>Delhi</span></div>
+            </div>
+          </article>
+
+          <article class="quote-card reveal">
+            <div class="quote-stars" aria-label="Five out of five stars">★★★★★</div>
+            <blockquote>“Beautiful, simple, and my daughter loved picking her theme.”</blockquote>
+            <div class="quote-person">
+              <span class="quote-avatar" aria-hidden="true">AK</span>
+              <div><strong>Anita K.</strong><span>Mumbai</span></div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="faq" aria-labelledby="faq-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Good questions</span>
+          <h2 id="faq-title" data-cms="faqHeading">Everything you might be wondering</h2>
+          <p data-cms="faqIntro">Still unsure? Write to us at <a href="mailto:hello@littlemunchkins.in">hello@littlemunchkins.in</a>.</p>
+        </div>
+
+        <div class="faq-list reveal" data-cms-list="faqs">
+          <details class="faq-item">
+            <summary>How long does it take to set up?</summary>
+            <div class="faq-answer"><p>About 5 minutes. Pick a theme, paste your Drive link, share the URL.</p></div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Do guests need to install an app?</summary>
+            <div class="faq-answer"><p>No. It works in any browser. Guests verify via OTP or a secret code.</p></div>
+          </details>
+
+          <details class="faq-item">
+            <summary>What happens to my photos after the subscription ends?</summary>
+            <div class="faq-answer"><p>Your site stays read-only for 90 days so you can download memories. Then it's archived.</p></div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Can I customize the theme?</summary>
+            <div class="faq-answer"><p>Yes. Choose colors, fonts, and rearrange sections. Premium plans include AI-generated custom themes.</p></div>
+          </details>
+
+          <details class="faq-item">
+            <summary>How do guests RSVP?</summary>
+            <div class="faq-answer"><p>They verify their phone number, then fill out a form. You see responses in your dashboard in real-time.</p></div>
+          </details>
+
+          <details class="faq-item">
+            <summary>What if I need more guests than my plan allows?</summary>
+            <div class="faq-answer"><p>You can upgrade anytime. Any guest limit increase kicks in immediately.</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+    <section class="final-cta" aria-labelledby="final-title">
+      <div class="container">
+        <div class="cta-panel reveal">
+          <h2 id="final-title">Ready to make their day special?</h2>
+          <p>A website they will remember, and a party you can actually enjoy planning.</p>
+          <a class="btn btn-primary" href="#pricing">Create Your Site <span aria-hidden="true">→</span></a>
+          <p class="cta-small">Takes about 5 minutes · No design skills needed</p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="logo" href="/" aria-label="Little Munchkins home">
+            <span class="logo-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4 19.2h16M6 19.2v-4.4h12v4.4M8.6 14.8v-2.2c0-1.9 1.5-3.4 3.4-3.4s3.4 1.5 3.4 3.4v2.2" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M12 7.2V5.4" stroke="#FFC93C" stroke-width="1.8" stroke-linecap="round"/>
+                <circle cx="12" cy="3.8" r="1.3" fill="#FFC93C"/>
+                <circle cx="7.2" cy="8.8" r="0.85" fill="#FFC93C"/>
+                <circle cx="16.8" cy="8.8" r="0.85" fill="#FFC93C"/>
+              </svg>
+            </span>
+            Little Munchkins
+          </a>
+          <p>Beautiful, private birthday websites for little people and the grown-ups who love them.</p>
+        </div>
+
+        <div>
+          <p class="footer-heading">Explore</p>
+          <ul class="footer-links">
+            <li><a href="#how-it-works">How it works</a></li>
+            <li><a href="#themes">Themes</a></li>
+            <li><a href="#pricing">Pricing</a></li>
+            <li><a href="#faq">FAQ</a></li>
+            <li><a href="#stories">Parent stories</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <p class="footer-heading">Company</p>
+          <ul class="footer-links">
+            <li><a href="#how-it-works">About</a></li>
+            <li><a href="/contact">Contact</a></li>
+            <li><a class="footer-login" href="/host">Parent log in</a></li>
+            <li><a href="/terms">Terms</a></li>
+            <li><a href="/privacy">Privacy</a></li>
+            <li><a href="/partner/start">Partner with us</a></li>
+            <li><a href="/vendor/start">Become a vendor</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>Made with <span class="heart" aria-label="love">♥</span> in India</span>
+        <span>Copyright © 2026 Little Munchkins</span>
+      </div>
+    </div>
+  </footer>
+  <div class="modal" id="theme-modal" hidden aria-hidden="true">
+    <div class="modal-backdrop" data-close="theme"></div>
+    <div class="modal-panel theme-panel" role="dialog" aria-modal="true" aria-labelledby="theme-modal-title" tabindex="-1">
+      <button class="modal-close" type="button" data-close="theme" aria-label="Close theme preview">×</button>
+      <div class="theme-panel-head">
+        <div>
+          <p class="modal-kicker">Live demo</p>
+          <h2 id="theme-modal-title">Theme preview</h2>
+          <p id="theme-modal-tags">See exactly how this theme feels with a real invitation.</p>
+        </div>
+      </div>
+      <div class="theme-frame" id="theme-frame">
+        <div class="theme-frame-loading" aria-hidden="true">Loading the live invitation…</div>
+        <iframe id="theme-iframe" title="Live birthday invitation theme preview"></iframe>
+      </div>
+      <div class="theme-panel-foot">
+        <a class="theme-open-demo" id="theme-full-demo" href="/default" target="_blank" rel="noopener">Open full demo ↗</a>
+        <button class="btn btn-primary" id="theme-choose" type="button">Choose this theme</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="checkout-modal" hidden aria-hidden="true">
+    <div class="modal-backdrop" data-close="checkout"></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="checkout-title" tabindex="-1">
+      <button class="modal-close" type="button" data-close="checkout" aria-label="Close checkout">×</button>
+      <p class="modal-kicker">Almost party time</p>
+      <h2 id="checkout-title">Let's get your site live</h2>
+      <p class="modal-lead" id="checkout-lead">Two quick steps. Then the fun part — making it yours.</p>
+
+      <ol class="stepper" id="checkout-stepper" aria-label="Checkout progress">
+        <li data-step="1" aria-current="step">Your details</li>
+        <li class="step-sep" aria-hidden="true"></li>
+        <li data-step="2">Confirm &amp; pay</li>
+      </ol>
+
+      <form id="checkout-form" novalidate>
+        <div class="checkout-step" data-step-panel="1">
+          <div class="form-grid">
+            <div class="field field-full">
+              <label for="checkout-name">Your name</label>
+              <input id="checkout-name" name="name" type="text" autocomplete="name" placeholder="e.g. Ravi Sharma" maxlength="120" required />
+            </div>
+
+            <div class="field">
+              <label for="checkout-phone">WhatsApp number</label>
+              <div class="phone-field">
+                <span class="phone-prefix" aria-hidden="true">+91</span>
+                <input
+                  id="checkout-phone"
+                  name="phone"
+                  type="tel"
+                  inputmode="numeric"
+                  autocomplete="tel-national"
+                  placeholder="98765 43210"
+                  maxlength="10"
+                  pattern="[6-9][0-9]{9}"
+                  aria-describedby="checkout-phone-note"
+                  required
+                />
+              </div>
+              <p class="field-note" id="checkout-phone-note">10 digits, no country code needed.</p>
+            </div>
+
+            <div class="field">
+              <label for="checkout-email">Email</label>
+              <input id="checkout-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" maxlength="200" required />
+            </div>
+
+            <div class="field">
+              <label for="checkout-kids-count">How many children?</label>
+              <select id="checkout-kids-count" name="kidsCount">
+                <option value="1" selected>1 child</option>
+                <option value="2">2 children</option>
+                <option value="3">3 children</option>
+                <option value="4">4 children</option>
+                <option value="5">5 children</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="checkout-child">Child's name</label>
+              <input id="checkout-child" name="child" type="text" autocomplete="off" placeholder="e.g. Aarav" maxlength="60" required />
+            </div>
+
+            <div class="field field-full" id="checkout-kids-extra" hidden></div>
+
+            <div class="field">
+              <label for="checkout-date">Party date</label>
+              <input id="checkout-date" name="date" type="date" required />
+            </div>
+          </div>
+
+          <p class="checkout-error" id="checkout-error-step1" role="alert" aria-live="polite"></p>
+          <div class="step-actions">
+            <button class="btn btn-primary btn-block" id="checkout-next" type="button">Continue <span aria-hidden="true">→</span></button>
+          </div>
+        </div>
+        <div class="checkout-step" data-step-panel="2" hidden>
+          <div class="plan-summary">
+            <div class="plan-summary-top">
+              <div>
+                <small>Your plan</small>
+                <strong id="summary-plan-name">Premium</strong>
+              </div>
+              <span class="summary-price" id="summary-price">₹3,499</span>
+            </div>
+            <div class="summary-specs" id="summary-specs">
+              <span>Up to 200 guests</span>
+              <span>180 days online</span>
+            </div>
+            <ul class="summary-includes" id="summary-includes">
+              <li>RSVP tracking</li>
+              <li>Drive photo gallery</li>
+              <li>Mobile-optimized design</li>
+              <li>WhatsApp share</li>
+            </ul>
+          </div>
+
+          <div class="summary-coupon">
+            <label for="checkout-coupon">Coupon code <span class="optional">(optional)</span></label>
+            <div class="summary-coupon-row">
+              <input id="checkout-coupon" name="coupon" type="text" autocomplete="off" maxlength="20" placeholder="e.g. BIRTHDAY10" />
+              <button class="btn btn-secondary" id="checkout-coupon-apply" type="button">Apply</button>
+            </div>
+            <p class="summary-coupon-status" id="checkout-coupon-status" role="status" aria-live="polite"></p>
+          </div>
+
+          <div class="summary-breakdown">
+            <div class="summary-breakdown-line">
+              <span>Plan price</span>
+              <span id="summary-subtotal">₹3,499</span>
+            </div>
+            <div class="summary-breakdown-line is-discount" id="summary-discount-row" hidden>
+              <span>Coupon discount <span id="summary-coupon-code"></span></span>
+              <span id="summary-discount">−₹0</span>
+            </div>
+            <div class="summary-breakdown-line is-total">
+              <span>Total payable</span>
+              <span id="summary-total">₹3,499</span>
+            </div>
+          </div>
+
+          <label class="checkout-terms" for="checkout-accept">
+            <input id="checkout-accept" name="accept" type="checkbox" required />
+            <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>, and I am the parent or guardian of the birthday child.</span>
+          </label>
+
+          <p class="checkout-error" id="checkout-error-step2" role="alert" aria-live="polite"></p>
+          <div class="step-actions">
+            <button class="btn btn-back" id="checkout-back" type="button">Back</button>
+            <button class="btn btn-primary" id="checkout-pay" type="submit">Proceed to Payment</button>
+          </div>
+        </div>
+      </form>
+      <div class="checkout-done" id="checkout-done" hidden>
+        <div class="done-icon" aria-hidden="true">🎉</div>
+        <h3 id="checkout-done-title">Your order is ready</h3>
+        <p id="checkout-done-message">Payment handoff is being prepared.</p>
+        <span class="order-reference" id="checkout-order-ref"></span>
+        <div>
+          <a class="btn btn-primary" id="checkout-done-action" href="/default" target="_blank" rel="noopener">Explore the demo</a>
+          <button class="btn btn-primary" id="checkout-mock-pay" type="button" hidden style="margin-top: 10px">
+            Simulate successful payment (mock)
+          </button>
+        </div>
+        <p class="field-note" style="margin-top: 14px">
+          Need help? Write to <a href="mailto:hello@littlemunchkins.in">hello@littlemunchkins.in</a>.
+        </p>
+      </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      'use strict';
+
+      const $ = (selector, root = document) => root.querySelector(selector);
+      const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const body = document.body;
+
+      /* ------------------------------ mobile nav --------------------------- */
+      const navToggle = $('#nav-toggle');
+      const nav = $('#primary-nav');
+
+      function closeNav() {
+        if (!nav || !navToggle) return;
+        nav.classList.remove('is-open');
+        navToggle.setAttribute('aria-expanded', 'false');
+        navToggle.setAttribute('aria-label', 'Open menu');
+      }
+
+      if (navToggle && nav) {
+        navToggle.addEventListener('click', () => {
+          const opening = !nav.classList.contains('is-open');
+          nav.classList.toggle('is-open', opening);
+          navToggle.setAttribute('aria-expanded', String(opening));
+          navToggle.setAttribute('aria-label', opening ? 'Close menu' : 'Open menu');
+        });
+
+        $$('a', nav).forEach((link) => link.addEventListener('click', closeNav));
+
+        document.addEventListener('click', (event) => {
+          if (!nav.classList.contains('is-open')) return;
+          if (nav.contains(event.target) || navToggle.contains(event.target)) return;
+          closeNav();
+        });
+
+        window.addEventListener('resize', () => {
+          if (window.innerWidth > 860) closeNav();
+        });
+      }
+
+      /* --------------------------- reveal on scroll ------------------------ */
+      const revealItems = $$('.reveal');
+      if (reduceMotion || !('IntersectionObserver' in window)) {
+        revealItems.forEach((item) => item.classList.add('is-visible'));
+      } else {
+        const observer = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (!entry.isIntersecting) return;
+              entry.target.classList.add('is-visible');
+              observer.unobserve(entry.target);
+            });
+          },
+          { rootMargin: '0px 0px -8% 0px', threshold: 0.06 }
+        );
+        revealItems.forEach((item) => observer.observe(item));
+      }
+
+      /* ------------------------- deferred hero preview --------------------- */
+      const heroFrame = $('#hero-frame');
+      const heroPhone = $('#hero-phone');
+      let heroLoaded = false;
+
+      function loadHeroFrame() {
+        if (heroLoaded || !heroFrame) return;
+        const src = heroFrame.getAttribute('data-src');
+        if (!src) return;
+        heroLoaded = true;
+        heroFrame.addEventListener(
+          'load',
+          () => {
+            if (heroPhone) heroPhone.classList.add('is-loaded');
+          },
+          { once: true }
+        );
+        heroFrame.src = src;
+      }
+
+      const heroLoad = $('#hero-load');
+      if (heroLoad) heroLoad.addEventListener('click', loadHeroFrame);
+
+      /* ------------------------------- modals ------------------------------ */
+      const modals = {
+        theme: $('#theme-modal'),
+        checkout: $('#checkout-modal'),
+      };
+      let openModalName = '';
+      let lastFocused = null;
+
+      function focusableIn(node) {
+        return $$(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          node
+        ).filter((item) => !item.hidden && item.offsetParent !== null);
+      }
+
+      function openModal(name, trigger) {
+        const modal = modals[name];
+        if (!modal) return;
+        if (openModalName && openModalName !== name) closeModal(openModalName, false);
+        lastFocused = trigger || document.activeElement;
+        modal.hidden = false;
+        modal.setAttribute('aria-hidden', 'false');
+        body.classList.add('is-locked');
+        openModalName = name;
+        const panel = $('.modal-panel', modal);
+        window.requestAnimationFrame(() => {
+          if (panel) panel.focus({ preventScroll: true });
+        });
+      }
+
+      function closeModal(name = openModalName, restoreFocus = true) {
+        const modal = modals[name];
+        if (!modal || modal.hidden) return;
+        modal.hidden = true;
+        modal.setAttribute('aria-hidden', 'true');
+        if (name === 'theme') {
+          const frame = $('#theme-iframe');
+          if (frame) frame.removeAttribute('src');
+        }
+        if (openModalName === name) openModalName = '';
+        if (!Object.values(modals).some((item) => item && !item.hidden)) body.classList.remove('is-locked');
+        if (restoreFocus && lastFocused && typeof lastFocused.focus === 'function') {
+          lastFocused.focus({ preventScroll: true });
+        }
+        lastFocused = null;
+      }
+
+      document.addEventListener('click', (event) => {
+        const closer = event.target.closest('[data-close]');
+        if (closer) closeModal(closer.getAttribute('data-close'));
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (!openModalName) return;
+        const modal = modals[openModalName];
+        if (!modal) return;
+
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          closeModal();
+          return;
+        }
+
+        if (event.key !== 'Tab') return;
+        const items = focusableIn(modal);
+        if (!items.length) {
+          event.preventDefault();
+          const panel = $('.modal-panel', modal);
+          if (panel) panel.focus();
+          return;
+        }
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      });
+
+      /* --------------------------- theme previews -------------------------- */
+      const themeIframe = $('#theme-iframe');
+      const themeFrame = $('#theme-frame');
+      const themeTitle = $('#theme-modal-title');
+      const themeTags = $('#theme-modal-tags');
+      const themeFullDemo = $('#theme-full-demo');
+
+      function openTheme(card) {
+        if (!themeIframe || !themeFrame) return;
+        const id = card.getAttribute('data-theme') || '';
+        const name = card.getAttribute('data-theme-name') || 'Birthday';
+        const tags = card.getAttribute('data-theme-tags') || '';
+        const url = `/default?theme=${encodeURIComponent(id)}&demo=1`;
+
+        themeTitle.textContent = `${name} theme`;
+        themeTags.textContent = `${tags} · This is the real invitation, not a screenshot.`;
+        themeFullDemo.href = url;
+        themeFrame.classList.remove('is-loaded');
+
+        themeIframe.addEventListener(
+          'load',
+          () => {
+            if (themeIframe.getAttribute('src')) themeFrame.classList.add('is-loaded');
+          },
+          { once: true }
+        );
+        themeIframe.src = url;
+        openModal('theme', card);
+      }
+
+      $$('.theme-card').forEach((card) => {
+        card.addEventListener('click', () => openTheme(card));
+      });
+
+      const themeChoose = $('#theme-choose');
+      if (themeChoose) {
+        themeChoose.addEventListener('click', () => {
+          closeModal('theme');
+          window.location.hash = '#pricing';
+          window.setTimeout(() => {
+            const preferred = $('.plan-card.is-popular .choose-plan');
+            if (preferred) preferred.focus({ preventScroll: true });
+          }, 450);
+        });
+      }
+
+      /* ------------------------------ checkout ----------------------------- */
+      /* --------------------------- partner referrals --------------------------- */
+      // A ?ref=CODE link is remembered for 30 days, mirrored into a first-party
+      // cookie for server-side attribution, and the click is recorded so the
+      // partner dashboard can show the funnel.
+      const REFERRAL_KEY = 'lm_referral_v1';
+      const REFERRAL_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+      function currentReferral() {
+        try {
+          const raw = localStorage.getItem(REFERRAL_KEY);
+          if (!raw) return null;
+          const data = JSON.parse(raw);
+          if (!data || !data.code) return null;
+          if (Number(data.expiresAt || 0) < Date.now()) {
+            localStorage.removeItem(REFERRAL_KEY);
+            return null;
+          }
+          return data;
+        } catch {
+          return null;
+        }
+      }
+
+      function captureReferral() {
+        const params = new URLSearchParams(window.location.search);
+        const code = String(params.get('ref') || '')
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, '')
+          .slice(0, 20);
+        if (!code) return;
+        const record = {
+          code,
+          at: Date.now(),
+          expiresAt: Date.now() + REFERRAL_TTL_MS,
+          clickId: '',
+        };
+        try {
+          localStorage.setItem(REFERRAL_KEY, JSON.stringify(record));
+        } catch {
+          /* private mode: the cookie below still carries the code */
+        }
+        document.cookie = `littlemunchkins_ref=${encodeURIComponent(
+          code
+        )}; max-age=${30 * 24 * 60 * 60}; path=/; SameSite=Lax`;
+        fetch('/api/referrals/track', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify({ code }),
+        })
+          .then((response) => response.json())
+          .then((data) => {
+            if (!data || !data.tracked || !data.clickId) return;
+            try {
+              localStorage.setItem(REFERRAL_KEY, JSON.stringify({ ...record, clickId: data.clickId }));
+            } catch {
+              /* the code alone is enough to attribute the sale */
+            }
+          })
+          .catch(() => {});
+      }
+
+      captureReferral();
+
+      const PLANS = {
+        starter: { id: 'starter', name: 'Starter', price: 999, guests: 50, days: 30 },
+        classic: { id: 'classic', name: 'Classic', price: 1999, guests: 100, days: 90 },
+        premium: { id: 'premium', name: 'Premium', price: 3499, guests: 200, days: 180 },
+        grand: { id: 'grand', name: 'Grand', price: 6999, guests: 500, days: 365 },
+      };
+
+      const escapeHtml = (value) =>
+        String(value == null ? '' : value)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+
+      const pricingGrid = $('#pricing-grid');
+
+      function bindPlanButtons() {
+        $$('.choose-plan').forEach((button) => {
+          // Task 12: build first, pay when you publish - the plan is carried into
+          // the wizard and preselected at the final step.
+          button.addEventListener('click', () => {
+            window.location.assign(`/start?plan=${encodeURIComponent(button.getAttribute('data-plan') || '')}`);
+          });
+        });
+      }
+
+      /**
+       * Super Admin edits plans through /api/super/plans. Refreshing this grid from
+       * /api/plans keeps the publicly advertised ladder identical to the prices the
+       * checkout writer validates, while the static cards below remain as an
+       * offline/no-JS fallback.
+       */
+      function renderPlans(plans) {
+        if (!pricingGrid || !plans.length) return;
+        const hasPremium = plans.some((plan) => plan.id === 'premium');
+        pricingGrid.innerHTML = plans
+          .map((plan, index) => {
+            const id = String(plan.id || '');
+            if (!id) return '';
+            const name = String(plan.name || id);
+            const features = Array.isArray(plan.features) ? plan.features.filter(Boolean) : [];
+            const popular = hasPremium ? id === 'premium' : index === 0;
+            const buttonClass = popular ? 'btn btn-primary choose-plan' : 'btn btn-secondary choose-plan';
+            return `
+              <article class="plan-card${popular ? ' is-popular' : ''} reveal" data-plan="${escapeHtml(id)}" data-plan-name="${escapeHtml(name)}" data-price="${Number(plan.price) || 0}" data-guests="${Number(plan.maxGuests) || 0}" data-days="${Number(plan.durationDays) || 0}">
+                ${popular ? '<span class="plan-badge">Most Popular</span>' : ''}
+                <p class="plan-name">${escapeHtml(name)}${popular ? ' <span class="plan-star" aria-hidden="true">⭐</span>' : ''}</p>
+                <p class="plan-price"><span class="rupee">₹</span>${new Intl.NumberFormat('en-IN').format(Number(plan.price) || 0)}</p>
+                <p class="plan-once">one-time · GST included</p>
+                <ul class="plan-spec">
+                  ${(features.length ? features : [`Up to ${Number(plan.maxGuests) || 0} guests`, `${Number(plan.durationDays) || 0} days online`])
+                    .map((feature) => `<li>${escapeHtml(feature)}</li>`)
+                    .join('')}
+                </ul>
+                <button class="${buttonClass}" type="button" data-plan="${escapeHtml(id)}">Choose Plan</button>
+              </article>`;
+          })
+          .join('');
+        $$('.plan-card', pricingGrid).forEach((card) => card.classList.add('is-visible'));
+        bindPlanButtons();
+      }
+
+      async function loadPlans() {
+        try {
+          const response = await fetch('/api/plans', { headers: { accept: 'application/json' } });
+          if (!response.ok) return;
+          const payload = await response.json().catch(() => ({}));
+          const plans = Array.isArray(payload && payload.plans) ? payload.plans : [];
+          if (!plans.length) return;
+
+          Object.keys(PLANS).forEach((key) => delete PLANS[key]);
+          plans.forEach((plan) => {
+            const id = String(plan.id || '');
+            if (!id) return;
+            PLANS[id] = {
+              id,
+              name: String(plan.name || id),
+              price: Number(plan.price) || 0,
+              guests: Number(plan.maxGuests) || 0,
+              days: Number(plan.durationDays) || 0,
+              features: Array.isArray(plan.features) ? plan.features.filter(Boolean).slice(0, 8) : [],
+            };
+          });
+
+          if (!selectedPlan || !PLANS[selectedPlan.id]) selectedPlan = PLANS.premium || Object.values(PLANS)[0] || null;
+          renderPlans(plans);
+        } catch (err) {
+          /* Keep the static ladder when the API is unreachable. */
+        }
+      }
+
+      const checkoutForm = $('#checkout-form');
+      const checkoutStepper = $('#checkout-stepper');
+      const checkoutLead = $('#checkout-lead');
+      const checkoutDone = $('#checkout-done');
+      const checkoutDoneTitle = $('#checkout-done-title');
+      const checkoutDoneMessage = $('#checkout-done-message');
+      const checkoutOrderRef = $('#checkout-order-ref');
+      const checkoutDoneAction = $('#checkout-done-action');
+      const checkoutMockPay = $('#checkout-mock-pay');
+      const stepOnePanel = $('[data-step-panel="1"]', checkoutForm);
+      const stepTwoPanel = $('[data-step-panel="2"]', checkoutForm);
+      const errorOne = $('#checkout-error-step1');
+      const errorTwo = $('#checkout-error-step2');
+      const summaryPlanName = $('#summary-plan-name');
+      const summaryPrice = $('#summary-price');
+      const summarySpecs = $('#summary-specs');
+      const summaryIncludes = $('#summary-includes');
+      const summarySubtotal = $('#summary-subtotal');
+      const summaryDiscountRow = $('#summary-discount-row');
+      const summaryDiscount = $('#summary-discount');
+      const summaryCouponCode = $('#summary-coupon-code');
+      const summaryTotal = $('#summary-total');
+      const couponInput = $('#checkout-coupon');
+      const couponApply = $('#checkout-coupon-apply');
+      const couponStatus = $('#checkout-coupon-status');
+      const payButton = $('#checkout-pay');
+      const nextButton = $('#checkout-next');
+      const backButton = $('#checkout-back');
+      const acceptBox = $('#checkout-accept');
+      const nameInput = $('#checkout-name');
+      const phoneInput = $('#checkout-phone');
+      const emailInput = $('#checkout-email');
+      const childInput = $('#checkout-child');
+      const kidCountInput = $('#checkout-kids-count');
+      const kidsExtra = $('#checkout-kids-extra');
+      const dateInput = $('#checkout-date');
+      let selectedPlan = PLANS.premium;
+      let appliedCoupon = null;
+      let couponBusy = false;
+      let couponRequest = 0;
+      let submitting = false;
+      let lastMockOrder = null;
+      let cashfreeSdkPromise = null;
+
+      const money = (value) => `₹${new Intl.NumberFormat('en-IN').format(Number(value) || 0)}`;
+      const normalizeCoupon = (value) =>
+        String(value || '')
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, '')
+          .slice(0, 20);
+
+      function activeCoupon() {
+        if (!appliedCoupon || !appliedCoupon.valid) return null;
+        if (!selectedPlan || appliedCoupon.planId !== selectedPlan.id) return null;
+        return appliedCoupon;
+      }
+
+      function setCouponStatus(message, isError) {
+        if (!couponStatus) return;
+        couponStatus.textContent = message || '';
+        couponStatus.classList.toggle('is-error', Boolean(isError));
+      }
+
+      /**
+       * Invalidate any coupon preview still in flight. Without this, a slow
+       * response could re-apply a coupon after the parent edited the field,
+       * reset the checkout or picked another plan.
+       */
+      function cancelCouponRequest() {
+        couponRequest += 1;
+        couponBusy = false;
+        if (couponApply) {
+          couponApply.disabled = false;
+          couponApply.textContent = 'Apply';
+        }
+      }
+
+      function updateCouponSummary() {
+        if (!selectedPlan) return;
+        const coupon = activeCoupon();
+        const discount = coupon ? Number(coupon.discount) || 0 : 0;
+        if (summarySubtotal) summarySubtotal.textContent = money(selectedPlan.price);
+        if (summaryTotal) summaryTotal.textContent = money(Math.max(0, selectedPlan.price - discount));
+        if (summaryDiscountRow) summaryDiscountRow.hidden = !(discount > 0);
+        if (summaryDiscount) summaryDiscount.textContent = `−${money(discount)}`;
+        if (summaryCouponCode) summaryCouponCode.textContent = coupon ? `(${coupon.code})` : '';
+      }
+
+      function todayValue() {
+        const now = new Date();
+        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+        return now.toISOString().slice(0, 10);
+      }
+
+      if (dateInput) dateInput.min = todayValue();
+
+      function setStep(step) {
+        if (!stepOnePanel || !stepTwoPanel) return;
+        const showTwo = step === 2;
+        stepOnePanel.hidden = showTwo;
+        stepTwoPanel.hidden = !showTwo;
+        $$('li[data-step]', checkoutStepper).forEach((item) => {
+          if (item.getAttribute('data-step') === String(step)) item.setAttribute('aria-current', 'step');
+          else item.removeAttribute('aria-current');
+        });
+        if (errorOne) errorOne.textContent = '';
+        if (errorTwo) errorTwo.textContent = '';
+        const panel = showTwo ? stepTwoPanel : stepOnePanel;
+        panel.scrollIntoView({ block: 'nearest' });
+        window.setTimeout(() => {
+          const firstField = showTwo ? acceptBox : nameInput;
+          if (firstField) firstField.focus({ preventScroll: true });
+        }, 30);
+      }
+
+      function updateSummary() {
+        if (!selectedPlan) return;
+        summaryPlanName.textContent = selectedPlan.name;
+        summaryPrice.textContent = money(selectedPlan.price);
+        summarySpecs.textContent = '';
+        const specs = [`Up to ${selectedPlan.guests} guests`, `${selectedPlan.days} days online`];
+        specs.forEach((label) => {
+          const item = document.createElement('span');
+          item.textContent = label;
+          summarySpecs.appendChild(item);
+        });
+        if (summaryIncludes) {
+          const fallback = ['RSVP tracking', 'Drive photo gallery', 'Mobile-optimized design', 'WhatsApp share'];
+          const features = Array.isArray(selectedPlan.features) && selectedPlan.features.length
+            ? selectedPlan.features.slice(0, 6)
+            : fallback;
+          summaryIncludes.innerHTML = '';
+          features.forEach((label) => {
+            const item = document.createElement('li');
+            item.textContent = label;
+            summaryIncludes.appendChild(item);
+          });
+        }
+        updateCouponSummary();
+        checkoutLead.textContent = `${selectedPlan.name} plan · ${money(selectedPlan.price)} one-time. Two quick steps.`;
+      }
+
+      async function applyCoupon() {
+        if (!selectedPlan || couponBusy) return;
+        const code = normalizeCoupon(couponInput ? couponInput.value : '');
+        if (couponInput) couponInput.value = code;
+        if (!code) {
+          appliedCoupon = null;
+          setCouponStatus('');
+          updateCouponSummary();
+          return;
+        }
+
+        couponBusy = true;
+        const requestId = ++couponRequest;
+        const planId = selectedPlan.id;
+        if (couponApply) {
+          couponApply.disabled = true;
+          couponApply.textContent = 'Checking…';
+        }
+        setCouponStatus('');
+
+        try {
+          const response = await fetch('/api/checkout/validate-coupon', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ planId, code }),
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (requestId !== couponRequest || !selectedPlan || selectedPlan.id !== planId) return;
+          if (!response.ok) {
+            throw new Error((payload && payload.error) || 'The coupon could not be checked right now.');
+          }
+
+          if (!payload || payload.valid !== true) {
+            appliedCoupon = null;
+            setCouponStatus((payload && payload.reason) || 'That coupon cannot be used for this plan.', true);
+            updateCouponSummary();
+            return;
+          }
+
+          appliedCoupon = {
+            code: String(payload.code || code),
+            planId,
+            valid: true,
+            discount: Number(payload.discount) || 0,
+            finalAmount: Number(payload.finalAmount) || selectedPlan.price,
+          };
+          if (couponInput) couponInput.value = appliedCoupon.code;
+          setCouponStatus(
+            `${appliedCoupon.code} applied — you save ${money(appliedCoupon.discount)}.`,
+            false
+          );
+          updateCouponSummary();
+        } catch (err) {
+          if (requestId !== couponRequest) return;
+          appliedCoupon = null;
+          updateCouponSummary();
+          setCouponStatus(
+            err && err.message ? err.message : 'The coupon could not be checked right now.',
+            true
+          );
+        } finally {
+          if (requestId === couponRequest) {
+            couponBusy = false;
+            if (couponApply) {
+              couponApply.disabled = false;
+              couponApply.textContent = 'Apply';
+            }
+          }
+        }
+      }
+
+      /**
+       * Task 14E: the first child uses the main "Child's name" field; every extra
+       * child gets its own name + age row, so a checkout can buy for 1-5 kids.
+       */
+      function renderExtraKidFields() {
+        if (!kidsExtra) return;
+        const count = Math.min(5, Math.max(1, Number(kidCountInput && kidCountInput.value) || 1));
+        const existing = $$('.child-extra-row', kidsExtra).map((row) => ({
+          name: (row.querySelector('[data-extra="name"]') || {}).value || '',
+          age: (row.querySelector('[data-extra="age"]') || {}).value || '',
+        }));
+        const attr = (value) =>
+          String(value == null ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;');
+        kidsExtra.textContent = '';
+        kidsExtra.hidden = count <= 1;
+        if (count <= 1) return;
+        for (let index = 2; index <= count; index += 1) {
+          const saved = existing[index - 2] || {};
+          const row = document.createElement('div');
+          row.className = 'child-extra-row';
+          row.style.cssText = 'display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-bottom:10px';
+          row.innerHTML = `<div class="field">
+              <label for="checkout-child-${index}">Child ${index} name</label>
+              <input id="checkout-child-${index}" data-extra="name" type="text" autocomplete="off" placeholder="e.g. Anaya" maxlength="60" value="${attr(
+                saved.name
+              )}" />
+            </div>
+            <div class="field">
+              <label for="checkout-age-${index}">Child ${index} turning <span class="optional">(optional)</span></label>
+              <input id="checkout-age-${index}" data-extra="age" type="number" min="1" max="99" inputmode="numeric" placeholder="7" value="${attr(
+                saved.age
+              )}" />
+            </div>`;
+          kidsExtra.append(row);
+        }
+      }
+
+      function readCheckoutKids() {
+        const kids = [];
+        const first = childInput ? childInput.value.trim() : '';
+        if (first) kids.push({ name: first, turningAge: null });
+        $$('.child-extra-row', kidsExtra || document).forEach((row) => {
+          const nameInputRow = row.querySelector('[data-extra="name"]');
+          const ageInputRow = row.querySelector('[data-extra="age"]');
+          const name = nameInputRow ? nameInputRow.value.trim() : '';
+          if (!name) return;
+          kids.push({ name, turningAge: ageInputRow && ageInputRow.value ? Number(ageInputRow.value) : null });
+        });
+        return kids;
+      }
+
+      if (kidCountInput) kidCountInput.addEventListener('change', renderExtraKidFields);
+
+      function resetCheckout() {
+        if (!checkoutForm) return;
+        cancelCouponRequest();
+        checkoutForm.reset();
+        appliedCoupon = null;
+        setCouponStatus('');
+        checkoutForm.hidden = false;
+        checkoutDone.hidden = true;
+        checkoutStepper.hidden = false;
+        checkoutDoneTitle.textContent = 'Your order is ready';
+        if (checkoutDoneAction) {
+          checkoutDoneAction.href = '/default';
+          checkoutDoneAction.textContent = 'Explore the demo';
+        }
+        if (checkoutMockPay) checkoutMockPay.hidden = true;
+        lastMockOrder = null;
+        errorOne.textContent = '';
+        errorTwo.textContent = '';
+        [nameInput, phoneInput, emailInput, childInput, dateInput, acceptBox].forEach((field) => {
+          if (field) field.removeAttribute('aria-invalid');
+        });
+        if (kidCountInput) kidCountInput.value = '1';
+        renderExtraKidFields();
+        setStep(1);
+      }
+
+      function openCheckout(planId, trigger) {
+        selectedPlan = PLANS[planId] || PLANS.premium || Object.values(PLANS)[0] || null;
+        resetCheckout();
+        updateSummary();
+        openModal('checkout', trigger);
+      }
+
+      bindPlanButtons();
+      loadPlans();
+
+      if (phoneInput) {
+        phoneInput.addEventListener('input', () => {
+          phoneInput.value = phoneInput.value.replace(/\D/g, '').slice(0, 10);
+          phoneInput.removeAttribute('aria-invalid');
+        });
+      }
+
+      if (couponApply) couponApply.addEventListener('click', applyCoupon);
+      if (couponInput) {
+        couponInput.addEventListener('input', () => {
+          cancelCouponRequest();
+          const code = normalizeCoupon(couponInput.value);
+          couponInput.value = code;
+          if (appliedCoupon && code !== appliedCoupon.code) {
+            appliedCoupon = null;
+            setCouponStatus('');
+            updateCouponSummary();
+          }
+        });
+        couponInput.addEventListener('keydown', (event) => {
+          if (event.key !== 'Enter') return;
+          event.preventDefault();
+          applyCoupon();
+        });
+      }
+
+      [nameInput, emailInput, childInput, dateInput].forEach((field) => {
+        if (!field) return;
+        field.addEventListener('input', () => field.removeAttribute('aria-invalid'));
+        field.addEventListener('change', () => field.removeAttribute('aria-invalid'));
+      });
+
+      function failField(field, message) {
+        if (field) field.setAttribute('aria-invalid', 'true');
+        return message;
+      }
+
+      function validateDetails() {
+        const name = nameInput ? nameInput.value.trim() : '';
+        const phone = phoneInput ? phoneInput.value.replace(/\D/g, '') : '';
+        const email = emailInput ? emailInput.value.trim() : '';
+        const child = childInput ? childInput.value.trim() : '';
+        const partyDate = dateInput ? dateInput.value : '';
+        const kids = readCheckoutKids();
+        const wanted = Math.min(5, Math.max(1, Number(kidCountInput && kidCountInput.value) || 1));
+        let message = '';
+
+        if (name.length < 2) message = failField(nameInput, 'Please enter your name.');
+        else if (!/^[6-9]\d{9}$/.test(phone)) message = failField(phoneInput, 'Enter a valid 10-digit Indian mobile number.');
+        else if (!email) message = failField(emailInput, 'Please enter your email so we can send the site link and password.');
+        else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) message = failField(emailInput, 'That email address does not look right.');
+        else if (child.length < 2) message = failField(childInput, "Please enter the birthday child's name.");
+        else if (kids.length < wanted) {
+          const missing = $$('.child-extra-row [data-extra="name"]', kidsExtra || document).find(
+            (input) => input.value.trim().length < 2
+          );
+          message = missing
+            ? failField(missing, 'Please name every child you are celebrating.')
+            : 'Please name every child you are celebrating.';
+        }
+        else if (!partyDate) message = failField(dateInput, 'Please pick the party date.');
+        else if (dateInput && partyDate < dateInput.min) message = failField(dateInput, 'Please pick today or a future date.');
+
+        if (message) {
+          errorOne.textContent = message;
+          const firstInvalid = $('[aria-invalid="true"]', checkoutModal);
+          if (firstInvalid) firstInvalid.focus();
+          return null;
+        }
+
+        return { name, phone, email, child, partyDate, kids };
+      }
+
+      if (nextButton) {
+        nextButton.addEventListener('click', () => {
+          const details = validateDetails();
+          if (!details) return;
+          setStep(2);
+        });
+      }
+
+      if (backButton) {
+        backButton.addEventListener('click', () => setStep(1));
+      }
+
+      function setBusy(button, busy, busyLabel) {
+        if (!button) return;
+        if (busy) {
+          button.dataset.label = button.textContent;
+          button.textContent = busyLabel || 'Please wait…';
+          button.disabled = true;
+        } else {
+          button.textContent = button.dataset.label || 'Proceed to Payment';
+          button.disabled = false;
+        }
+      }
+
+      function successUrlFor(order) {
+        return `/checkout-success?order_id=${encodeURIComponent(order.id || '')}&token=${encodeURIComponent(order.returnToken || '')}`;
+      }
+
+      function loadCashfreeSdk() {
+        if (window.Cashfree) return Promise.resolve(window.Cashfree);
+        if (cashfreeSdkPromise) return cashfreeSdkPromise;
+        cashfreeSdkPromise = new Promise((resolve, reject) => {
+          const existing = document.querySelector('script[data-cashfree-sdk]');
+          if (existing) {
+            existing.addEventListener('load', () => (window.Cashfree ? resolve(window.Cashfree) : reject(new Error('Cashfree SDK did not load.'))));
+            existing.addEventListener('error', () => reject(new Error('Cashfree SDK could not load.')));
+            return;
+          }
+          const script = document.createElement('script');
+          script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
+          script.async = true;
+          script.dataset.cashfreeSdk = 'true';
+          script.onload = () => (window.Cashfree ? resolve(window.Cashfree) : reject(new Error('Cashfree SDK did not load.')));
+          script.onerror = () => reject(new Error('Cashfree SDK could not load.'));
+          document.head.appendChild(script);
+        }).catch((err) => {
+          // Allow a second attempt after a transient network failure.
+          cashfreeSdkPromise = null;
+          throw err;
+        });
+        return cashfreeSdkPromise;
+      }
+
+      async function openCashfreeCheckout(order) {
+        const Cashfree = await loadCashfreeSdk();
+        const cashfree = Cashfree({ mode: order.environment === 'production' ? 'production' : 'sandbox' });
+        const result = await cashfree.checkout({
+          paymentSessionId: order.paymentSessionId,
+          redirectTarget: '_self',
+        });
+        if (result && result.error) throw new Error(result.error.message || 'Cashfree could not open the payment page.');
+      }
+
+      function showOrderCreated(order) {
+        lastMockOrder = order.mock ? order : null;
+        checkoutForm.hidden = true;
+        checkoutStepper.hidden = true;
+        checkoutDone.hidden = false;
+        checkoutDoneTitle.textContent = order.mock ? 'Demo order created 🎉' : 'Order created';
+        checkoutDoneMessage.textContent = order.mock
+          ? 'Mock mode is on, so no money was taken. Use the button below to simulate Cashfree’s success webhook, or open the success page after testing the webhook yourself.'
+          : 'Your secure Cashfree order is ready. Continue to payment; we will create the site as soon as Cashfree confirms it.';
+        checkoutOrderRef.textContent = `Order reference: ${order.id || '—'}`;
+        checkoutDoneAction.href = order.mock ? successUrlFor(order) : '/default';
+        checkoutDoneAction.textContent = order.mock ? 'Open success page' : 'Explore the demo';
+        if (checkoutMockPay) checkoutMockPay.hidden = !order.mock;
+        const panel = $('.modal-panel', checkoutModal);
+        if (panel) panel.scrollTop = 0;
+      }
+
+      async function simulateMockPayment() {
+        if (!lastMockOrder || !checkoutMockPay) return;
+        setBusy(checkoutMockPay, true, 'Simulating payment…');
+        try {
+          const response = await fetch('/api/checkout/mock-pay', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({
+              order_id: lastMockOrder.id,
+              token: lastMockOrder.returnToken,
+            }),
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok || !payload || payload.ok !== true) {
+            throw new Error((payload && payload.error) || 'The mock payment could not be confirmed.');
+          }
+          window.location.assign(successUrlFor(lastMockOrder));
+        } catch (err) {
+          errorTwo.textContent = err.message || 'The mock payment could not be confirmed.';
+          setBusy(checkoutMockPay, false);
+        }
+      }
+
+      async function submitCheckout(event) {
+        event.preventDefault();
+        if (submitting) return;
+        errorTwo.textContent = '';
+
+        if (!selectedPlan) {
+          errorTwo.textContent = 'Pick a plan before continuing.';
+          return;
+        }
+        if (!acceptBox || !acceptBox.checked) {
+          errorTwo.textContent = 'Please accept the terms to continue.';
+          if (acceptBox) acceptBox.focus();
+          return;
+        }
+
+        const details = validateDetails();
+        if (!details) {
+          setStep(1);
+          return;
+        }
+
+        submitting = true;
+        setBusy(payButton, true, 'Creating secure order…');
+
+        try {
+          const referral = currentReferral();
+          const response = await fetch('/api/checkout/create-order', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({
+              planId: selectedPlan.id,
+              parentName: details.name,
+              phone: `+91${details.phone}`,
+              countryCode: '+91',
+              email: details.email,
+              childName: details.child,
+              // Task 14E: [{ name, turningAge }] for 1-5 children.
+              kids: details.kids,
+              partyDate: details.partyDate,
+              referralCode: referral ? referral.code : undefined,
+              referralClickId: referral && referral.clickId ? referral.clickId : undefined,
+              couponCode: activeCoupon() ? activeCoupon().code : undefined,
+            }),
+          });
+          const payload = await response.json().catch(() => ({}));
+
+          if (!response.ok || !payload || payload.ok !== true || !payload.order) {
+            throw new Error(
+              (payload && payload.error) || 'Could not start checkout. Please try again in a moment.'
+            );
+          }
+
+          const order = payload.order;
+          if (order.mock) {
+            showOrderCreated(order);
+            return;
+          }
+
+          if (order.paymentSessionId) {
+            await openCashfreeCheckout(order);
+            return;
+          }
+
+          if (order.checkoutUrl) {
+            window.location.assign(order.checkoutUrl);
+            return;
+          }
+
+          throw new Error('Payment could not be opened. Please try again or contact us.');
+        } catch (err) {
+          const raw = err && err.message ? err.message : '';
+          errorTwo.textContent =
+            /failed to fetch|network/i.test(raw)
+              ? 'We could not reach the checkout service. Check your connection and try again.'
+              : raw || 'Could not start checkout. Please try again.';
+        } finally {
+          submitting = false;
+          setBusy(payButton, false);
+        }
+      }
+
+      if (checkoutForm) checkoutForm.addEventListener('submit', submitCheckout);
+      if (checkoutMockPay) checkoutMockPay.addEventListener('click', simulateMockPayment);
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !openModalName) closeNav();
+      });
+    })();
+  </script>
+  <script src="/site-content.js" defer></script>
+  <script>
+    /* Task 12A: the landing page respects the parent's phone session. */
+    (async () => {
+      const esc = (value) =>
+        String(value === undefined || value === null ? '' : value).replace(/[&<>"']/g, (ch) => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;',
+        })[ch]);
+
+      let session;
+      try {
+        const response = await fetch('/api/auth/session', { headers: { accept: 'application/json' } });
+        if (!response.ok) return;
+        session = await response.json();
+      } catch {
+        return;
+      }
+      if (!session || !session.signedIn) return;
+
+      const tenants = Array.isArray(session.tenants) ? session.tenants : [];
+      const active = tenants.find((tenant) => tenant.status === 'active') || null;
+      const draft = tenants.find((tenant) => tenant.status === 'draft') || null;
+      const dashboardHref = (active && active.dashboardUrl) || (draft && draft.dashboardUrl) || '/start';
+      const name = (session.name || '').trim() || 'there';
+
+      document.body.classList.add('is-signed-in');
+      document.body.dataset.signedIn = 'true';
+
+      const style = document.createElement('style');
+      style.textContent = `
+        .welcome-banner { display:flex; align-items:center; gap:.85rem; margin:0 0 1.2rem; padding:.85rem 1.1rem;
+          border-radius:18px; background:linear-gradient(120deg,#fff,#ffeaf2); border:1px solid var(--line);
+          box-shadow:var(--shadow-soft); }
+        .welcome-banner .wave { font-size:1.7rem; }
+        .welcome-banner strong { display:block; font-family:'Fredoka','Trebuchet MS',sans-serif; font-size:1.05rem; }
+        .welcome-banner span { color:var(--muted); font-size:.92rem; }
+        .account-status { max-width:640px; margin:0 auto; padding:2rem; border-radius:var(--radius);
+          background:var(--card); border:1px solid var(--line); box-shadow:var(--shadow-soft); text-align:center; }
+        .account-status h3 { font-family:'Fredoka','Trebuchet MS',sans-serif; font-size:1.5rem; margin:.8rem 0 .4rem; }
+        .account-status p { color:var(--muted); margin:0 0 1.2rem; }
+        .account-status .status-actions { display:flex; gap:.7rem; flex-wrap:wrap; justify-content:center; }
+        .account-pill { display:inline-flex; align-items:center; gap:.4rem; padding:.35rem .9rem; border-radius:999px;
+          font-weight:800; font-size:.78rem; text-transform:uppercase; letter-spacing:.06em; }
+        .account-pill.is-active { background:#e3f8ef; color:#0b7a55; }
+        .account-pill.is-draft { background:#fff3d6; color:#8a5a00; }
+        .header-cta[data-signed-in] { background:var(--purple); }
+      `;
+      document.head.append(style);
+
+      // Header CTA -> dashboard.
+      const headerCta = document.querySelector('.header-cta');
+      if (headerCta) {
+        headerCta.textContent = 'Go to dashboard';
+        headerCta.setAttribute('href', dashboardHref);
+        headerCta.dataset.signedIn = 'true';
+      }
+      document.querySelectorAll('.primary-nav a[href="#pricing"]').forEach((link) => {
+        link.hidden = true;
+      });
+
+      // Hero: a welcome banner + a dashboard CTA that site-content.js cannot override.
+      const heroCopy = document.querySelector('.hero-copy');
+      if (heroCopy) {
+        const banner = document.createElement('div');
+        banner.className = 'welcome-banner';
+        banner.setAttribute('role', 'status');
+        banner.innerHTML = `<span class="wave" aria-hidden="true">👋</span><div><strong>Welcome back, ${esc(
+          name
+        )}!</strong><span>${
+          active
+            ? 'Your birthday site is live and waiting for you.'
+            : draft
+              ? 'Your draft site is ready when you are.'
+              : 'Your account is ready - let us build something lovely.'
+        }</span></div>`;
+        heroCopy.insertBefore(banner, heroCopy.firstChild);
+      }
+      const heroPrimary = document.querySelector('.hero-actions .btn-primary');
+      if (heroPrimary) {
+        const dashboardLink = document.createElement('a');
+        dashboardLink.className = heroPrimary.className;
+        dashboardLink.href = dashboardHref;
+        dashboardLink.textContent = 'Go to Dashboard';
+        heroPrimary.replaceWith(dashboardLink);
+      }
+
+      // Pricing is meaningless once signed in: show the account state instead.
+      const pricing = document.getElementById('pricing');
+      if (!pricing) return;
+      const container = pricing.querySelector('.container') || pricing;
+      const pill = active
+        ? '<span class="account-pill is-active">Subscription active</span>'
+        : draft
+          ? '<span class="account-pill is-draft">Draft in progress</span>'
+          : '';
+      const heading = active
+        ? 'Your subscription is active'
+        : draft
+          ? 'Your site is in draft'
+          : 'Your account is ready';
+      const message = active
+        ? `${esc(active.childName || 'Your birthday site')} is live on ${esc(
+            active.planName || 'your plan'
+          )}. Manage details, guests and photos from your dashboard.`
+        : draft
+          ? 'Finish your theme, preview and publish whenever you are ready - no payment has been taken yet.'
+          : 'Start the wizard to build a birthday site, preview it, and pay only when you publish.';
+      container.innerHTML = `
+        <div class="section-head reveal" style="margin-bottom:1.6rem">
+          <span class="eyebrow">Your account</span>
+          <h2>${heading}</h2>
+        </div>
+        <div class="account-status">
+          ${pill}
+          <h3>${esc(name === 'there' ? 'Welcome back' : name)}</h3>
+          <p>${message}</p>
+          <div class="status-actions">
+            ${active ? `<a class="btn btn-primary" href="${esc(active.dashboardUrl)}">Open dashboard</a>` : ''}
+            ${
+              draft
+                ? `<a class="btn btn-primary" href="/start?draft=${encodeURIComponent(
+                    draft.slug
+                  )}">Continue building</a>`
+                : ''
+            }
+            ${!active ? '<a class="btn btn-secondary" href="/start">Start a new site</a>' : ''}
+            ${
+              active
+                ? `<a class="btn btn-secondary" href="${esc(active.siteUrl)}" target="_blank" rel="noopener">View live site</a>`
+                : ''
+            }
+          </div>
+        </div>`;
+    })();
+  </script>
+</body>
+</html>

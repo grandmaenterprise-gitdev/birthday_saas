@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Host sign in · Little Munchkins</title>
+    <meta
+      name="description"
+      content="Sign in to the Little Munchkins host console with your mobile number."
+    />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/host/host.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/"><span aria-hidden="true">🎂</span> Little Munchkins</a>
+      <div class="topbar-actions">
+        <a class="btn btn-ghost" href="/">Home</a>
+      </div>
+    </header>
+
+    <main class="login-shell">
+      <section class="card login-card" aria-labelledby="host-login-title">
+        <div class="login-head">
+          <p class="eyebrow">Host sign in</p>
+          <h1 id="host-login-title">Welcome back</h1>
+          <p id="host-login-sub">
+            Use the mobile number that owns your birthday site. We text a 6-digit code — there is no
+            password to remember.
+          </p>
+        </div>
+
+        <div class="alert" id="host-alert" role="alert" hidden></div>
+
+        <!-- A live session (from `/start`, `/vendor` or a previous visit) skips
+             the code entirely and goes straight to the console. -->
+        <div class="signed-in" id="host-signed-in" hidden>
+          <strong id="host-signed-in-name">Signed in</strong>
+          <span id="host-signed-in-detail"></span>
+          <div class="actions">
+            <button class="btn btn-primary" id="host-continue" type="button">Continue to my console</button>
+            <button class="btn btn-ghost" id="host-switch" type="button">Use another number</button>
+          </div>
+        </div>
+
+        <form id="host-phone-form" class="stack" novalidate>
+          <label class="field">
+            <span>Mobile number *</span>
+            <input
+              id="host-phone"
+              name="phone"
+              inputmode="numeric"
+              maxlength="10"
+              autocomplete="tel-national"
+              placeholder="98765 43210"
+              required
+            />
+          </label>
+          <div class="actions">
+            <button class="btn btn-primary btn-block" id="host-send-code" type="submit">Send my code</button>
+          </div>
+        </form>
+
+        <form id="host-verify-form" class="stack" novalidate hidden>
+          <p class="hint" id="host-code-hint">Enter the 6-digit code we just sent you.</p>
+          <label class="field">
+            <span>Code *</span>
+            <input
+              id="host-code"
+              name="code"
+              inputmode="numeric"
+              maxlength="8"
+              autocomplete="one-time-code"
+              placeholder="123456"
+              required
+            />
+          </label>
+          <div class="actions">
+            <button class="btn btn-primary btn-block" id="host-verify" type="submit">Sign in</button>
+            <button class="btn btn-ghost" id="host-change-number" type="button">Change number</button>
+          </div>
+        </form>
+
+        <div class="divider">New here?</div>
+
+        <a class="btn btn-block" id="host-new-site" href="/start">
+          Build your first site with the assistant
+        </a>
+
+        <p class="login-foot">
+          Each site has its own plan and console. <a href="/">Back to the site</a>
+        </p>
+      </section>
+    </main>
+
+    <script type="module" src="/host/login.js"></script>
+  </body>
+</html>

@@ -1,0 +1,47 @@
+# ---------------------------------------------------------------------------
+# Copy this file to ".env" and fill in real values. Never commit ".env".
+#
+# Everything below can also be changed from the dashboard:
+#   Signed in as admin -> Settings -> "Sign-in & SMS" / "Firebase project".
+# Values saved in the dashboard win over the .env file.
+# ---------------------------------------------------------------------------
+
+# Fast2SMS API key (https://docs.fast2sms.com/reference/authorization)
+# Only used while the dashboard SMS provider is "Fast2SMS".
+FAST2SMS_API_KEY=your_key_here
+
+# Path to the Firebase service account JSON, OR the JSON itself (Render/Railway
+# env vars). Leave empty to paste it in the dashboard instead (local store only):
+# with Firestore you must set it once here so the app can read the settings.
+FIREBASE_SERVICE_ACCOUNT=./service-account.json
+
+# Long random string. Generate one with:  node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+JWT_SECRET=generate_a_long_random_string
+
+# Initial admin password (can be changed later from the admin dashboard -> Settings)
+ADMIN_PASSWORD=change_me
+
+PORT=4000
+
+# Public base URL used to build guest share links ("Share" button on the invitation).
+# Leave empty to use the host the request came in on; set it when a proxy or a
+# custom domain sits in front of the app, e.g. PUBLIC_URL=https://party.example.com
+PUBLIC_URL=
+
+# Comma separated list of browser origins allowed to call the API with credentials.
+# Add your Firebase Hosting / custom domains here when you deploy.
+ALLOWED_ORIGIN=http://localhost:4000,https://yourdomain.com
+
+# ---------------------------------------------------------------------------
+# Development helpers -- REMOVE / LEAVE EMPTY IN PRODUCTION
+# ---------------------------------------------------------------------------
+# When set, /api/send-otp skips Fast2SMS and /api/verify-otp accepts this code.
+# It also forces the "dev" SMS mode, overriding the dashboard provider.
+DEV_OTP=123456
+
+# When true, the server seeds Firestore with demo data on boot.
+SEED=false
+
+# Legacy: demo mode is now a dashboard toggle (Settings -> Demo mode). This flag
+# is ignored, kept so older deploys do not break.
+DEMO_MODE=0

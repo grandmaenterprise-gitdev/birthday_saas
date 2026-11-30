@@ -1,0 +1,31 @@
+# dependencies
+node_modules/
+
+# secrets
+.env
+.env.*
+!.env.example
+service-account.json
+*-firebase-adminsdk-*.json
+# Task 15: the platform Drive key never enters the repo
+platform-drive-sa.json
+*-drive-sa*.json
+
+# local dev data store (used when no Firebase service account is configured)
+.data/
+
+# logs / editor / OS noise
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# optional uploads folder -- put large personal media here if you would rather keep it out of git
+public/assets/uploads/
+
+# Task 12: parent photo uploads are runtime data, never source
+public/uploads/*
+!public/uploads/.gitkeep

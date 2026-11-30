@@ -1,0 +1,35 @@
+/*
+ * Jurassic Party - fern green, dino yellow and volcanic orange.
+ * Loaded by the tenant page renderer after the base stylesheet, so these
+ * :root values replace the default palette without touching the markup.
+ */
+@import url('https://fonts.googleapis.com/css2?family=Titan+One&family=Nunito:wght@400;500;600;700&display=swap');
+
+:root {
+  --pink: #21786d;
+  --purple: #c07838;
+  --teal: #2a9d8f;
+  --yellow: #e9c46a;
+  --ink: #173f38;
+  --ink-soft: #55736c;
+  --paper: #f7fbf3;
+  --paper-veil: rgba(247, 251, 243, 0.9);
+  --white: #ffffff;
+  --line: #d9e6c8;
+  --radius: 24px;
+  --radius-sm: 15px;
+  --shadow: 0 20px 46px rgba(42, 157, 143, 0.18);
+  --shadow-sm: 0 8px 20px rgba(42, 157, 143, 0.12);
+  --font-display: 'Titan One', 'Trebuchet MS', sans-serif;
+  --font-body: 'Nunito', 'Segoe UI', system-ui, sans-serif;
+  --heading-colour: #21786d;
+}
+
+/* Decorative touch: fern leaves and a warm volcanic horizon. */
+body {
+  background-image:
+    radial-gradient(ellipse 22rem 9rem at 0% 22%, rgba(42, 157, 143, 0.22), transparent 70%),
+    radial-gradient(ellipse 18rem 8rem at 100% 38%, rgba(233, 196, 106, 0.28), transparent 72%),
+    radial-gradient(ellipse 28rem 11rem at 60% 108%, rgba(244, 162, 97, 0.26), transparent 72%),
+    linear-gradient(180deg, #f7fbf3 0%, #fff9e9 100%);
+}

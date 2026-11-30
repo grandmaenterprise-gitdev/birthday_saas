@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Become a vendor · Little Munchkins Gift Shop</title>
+  <meta name="description" content="Apply to sell party supplies, personalised gifts and activity kits in the Little Munchkins gift shop." />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#FFF7FB" />
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+  <link rel="preload" href="/fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/vendor/vendor.css" />
+  <style>
+    .signup-main { padding: 44px 0 72px; }
+    .signup-grid {
+      display: grid;
+      grid-template-columns: 0.9fr 1.35fr;
+      gap: 34px;
+      align-items: start;
+    }
+    .pitch { position: sticky; top: 22px; padding: 10px 4px; }
+    .pitch h1 { margin-bottom: 14px; font-size: clamp(2.1rem, 4.6vw, 3.1rem); }
+    .pitch p { color: var(--muted); font-size: 1rem; }
+    .pitch-list { display: grid; gap: 14px; margin: 26px 0 0; padding: 0; list-style: none; }
+    .pitch-list li { display: flex; gap: 11px; align-items: flex-start; font-size: 0.92rem; }
+    .pitch-dot {
+      flex: none; display: grid; place-items: center; width: 28px; height: 28px;
+      border-radius: 9px; background: var(--accent-soft); color: var(--accent); font-size: 0.8rem;
+    }
+    .pitch-list strong { display: block; font-size: 0.92rem; }
+    .pitch-list span { color: var(--muted); font-size: 0.82rem; }
+    .signup-card { padding: clamp(24px, 4vw, 38px); }
+    .signup-card h2 { font-size: 1.6rem; margin-bottom: 6px; }
+    .signup-card > p { color: var(--muted); font-size: 0.9rem; margin-bottom: 24px; }
+    fieldset { margin: 0 0 24px; padding: 0; border: 0; }
+    legend {
+      width: 100%; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line);
+      color: var(--accent); font-size: 0.74rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
+    }
+    .form-stack { display: grid; gap: 14px; }
+    .terms { display: flex; gap: 10px; align-items: flex-start; font-size: 0.82rem; color: var(--muted); }
+    .terms input { width: 17px; min-height: 17px; margin-top: 3px; accent-color: var(--accent); }
+    .submit-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 6px; }
+    .success-wrap { padding: 44px 0; }
+    .success-card { max-width: 620px; margin: 0 auto; text-align: center; padding: 46px 34px; }
+    .success-icon {
+      display: grid; place-items: center; width: 72px; height: 72px; margin: 0 auto 18px;
+      border-radius: 24px; background: linear-gradient(145deg, #fff1e5, #fde8d5); font-size: 34px;
+    }
+    .success-card h1 { font-size: clamp(1.8rem, 4vw, 2.5rem); margin-bottom: 12px; }
+    .success-card p { color: var(--muted); }
+    .success-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 24px; }
+    @media (max-width: 900px) {
+      .signup-grid { grid-template-columns: 1fr; }
+      .pitch { position: static; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">🎂</span>
+        Little Munchkins
+      </a>
+      <nav class="header-links" aria-label="Marketplace">
+        <a href="/gift-shop">Gift shop</a>
+        <a href="/vendor/dashboard">Vendor sign in</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="signup-main">
+    <div class="container signup-grid" id="signup-view">
+      <section class="pitch">
+        <p class="eyebrow">Vendor marketplace</p>
+        <h1>Sell to families who are already celebrating.</h1>
+        <p>
+          Join the Little Munchkins gift shop and put your party supplies, personalised gifts or
+          activity kits in front of parents planning a birthday right now.
+        </p>
+        <ul class="pitch-list">
+          <li>
+            <span class="pitch-dot" aria-hidden="true">1</span>
+            <span><strong>Apply in about five minutes</strong><span>Tell us about the business and where payouts should go.</span></span>
+          </li>
+          <li>
+            <span class="pitch-dot" aria-hidden="true">2</span>
+            <span><strong>We review every vendor</strong><span>Most applications are answered within two business days.</span></span>
+          </li>
+          <li>
+            <span class="pitch-dot" aria-hidden="true">3</span>
+            <span><strong>List and start selling</strong><span>Upload products, manage orders and track earnings from one dashboard.</span></span>
+          </li>
+          <li>
+            <span class="pitch-dot" aria-hidden="true">4</span>
+            <span><strong>Simple, transparent payouts</strong><span>15% platform commission. Earnings become payable 15 days after delivery.</span></span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="card signup-card" aria-labelledby="apply-title">
+        <h2 id="apply-title">Vendor application</h2>
+        <p>Fields marked with * are required. Bank details are encrypted before they are stored.</p>
+
+        <form id="apply-form" novalidate>
+          <fieldset>
+            <legend>Business</legend>
+            <div class="form-stack">
+              <label class="field">
+                <span>Business name *</span>
+                <input name="businessName" autocomplete="organization" maxlength="120" required />
+              </label>
+              <div class="grid-2">
+                <label class="field">
+                  <span>Contact person *</span>
+                  <input name="contactName" autocomplete="name" maxlength="120" required />
+                </label>
+                <label class="field">
+                  <span>Category *</span>
+                  <select name="category" required>
+                    <option value="">Choose a category</option>
+                    <option value="toys">Toys</option>
+                    <option value="stationery">Stationery</option>
+                    <option value="party_supplies">Party supplies</option>
+                    <option value="personalized_gifts">Personalised gifts</option>
+                    <option value="decor">Décor</option>
+                    <option value="activity_kits">Activity kits</option>
+                    <option value="other">Other</option>
+                  </select>
+                </label>
+              </div>
+              <div class="grid-2">
+                <label class="field">
+                  <span>Business email *</span>
+                  <input name="email" type="email" autocomplete="email" required />
+                </label>
+                <label class="field">
+                  <span>Mobile number *</span>
+                  <input name="phone" type="tel" autocomplete="tel" placeholder="98765 43210" required />
+                  <small>10-digit Indian mobile number. We add +91 automatically.</small>
+                </label>
+              </div>
+            </div>
+          </fieldset>
+
+
+          <fieldset>
+            <legend>Business address</legend>
+            <div class="form-stack">
+              <label class="field">
+                <span>Street address *</span>
+                <input name="line1" autocomplete="address-line1" maxlength="200" required />
+              </label>
+              <label class="field">
+                <span>Address line 2</span>
+                <input name="line2" autocomplete="address-line2" maxlength="200" />
+              </label>
+              <div class="grid-3">
+                <label class="field">
+                  <span>City *</span>
+                  <input name="city" autocomplete="address-level2" maxlength="80" required />
+                </label>
+                <label class="field">
+                  <span>State *</span>
+                  <input name="state" autocomplete="address-level1" maxlength="80" required />
+                </label>
+                <label class="field">
+                  <span>PIN code *</span>
+                  <input name="pincode" inputmode="numeric" autocomplete="postal-code" maxlength="6" required />
+                </label>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Tax details</legend>
+            <div class="form-stack">
+              <label class="field">
+                <span>PAN *</span>
+                <input name="panNumber" maxlength="10" placeholder="ABCDE1234F" required />
+                <small>Required for payouts, as per Indian tax rules.</small>
+              </label>
+              <label class="field">
+                <span>GSTIN</span>
+                <input name="gstNumber" maxlength="15" placeholder="29ABCDE1234F1Z5" />
+                <small>Leave blank if you are not GST registered.</small>
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Payout bank account</legend>
+            <div class="form-stack">
+              <div class="grid-2">
+                <label class="field">
+                  <span>Account holder name *</span>
+                  <input name="accountName" autocomplete="name" maxlength="120" required />
+                </label>
+                <label class="field">
+                  <span>Account number *</span>
+                  <input name="accountNumber" inputmode="numeric" maxlength="18" required />
+                </label>
+              </div>
+              <label class="field">
+                <span>IFSC code *</span>
+                <input name="ifsc" maxlength="11" placeholder="HDFC0001234" required />
+                <small>We only store the last four digits in the clear. The full account number is encrypted.</small>
+              </label>
+            </div>
+          </fieldset>
+
+          <label class="terms">
+            <input type="checkbox" name="agreeToTerms" required />
+            <span>
+              I agree to the Little Munchkins vendor terms, the 15% platform commission and the
+              15-day payout hold after delivery. I confirm the information above is accurate.
+            </span>
+          </label>
+
+          <p class="form-error" id="apply-error" role="alert"></p>
+          <div class="submit-row">
+            <button class="btn" type="submit" id="apply-submit">Submit application</button>
+            <span class="hint">Already approved? <a href="/vendor/dashboard">Sign in to your dashboard</a>.</span>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <div class="container success-wrap" id="success-view" hidden>
+      <section class="card success-card">
+        <div class="success-icon" aria-hidden="true">📬</div>
+        <p class="eyebrow" style="justify-content:center">Application received</p>
+        <h1>Thank you — we have your application.</h1>
+        <p id="success-message">
+          Our team reviews new vendors within two business days. We will email you at the address
+          you provided with the next steps.
+        </p>
+        <div class="success-actions">
+          <a class="btn" href="/gift-shop">Browse the gift shop</a>
+          <a class="btn btn-soft" href="/">Back to Little Munchkins</a>
+        </div>
+        <p class="hint" style="margin-top:20px">
+          If you do not hear from us, reply to the confirmation email or use the contact page.
+        </p>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+      const form = document.getElementById('apply-form');
+      const errorBox = document.getElementById('apply-error');
+      const submit = document.getElementById('apply-submit');
+      const signupView = document.getElementById('signup-view');
+      const successView = document.getElementById('success-view');
+      const successMessage = document.getElementById('success-message');
+
+      const value = (name) => String(new FormData(form).get(name) || '').trim();
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        errorBox.textContent = '';
+
+        if (!form.checkValidity()) {
+          form.reportValidity();
+          return;
+        }
+
+        const line1 = value('line1');
+        const line2 = value('line2');
+        const city = value('city');
+        const state = value('state');
+        const pincode = value('pincode');
+        const payload = {
+          businessName: value('businessName'),
+          contactName: value('contactName'),
+          email: value('email'),
+          phone: value('phone'),
+          category: value('category'),
+          line1,
+          line2,
+          city,
+          state,
+          pincode,
+          address: [line1, line2, city, state, pincode].filter(Boolean).join(', '),
+          panNumber: value('panNumber'),
+          gstNumber: value('gstNumber'),
+          bankDetails: {
+            accountName: value('accountName'),
+            accountNumber: value('accountNumber'),
+            ifsc: value('ifsc'),
+          },
+          agreeToTerms: form.elements.agreeToTerms.checked,
+        };
+
+        submit.disabled = true;
+        submit.textContent = 'Submitting…';
+        try {
+          const response = await fetch('/api/vendor/apply', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            throw new Error(data.error || 'We could not submit your application. Please try again.');
+          }
+          signupView.hidden = true;
+          successView.hidden = false;
+          if (data.message) successMessage.textContent = data.message;
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } catch (err) {
+          errorBox.textContent = err.message;
+          submit.disabled = false;
+          submit.textContent = 'Submit application';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
+
