@@ -1418,6 +1418,9 @@
             <button class="tab-btn" type="button" role="tab" id="partners-tab" aria-selected="false" data-tab="partners" aria-controls="panel-partners">
               🤝 Partners
             </button>
+            <button class="tab-btn" type="button" role="tab" id="shop-tab" aria-selected="false" data-tab="shop" aria-controls="panel-shop">
+              🛍 Gift shop
+            </button>
           </nav>
           <a class="tab-link" id="party-hq-link" href="/admin/party#overview">🎛 Party HQ ↗</a>
         </div>
@@ -1915,6 +1918,47 @@
             <p class="empty" id="partner-empty" hidden>
               No partner has access to this site. If an organiser offers to set it up for you, they will
               ask for your approval first.
+            </p>
+          </div>
+        </section>
+        <!-- ------------------------------ gift shop ----------------------------- -->
+        <section id="panel-shop" data-panel="shop" role="tabpanel" aria-labelledby="shop-tab" hidden>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Little Munchkins gift shop</h2>
+                <p class="card-lede">
+                  Approved vendors sell party supplies, personalised gifts and activity kits. Open the
+                  storefront with delivery to the birthday host already selected.
+                </p>
+              </div>
+              <div class="row-actions">
+                <button class="btn btn-quiet" id="shop-refresh" type="button">Refresh</button>
+                <a class="btn btn-primary" id="shop-open" href="/gift-shop" target="_blank" rel="noopener">
+                  Open gift shop ↗
+                </a>
+              </div>
+            </div>
+            <div class="status-facts" id="shop-summary">
+              <span>Loading the vendor catalogue…</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:16px">
+              <label class="field" style="min-width:190px">
+                <span>Deliver in state</span>
+                <select id="shop-state"><option value="">All states</option></select>
+              </label>
+              <label class="field" style="min-width:150px">
+                <span>PIN code</span>
+                <input id="shop-pincode" inputmode="numeric" maxlength="6" placeholder="560038" />
+              </label>
+              <button class="btn btn-primary" id="shop-apply" type="button">Show gifts here</button>
+              <button class="btn btn-quiet" id="shop-clear-location" type="button">Clear</button>
+            </div>
+            <p class="card-lede" id="shop-location-note" style="margin-top:8px"></p>
+            <div id="shop-vendors" style="display: grid; gap: 14px; margin-top: 16px"></div>
+            <div id="shop-featured" style="display: grid; gap: 14px; margin-top: 16px"></div>
+            <p class="empty" id="shop-empty" hidden>
+              No vendor has published a gift for the shop yet. Check back soon.
             </p>
           </div>
         </section>

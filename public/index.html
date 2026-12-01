@@ -515,8 +515,13 @@
       }
 
       @media (max-width: 640px) {
-        .site-nav a:not(.nav-cta) {
+        .site-nav a:not(.nav-cta):not(.guest-shop-link) {
           display: none;
+        }
+
+        .site-nav .guest-shop-link {
+          padding: 0.35rem 0.45rem;
+          font-size: 0.78rem;
         }
 
         .brand-text {
@@ -2228,6 +2233,8 @@
           <a href="#clips" id="nav-clips" data-nav="clips">Clips</a>
           <a href="#photos" id="nav-photos" data-nav="photos">Photos</a>
           <a href="#gifts" data-nav="gifts">Gifts</a>
+          <a href="/gift-shop" class="guest-shop-link" data-guest-shop="marketplace" data-guest-nav hidden>Marketplace</a>
+          <a href="/gift-shop?purpose=return-gift" class="guest-shop-link" data-guest-shop="return" data-guest-nav hidden>Return gifts</a>
           <a class="nav-cta" href="#rsvp" data-nav="rsvp">RSVP</a>
         </nav>
       </div>
@@ -2248,6 +2255,8 @@
             <div class="hero-actions">
               <button class="btn btn-primary" id="watch-intro" type="button">▶ Watch the invite</button>
               <a class="btn btn-soft" href="#rsvp" data-nav="rsvp">RSVP now</a>
+              <a class="btn btn-soft" href="/gift-shop" data-guest-shop="marketplace" data-guest-nav hidden>🛍 Marketplace</a>
+              <a class="btn btn-soft" href="/gift-shop?purpose=return-gift" data-guest-shop="return" data-guest-nav hidden>🎁 Return gifts</a>
             </div>
             <div class="countdown" id="countdown" aria-label="Countdown to the party">
               <div class="countdown-unit"><strong id="cd-days">--</strong><span>days</span></div>

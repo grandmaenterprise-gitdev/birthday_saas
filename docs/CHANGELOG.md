@@ -4,6 +4,96 @@ All notable changes to this repository are recorded here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versions refer to the SaaS programme
 unless stated otherwise.
 
+## [Unreleased] — Product-photo destinations, regional availability and return-gift bundles
+
+### Added
+- **Super Admin product-photo storage** (`/super/dashboard.html#product-storage`).
+  Every new vendor photo can go to local disk, a shared Google Drive folder,
+  FTP/FTPS or a generic HTTPS upload endpoint. Credentials are AES-256-GCM
+  encrypted (`STORAGE_ENCRYPTION_KEY`, falling back to
+  `BANK_ENCRYPTION_KEY`), write-only and masked in the console; *Test
+  connection* works before uploads are switched back on. A failed provider
+  returns the real error instead of silently falling back to local disk.
+- **Region/PIN availability everywhere.** Vendors and the Super Admin master
+  product editor set `sellAllIndia`, `sellStates[]` and `sellPincodes[]`
+  (exact six-digit PINs or `560*` prefixes). `/api/marketplace/products` and
+  `/api/marketplace/vendors/:id` filter published products by `state` and
+  `pincode`; checkout re-checks the delivery address and rejects an
+  out-of-region line with the product name.
+- **Invitee Marketplace and Return gifts menus.** Verified guests get both
+  links in the invitation header and hero, scoped to the tenant and invitee
+  delivery. The host console's gift-shop tab also accepts `state`/`pincode`,
+  infers the venue location, shows `wishlistProductIds` and can add a published
+  marketplace product to the invitation wishlist via
+  `POST /api/dashboard/marketplace/gifts`.
+- **Return-gift bundle pricing.** Products can enable `returnGift` with an
+  optional unit price, minimum pieces, bundle size and bundle price. The
+  storefront, coupon preview and checkout calculate complete bundles at the
+  bundle price and the remainder at the unit price, so the bag, coupon and
+  payment total always agree. The gift shop keeps a product cache and refuses
+  a return-gift line below the vendor's minimum or available stock.
+- **Vendor product suspend / resume.** A live product can be hidden from the
+  gift shop without archiving it. Suspended products keep their approval and
+  return with **Resume**; the vendor product filter and stats count them
+  separately.
+
+### Changed
+- **Vendor product form controls resolve by name.** `form.elements.length` was
+  the form's numeric control count, not the `length` dimension input, so
+  opening *Add a product* or *Edit* threw before the modal appeared. The
+  dashboard now uses `form.elements.namedItem(...)`; create, edit and archive
+  were verified in a headless Chrome pass.
+- Product photos are provider-neutral (`{id,url,remoteId,provider}`); the
+  public image endpoint redirects HTTPS URLs and streams local files, so old
+  images keep working after the destination changes.
+- `npm run check` now parses `lib/marketplace/storage.js` and
+  `lib/super/product-storage.js`.
+
+### Docs
+- `docs/API_DOCUMENTATION.md` documents the storage endpoints, `purpose` /
+  `state` / `pincode` filters, the vendor-detail filter, `sell*` / `returnGift`
+  product fields and the wishlist endpoint.
+- `.env.example` adds `STORAGE_ENCRYPTION_KEY`.
+
+---
+
+## [Unreleased] — Vendor catalogue control, shipping gateway and host delivery
+
+### Added
+- **Super Admin catalogue & master product editor.** `#vendors` now has a
+  filterable *Catalogue &amp; moderation* tab across every vendor. Each row opens a
+  master editor for copy, images, price, sale price, stock, low-stock alert,
+  HSN, tags, dimensions, delivery rules, status and vendor assignment. Saves are
+  audited as `marketplace.product.master-update`.
+- **Shipping control centre** (`#shipping`). One `config/shipping` document
+  controls flat/free/live rates, zones, the pickup address, handling fees and
+  carrier priority. Adapters: manual, Shiprocket, Shippo, EasyPost, Delhivery
+  and a generic HTTPS carrier. Every provider has a safe test action; secrets
+  are masked after saving.
+- **Live checkout quotes.** `GET /api/marketplace/shipping/quote` runs the same
+  calculation as checkout. Shiprocket live serviceability is implemented with an
+  automatic fallback to the platform rate table; the order records the provider,
+  rate source and any fallback reason.
+- **Two delivery targets.** Checkout accepts `deliveryType:'invitee'` or
+  `'host'` (birthday host premises). Orders, vendor fulfilment and the Super
+  Admin order drawer show the delivery target, shipping provider and ETA.
+- **Gift-shop tab in the parent console**, after Partners. It shows the event's
+  vendor catalogue and opens `/gift-shop?site=<slug>&delivery=host`, preselecting
+  delivery to the birthday host.
+- **Vendor product workspace upgrades.** Search, stock filters, six sort modes,
+  live/pending/low/out-of-stock KPIs, units sold, low-stock alerts, tags, HSN,
+  delivery zones, inline stock updates, storefront preview and draft duplicate.
+
+### Changed
+- Product counts are calculated from the whole vendor catalogue, not the current
+  filtered page, so badges stay accurate while filters are applied.
+- Gift-shop checkout shows a live shipping estimate for a six-digit PIN and the
+  selected delivery target before payment.
+- `npm run check` now parses the shipping modules and the Phase 4 Super Admin
+  module.
+
+---
+
 ## [Unreleased] — Sales-assisted custom domains from the Super Admin
 
 ### Added

@@ -2336,6 +2336,22 @@ function applyGuest(guest) {
   chip.hidden = false;
 }
 
+/**
+ * Guest-only shop shortcuts in the invitation header. The links stay hidden
+ * until a verified invitee enters, so a signed-out visitor cannot mistake the
+ * public marketplace CTA for a private action.
+ */
+function syncGuestShopLinks() {
+  const slug = (TENANT && TENANT.slug) || '';
+  document.querySelectorAll('[data-guest-shop]').forEach((anchor) => {
+    const purpose = anchor.dataset.guestShop === 'return' ? 'return-gift' : 'gift';
+    const params = new URLSearchParams({ purpose, delivery: 'invitee' });
+    if (slug) params.set('site', slug);
+    anchor.href = `/gift-shop?${params.toString()}`;
+    anchor.hidden = false;
+  });
+}
+
 function switchGuest() {
   if (state.demo) {
     showToast('Demo mode starts fresh on reload.', 'info');
@@ -2417,6 +2433,7 @@ async function enter(guest, options = {}) {
 
   applyGuest(guest);
   applyReadOnly();
+  syncGuestShopLinks();
   const gate = $('#gate');
   if (gate) gate.hidden = true;
   show($('#app'));
@@ -2444,9 +2461,35 @@ function giftKidLabel(gift) {
   return gift.shared ? 'All three girls' : listKidNames(gift.forKids || []);
 }
 
+function giftPurchaseUrl(gift) {
+  const params = new URLSearchParams({
+    purpose: gift.returnGiftEligible ? 'return-gift' : 'gift',
+    delivery: 'invitee',
+  });
+  const slug = (TENANT && TENANT.slug) || '';
+  if (slug) params.set('site', slug);
+  if (gift.productId) params.set('product', gift.productId);
+  return `/gift-shop?${params.toString()}`;
+}
+
+function giftPriceLabel(value) {
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount <= 0) return '';
+  return `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+}
+
 function buildGiftCard(gift) {
   const card = el('article', 'gift-card reveal');
   if (gift.myQty > 0) card.classList.add('is-claimed');
+
+  if (gift.image) {
+    const photo = el('img', 'gift-photo');
+    photo.src = gift.image;
+    photo.alt = gift.name;
+    photo.loading = 'lazy';
+    photo.style.cssText = 'width:100%;aspect-ratio:1.4;object-fit:cover;border-radius:16px;margin-bottom:10px';
+    card.append(photo);
+  }
 
   const top = el('div', 'gift-top');
   top.append(el('span', 'gift-emoji', gift.emoji || '🎁'));
@@ -2460,6 +2503,20 @@ function buildGiftCard(gift) {
 
   card.append(el('h3', 'gift-name', gift.name));
   if (gift.desc) card.append(el('p', 'gift-desc', gift.desc));
+  const price = giftPriceLabel(gift.price);
+  if (price || gift.vendorName) {
+    card.append(
+      el(
+        'p',
+        'gift-meta',
+        [price ? `${price}` : '', gift.vendorName ? `from ${gift.vendorName}` : ''].filter(Boolean).join(' · ')
+      )
+    );
+  }
+  if (gift.returnGiftEligible) {
+    const badge = el('span', 'tag tag-shared', 'Return-gift ready');
+    card.append(badge);
+  }
 
   const progress = el('div', 'progress');
   progress.setAttribute('role', 'img');
@@ -2479,6 +2536,17 @@ function buildGiftCard(gift) {
   }
 
   const actions = el('div', 'gift-actions');
+  if (gift.productId) {
+    const buy = el(
+      'a',
+      'btn btn-soft',
+      gift.returnGiftEligible ? 'Buy return gifts ↗' : 'Buy this gift ↗'
+    );
+    buy.href = giftPurchaseUrl(gift);
+    buy.target = '_blank';
+    buy.rel = 'noopener';
+    actions.append(buy);
+  }
   if (state.readOnly) {
     // A shared invite looks at the wishlist, it never claims from it.
     const note = el('p', 'gift-meta', 'View only - claim gifts from your own invitation.');

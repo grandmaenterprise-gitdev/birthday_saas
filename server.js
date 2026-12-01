@@ -32,6 +32,8 @@ const { registerPhase4Routes } = require('./lib/super/phase4');
 const { registerAiThemeRoutes } = require('./lib/ai-theme-routes');
 const { registerDomainRoutes } = require('./lib/domain-routes');
 const { registerSuperDomainRoutes } = require('./lib/super/domains');
+const { registerShippingRoutes } = require('./lib/super/shipping');
+const { registerProductStorageRoutes } = require('./lib/super/product-storage');
 const domains = require('./lib/domains');
 const runtimeConfig = require('./lib/runtime-config');
 const onboarding = require('./lib/onboarding');
@@ -3220,6 +3222,15 @@ function giftView(gift, claims) {
     claimed,
     remaining: Math.max(0, totalWanted - claimed),
     myQty,
+    // A wishlist entry copied from the marketplace keeps its photo, price,
+    // vendor and product link so invitees can buy the exact item they claimed.
+    productId: gift.productId || '',
+    vendorId: gift.vendorId || '',
+    vendorName: gift.vendorName || '',
+    price: gift.price === undefined || gift.price === null ? null : Number(gift.price) || 0,
+    image: gift.image || '',
+    source: gift.source || 'host',
+    returnGiftEligible: Boolean(gift.returnGiftEligible),
   };
 }
 
@@ -5256,6 +5267,19 @@ app.post(
       forKids,
       totalWanted,
       claimed,
+      // Editing a marketplace-sourced wishlist item must not sever its link to
+      // the product card / "buy this gift" button on the invitation.
+      ...(existing && existing.productId
+        ? {
+            productId: existing.productId,
+            vendorId: existing.vendorId || '',
+            vendorName: existing.vendorName || '',
+            price: existing.price,
+            image: existing.image || '',
+            source: existing.source || 'marketplace',
+            returnGiftEligible: Boolean(existing.returnGiftEligible),
+          }
+        : {}),
       createdAt: (existing && existing.createdAt) || nowIso(),
       updatedAt: nowIso(),
     };
@@ -6262,7 +6286,149 @@ app.delete(
   })
 );
 
-/** The task's parent-side alias: revoke every partner delegation for a tenant. */
+/**
+ * Gift-shop tab in the parent console. Surfaces the approved vendor catalogue
+ * for this event and builds the storefront link that preselects "deliver to the
+ * birthday host". No vendor bank, contact or moderation data is returned.
+ */
+app.get(
+  '/api/dashboard/marketplace',
+  requireTenantOwnership,
+  asyncHandler(async (req, res) => {
+    const [vendors, products, gifts] = await Promise.all([
+      baseStore.list(marketplaceModel.COLLECTIONS.vendors),
+      baseStore.list(marketplaceModel.COLLECTIONS.products),
+      store.list(C.gifts).catch(() => []),
+    ]);
+    const activeVendors = vendors.filter((row) => row.status === 'active');
+    const activeIds = new Set(activeVendors.map((row) => row.id));
+    const venueAddress = (req.tenant.event && req.tenant.event.venueAddress) || '';
+    const addressPin = String(venueAddress).match(/\b(\d{6})\b/);
+    const inferredState =
+      marketplaceModel.INDIAN_STATES.find((name) =>
+        String(venueAddress).toLowerCase().includes(String(name).toLowerCase())
+      ) || '';
+    const state = marketplaceModel.normalizeStateName(req.query.state) || inferredState || '';
+    const pincode = String(req.query.pincode || (addressPin ? addressPin[1] : '')).replace(/\D/g, '');
+    const published = products
+      .filter((row) => row.status === 'published' && activeIds.has(row.vendorId))
+      .filter((row) => marketplaceModel.productServes(row, { state, pincode }))
+      .sort((a, b) =>
+        String(b.publishedAt || b.createdAt || '').localeCompare(String(a.publishedAt || a.createdAt || ''))
+      );
+    const wishlistProductIds = gifts.map((gift) => gift.productId).filter(Boolean);
+    const vendorRows = activeVendors
+      .map((vendor) => {
+        const mine = published.filter((row) => row.vendorId === vendor.id);
+        return {
+          id: vendor.id,
+          businessName: vendor.businessName || 'Vendor',
+          categoryLabel: vendor.categoryLabel || marketplaceModel.CATEGORY_LABELS[vendor.category] || 'Other',
+          productCount: mine.length,
+          products: mine.slice(0, 4).map((row) => marketplaceModel.publicProduct(row)),
+        };
+      })
+      .filter((row) => row.productCount > 0)
+      .sort((a, b) => b.productCount - a.productCount || a.businessName.localeCompare(b.businessName));
+    const baseUrl = String(publicBaseUrl(req)).replace(/\/+$/, '');
+    const slug = String(req.tenant.slug || '');
+    const locationQuery = new URLSearchParams();
+    if (state) locationQuery.set('state', state);
+    if (pincode) locationQuery.set('pincode', pincode);
+    const storefrontUrl = `${baseUrl}/gift-shop?site=${encodeURIComponent(slug)}&delivery=host${
+      locationQuery.toString() ? `&${locationQuery.toString()}` : ''
+    }`;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      host: {
+        slug,
+        childName: (req.tenant.child && req.tenant.child.name) || '',
+        venueName: (req.tenant.event && req.tenant.event.venueName) || '',
+        venueAddress,
+        state,
+        pincode,
+        partyDate: (req.tenant.event && req.tenant.event.partyDate) || null,
+      },
+      storefrontUrl,
+      vendors: vendorRows,
+      featured: published.slice(0, 12).map((row) => marketplaceModel.publicProduct(row)),
+      wishlistProductIds,
+      states: marketplaceModel.INDIAN_STATES,
+      filters: { state, pincode, inferred: !req.query.state && !req.query.pincode },
+      totals: {
+        vendors: vendorRows.length,
+        products: published.length,
+      },
+      deliveryTypes: marketplaceModel.DELIVERY_TYPES.map((id) => ({
+        id,
+        label: marketplaceModel.DELIVERY_TYPE_LABELS[id],
+      })),
+    });
+  })
+);
+
+/**
+ * The host's wishlist is still a normal gift registry; this endpoint copies a
+ * published marketplace product into it so the public invitation can show a
+ * photo, price and a direct "buy this" link.
+ */
+app.post(
+  '/api/dashboard/marketplace/gifts',
+  requireTenantOwnership,
+  asyncHandler(async (req, res) => {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const productId = shortText(body.productId, 80);
+    if (!productId) throw new HttpError(400, 'Choose a marketplace product first.');
+    const product = await baseStore.get(marketplaceModel.COLLECTIONS.products, productId);
+    if (!product || product.status !== 'published') {
+      throw new HttpError(404, 'That marketplace product is not available.');
+    }
+    const vendor = await baseStore.get(marketplaceModel.COLLECTIONS.vendors, product.vendorId);
+    if (!vendor || vendor.status !== 'active') {
+      throw new HttpError(409, 'That vendor is not active right now.');
+    }
+
+    const requestedKids = Array.isArray(body.forKids) ? body.forKids : body.forKids ? [body.forKids] : [];
+    const tenantKids = (Array.isArray(req.tenant.kids) ? req.tenant.kids : [])
+      .map((kid) => String(kid.id || '').toLowerCase())
+      .filter((kid) => KID_IDS.includes(kid));
+    const forKids = [
+      ...new Set(
+        requestedKids.map((kid) => String(kid).toLowerCase()).filter((kid) => KID_IDS.includes(kid))
+      ),
+    ];
+    const kids = forKids.length ? forKids : tenantKids.length ? tenantKids : KID_IDS.slice();
+    const totalWanted = clamp(asInt(body.totalWanted, 1), 1, 50);
+    const existing = (await store.list(C.gifts)).find((gift) => gift.productId === productId);
+    const giftId = existing ? existing.id : `${Date.now().toString(36)}${crypto.randomBytes(3).toString('hex')}`;
+    const now = nowIso();
+    const doc = {
+      name: shortText(product.name, 100),
+      emoji: shortText(body.emoji, 8) || '🎁',
+      desc: shortText(product.description, 240),
+      forKids: kids,
+      totalWanted,
+      claimed: existing ? Math.min(asInt(existing.claimed, 0), totalWanted) : 0,
+      productId,
+      vendorId: vendor.id,
+      vendorName: shortText(vendor.businessName, 120),
+      price: marketplaceModel.money(product.salePrice || product.price),
+      image: Array.isArray(product.images) && product.images[0] ? product.images[0] : '',
+      source: 'marketplace',
+      returnGiftEligible: Boolean(product.returnGift && product.returnGift.enabled),
+      createdAt: (existing && existing.createdAt) || now,
+      updatedAt: now,
+    };
+    await store.set(C.gifts, giftId, doc);
+    await logEvent('admin', `${existing ? 'Updated' : 'Added'} marketplace gift "${doc.name}" to the wishlist`);
+    res.status(existing ? 200 : 201).json({
+      ok: true,
+      gift: { id: giftId, ...doc, ...giftView({ id: giftId, ...doc }, {}) },
+      message: existing ? 'That gift is already on the wishlist.' : 'Added to the invitation wishlist.',
+    });
+  })
+);
 app.delete(
   '/api/parent/delegated/:tenantId',
   requireTenantOwnership,
@@ -10894,6 +11060,27 @@ registerPhase4Routes({
   paymentProviderFor,
 });
 
+// Shipping master controls. Mounted behind the /api/super gate; the same
+// config/shipping document is read by the public gift-shop quote endpoint and
+// by every marketplace checkout.
+registerShippingRoutes({
+  app,
+  baseStore: marketplaceStorage,
+  HttpError,
+  asyncHandler,
+  audit,
+});
+
+// Product-photo destination. The same config document is read by the vendor
+// upload route, so changing it here takes effect on the next upload.
+registerProductStorageRoutes({
+  app,
+  baseStore: marketplaceStorage,
+  HttpError,
+  asyncHandler,
+  audit,
+});
+
 // Task 8: parent-facing AI theme generation. Mounted after the admin auth
 // helpers exist, but before the final /api 404 handler.
 registerAiThemeRoutes({
@@ -10933,6 +11120,7 @@ const { completeMarketplaceOrder, releaseMarketplaceCheckoutCoupon } = registerM
   verifyAdminPassword,
   // Task 14B/14D: phone verification for applications and phone sign-in.
   applicationOtp,
+  audit,
 });
 
 /**

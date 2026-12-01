@@ -29,7 +29,15 @@
     page: 1,
     pages: 1,
     total: 0,
+    vendor: '',
+    site: '',
+    productId: '',
+    purpose: 'gift',
+    state: '',
+    pincode: '',
+    deliveryType: 'invitee',
     cart: loadCart(),
+    productCache: {},
     checkout: null,
     coupon: null,
     statusTimer: null,
@@ -51,6 +59,10 @@
   const searchInput = $('#search-input');
   const sortSelect = $('#sort-select');
   const clearFilters = $('#clear-filters');
+  const modeNote = $('#shop-mode-note');
+  const regionState = $('#region-state');
+  const regionPincode = $('#region-pincode');
+  const regionClear = $('#region-clear');
   const cartButton = $('#cart-button');
   const cartCount = $('#cart-count');
   const cartOverlay = $('#cart-overlay');
@@ -71,6 +83,13 @@
   const couponInput = $('#checkout-coupon');
   const couponApply = $('#checkout-coupon-apply');
   const couponStatus = $('#checkout-coupon-status');
+  const deliveryTypeSelect = $('#checkout-delivery-type');
+  const deliveryHint = $('#checkout-delivery-hint');
+  const addressLabel = $('#checkout-address-label');
+  const shippingRow = $('#checkout-shipping-row');
+  const shippingValue = $('#checkout-shipping');
+  const shippingProvider = $('#checkout-shipping-provider');
+  const shippingNote = $('#checkout-shipping-note');
   const toast = $('#toast');
 
   /* -------------------------------- storage -------------------------------- */
@@ -82,7 +101,8 @@
       return raw
         .map((row) => ({
           productId: String((row && row.productId) || ''),
-          qty: Math.max(0, Math.min(20, Number(row && row.qty) || 0)),
+          qty: Math.max(0, Math.min(500, Number(row && row.qty) || 0)),
+          purpose: row && row.purpose === 'return-gift' ? 'return-gift' : 'gift',
         }))
         .filter((row) => row.productId && row.qty > 0);
     } catch (err) {
@@ -98,8 +118,69 @@
     }
   }
 
+  function rememberProducts(rows) {
+    (Array.isArray(rows) ? rows : []).forEach((row) => {
+      if (row && row.id) state.productCache[row.id] = row;
+    });
+  }
+
   function productById(id) {
-    return state.products.find((row) => row.id === id) || null;
+    // The current page only holds one result page (and switching to return-gift
+    // mode changes the query). The cache keeps every product already added to
+    // the bag visible and priceable until checkout re-validates it.
+    return state.products.find((row) => row.id === id) || state.productCache[id] || null;
+  }
+
+  const lineKey = (line) => `${line.productId}|${line.purpose || 'gift'}`;
+
+  function lineFromKey(key) {
+    const [productId, purpose] = String(key || '').split('|');
+    if (!productId) return null;
+    return state.cart.find(
+      (line) => line.productId === productId && (line.purpose || 'gift') === (purpose || 'gift')
+    ) || null;
+  }
+
+  function syncShopUrl() {
+    try {
+      const url = new URL(window.location.href);
+      const setOrDelete = (key, value) => {
+        if (value) url.searchParams.set(key, value);
+        else url.searchParams.delete(key);
+      };
+      setOrDelete('site', state.site);
+      setOrDelete('vendor', state.vendor);
+      setOrDelete('product', state.productId);
+      setOrDelete('purpose', state.purpose === 'return-gift' ? 'return-gift' : '');
+      setOrDelete('state', state.state);
+      setOrDelete('pincode', state.pincode);
+      window.history.replaceState({}, '', url.toString());
+    } catch (err) {
+      /* The shop still works when history is unavailable. */
+    }
+  }
+
+  function linePricing(product, line) {
+    const qty = Math.max(1, Number(line.qty) || 1);
+    const regular = Number(product.effectivePrice) || 0;
+    const rg = product.returnGift && typeof product.returnGift === 'object' ? product.returnGift : {};
+    if (line.purpose !== 'return-gift' || !rg.enabled) {
+      return { unitPrice: regular, lineTotal: regular * qty, bundleQty: 0, bundlePrice: null };
+    }
+    const unitPrice = Number(rg.unitPrice) > 0 ? Number(rg.unitPrice) : regular;
+    const bundleQty = Number(rg.bundleQty) > 1 ? Number(rg.bundleQty) : 0;
+    const bundlePrice = bundleQty && Number(rg.bundlePrice) > 0 ? Number(rg.bundlePrice) : 0;
+    if (bundleQty && bundlePrice) {
+      const bundles = Math.floor(qty / bundleQty);
+      const remainder = qty % bundleQty;
+      return {
+        unitPrice,
+        lineTotal: bundles * bundlePrice + remainder * unitPrice,
+        bundleQty,
+        bundlePrice,
+      };
+    }
+    return { unitPrice, lineTotal: unitPrice * qty, bundleQty: 0, bundlePrice: null };
   }
 
   function cartRows() {
@@ -113,10 +194,7 @@
   }
 
   function cartSubtotalValue() {
-    return cartRows().reduce(
-      (sum, row) => sum + (Number(row.product.effectivePrice) || 0) * row.line.qty,
-      0
-    );
+    return cartRows().reduce((sum, row) => sum + linePricing(row.product, row.line).lineTotal, 0);
   }
 
   const normalizeCoupon = (value) =>
@@ -161,6 +239,54 @@
     updateCheckoutTotals();
   }
 
+  function checkoutWeightGrams() {
+    return state.cart.reduce((sum, line) => {
+      const product = productById(line.productId);
+      return sum + Math.max(1, Number(product && product.weightGrams) || 500) * line.qty;
+    }, 0);
+  }
+
+  let shippingRequest = 0;
+  let shippingTimer = null;
+
+  function scheduleShippingQuote() {
+    if (!shippingRow || checkoutOverlay.hidden) return;
+    clearTimeout(shippingTimer);
+    const pincode = String((checkoutForm.querySelector('[name="pincode"]') || {}).value || '').replace(/\D/g, '');
+    if (pincode.length !== 6) {
+      shippingRow.hidden = true;
+      if (shippingNote) shippingNote.textContent = 'Enter a 6-digit PIN code to see the shipping estimate.';
+      return;
+    }
+    shippingTimer = setTimeout(async () => {
+      const requestId = (shippingRequest += 1);
+      const params = new URLSearchParams({
+        subtotal: String(Math.max(0, cartSubtotalValue() - (activeCoupon()?.discount || 0))),
+        pincode,
+        weightGrams: String(checkoutWeightGrams()),
+        deliveryType: state.deliveryType,
+        country: 'IN',
+      });
+      try {
+        const data = await api(`/api/marketplace/shipping/quote?${params.toString()}`);
+        if (requestId !== shippingRequest) return;
+        const quote = data.quote || {};
+        shippingRow.hidden = false;
+        shippingValue.textContent = quote.freeShipping ? 'Free' : money(quote.fee);
+        shippingProvider.textContent = quote.providerName ? `· ${quote.providerName}` : '';
+        shippingNote.textContent = quote.reason
+          ? quote.reason
+          : quote.eta
+            ? `Estimated delivery: ${quote.eta}. Shipping is added once per vendor at payment.`
+            : 'Shipping is added once per vendor at payment.';
+      } catch (err) {
+        if (requestId !== shippingRequest) return;
+        shippingRow.hidden = true;
+        shippingNote.textContent = 'The shipping estimate is unavailable right now. The payment page will show the final amount.';
+      }
+    }, 300);
+  }
+
   function updateCheckoutTotals() {
     const subtotal = cartSubtotalValue();
     const coupon = activeCoupon();
@@ -170,6 +296,7 @@
     if (checkoutDiscount) checkoutDiscount.textContent = `−${money(discount)}`;
     if (checkoutCouponCode) checkoutCouponCode.textContent = coupon ? `(${coupon.code})` : '';
     if (checkoutTotal) checkoutTotal.textContent = money(Math.max(0, subtotal - discount));
+    scheduleShippingQuote();
   }
 
   /* ---------------------------------- api ---------------------------------- */
@@ -199,19 +326,32 @@
     const params = new URLSearchParams();
     if (state.q) params.set('q', state.q);
     if (state.category) params.set('category', state.category);
+    if (state.vendor) params.set('vendorId', state.vendor);
+    if (state.productId) params.set('product', state.productId);
+    if (state.purpose === 'return-gift') params.set('purpose', 'return-gift');
+    if (state.state) params.set('state', state.state);
+    if (state.pincode) params.set('pincode', state.pincode);
     if (state.sort) params.set('sort', state.sort);
     params.set('page', String(state.page));
     params.set('limit', String(PAGE_SIZE));
     try {
       const data = await api(`/api/marketplace/products?${params.toString()}`);
       state.products = Array.isArray(data.products) ? data.products : [];
+      rememberProducts(state.products);
       state.categories = Array.isArray(data.categories) ? data.categories : state.categories;
+      if (data.states && regionState && regionState.options.length <= 1) {
+        regionState.innerHTML = `<option value="">All states</option>${data.states
+          .map((name) => `<option value="${esc(name)}">${esc(name)}</option>`)
+          .join('')}`;
+        regionState.value = state.state;
+      }
       const pagination = data.pagination || {};
       state.page = pagination.page || 1;
       state.pages = pagination.pages || 1;
       state.total = pagination.total || state.products.length;
       renderCategories();
       renderProducts();
+      updateCartUI();
     } catch (err) {
       grid.innerHTML = '';
       empty.hidden = false;
@@ -242,10 +382,28 @@
   }
 
   function renderProducts() {
+    const returnMode = state.purpose === 'return-gift';
+    document.querySelectorAll('[data-purpose]').forEach((button) => {
+      button.setAttribute('aria-selected', button.dataset.purpose === state.purpose ? 'true' : 'false');
+    });
+    if (modeNote) {
+      modeNote.textContent = returnMode
+        ? 'Return-gift mode: order the minimum quantity shown, with bundle pricing when the vendor offers it. Perfect for school packs and party giveaways.'
+        : 'Gift mode: one thoughtful present for the birthday child. Switch to Return gifts for bulk party giveaways.';
+    }
+
     grid.innerHTML = state.products
       .map((product) => {
         const onSale = product.salePrice && product.salePrice < product.price;
         const soldOut = Number(product.stock) < 1;
+        const rg = product.returnGift && typeof product.returnGift === 'object' ? product.returnGift : {};
+        const isReturn = returnMode && rg.enabled;
+        const minQty = Math.max(1, Number(rg.minQty) || 1);
+        const returnUnit = Number(rg.unitPrice) > 0 ? Number(rg.unitPrice) : Number(product.effectivePrice) || 0;
+        const bundle =
+          Number(rg.bundleQty) > 1 && Number(rg.bundlePrice) > 0
+            ? `${rg.bundleQty} for ${money(rg.bundlePrice)}`
+            : '';
         return `
           <article class="product-card">
             <div class="product-media">
@@ -257,17 +415,24 @@
               <h3 class="product-name">${esc(product.name)}</h3>
               <p class="product-desc">${esc(product.description)}</p>
               <div class="product-price-row">
-                <span class="product-price">${money(product.effectivePrice)}</span>
+                <span class="product-price">${money(isReturn ? returnUnit : product.effectivePrice)}</span>
                 ${onSale ? `<span class="product-mrp">${money(product.price)}</span>` : ''}
+                ${isReturn ? '<span class="product-stock">/ piece</span>' : ''}
               </div>
+              ${
+                isReturn
+                  ? `<span class="return-gift-price">Minimum ${minQty} pieces${bundle ? ` · ${bundle}` : ''}</span>`
+                  : product.returnGiftEligible
+                    ? '<span class="return-gift-flag">Return-gift pricing available</span>'
+                    : ''
+              }
+              <span class="product-availability">${esc(product.availabilityLabel || 'All India')}</span>
               <span class="product-stock">${
                 soldOut ? 'Sold out' : `${product.stock} in stock`
-              }${
-                product.estimatedDeliveryDays ? ` · ${esc(product.estimatedDeliveryDays)}` : ''
-              }</span>
+              }${product.estimatedDeliveryDays ? ` · ${esc(product.estimatedDeliveryDays)}` : ''}</span>
               <button class="btn" type="button" data-add="${esc(product.id)}" ${
                 soldOut ? 'disabled' : ''
-              }>${soldOut ? 'Sold out' : 'Add to bag'}</button>
+              }>${soldOut ? 'Sold out' : isReturn ? 'Add return gifts' : 'Add to bag'}</button>
             </div>
           </article>`;
       })
@@ -275,15 +440,20 @@
 
     empty.hidden = state.products.length > 0;
     if (!state.products.length) {
-      empty.textContent = 'No gifts match that search yet. Try another word or category.';
+      empty.textContent = returnMode
+        ? 'No return-gift bundles deliver here yet. Try another state or PIN, or switch back to Gifts.'
+        : 'No gifts match that search yet. Try another word, category or delivery PIN.';
     }
-    resultsLabel.textContent = `${state.total} gift${state.total === 1 ? '' : 's'}${
-      state.q ? ` matching “${state.q}”` : ''
-    }${state.category ? ' in this category' : ''}`;
+    resultsLabel.textContent = `${state.total} ${returnMode ? 'return-gift ' : ''}gift${
+      state.total === 1 ? '' : 's'
+    }${state.q ? ` matching “${state.q}”` : ''}${state.category ? ' in this category' : ''}${
+      state.vendor ? ' from this vendor' : ''
+    }${state.pincode ? ` · deliverable to ${state.pincode}` : state.state ? ` · deliverable in ${state.state}` : ''}`;
     pager.hidden = state.pages <= 1;
     pagePrev.disabled = state.page <= 1;
     pageNext.disabled = state.page >= state.pages;
-    clearFilters.hidden = !state.q && !state.category && state.sort === 'newest';
+    clearFilters.hidden =
+      !state.q && !state.category && state.sort === 'newest' && !state.vendor && !state.productId;
   }
 
 
@@ -311,7 +481,7 @@
     document.body.style.overflow = '';
   }
 
-  function addToCart(productId, qty = 1) {
+  function addToCart(productId, qty = 1, purpose = state.purpose) {
     const product = productById(productId);
     if (!product) {
       showToast('That gift is not available right now.');
@@ -322,33 +492,78 @@
       showToast('That gift is sold out.');
       return;
     }
-    const existing = state.cart.find((line) => line.productId === productId);
-    const nextQty = Math.min(stock, 20, (existing ? existing.qty : 0) + qty);
+    const rg = product.returnGift && typeof product.returnGift === 'object' ? product.returnGift : {};
+    if (purpose === 'return-gift' && !rg.enabled) {
+      showToast('This gift is not available for return-gift pricing.');
+      return;
+    }
+    const minQty = purpose === 'return-gift' ? Math.max(1, Number(rg.minQty) || 1) : 1;
+    if (stock < minQty) {
+      showToast(
+        purpose === 'return-gift'
+          ? `Only ${stock} in stock. The return-gift minimum is ${minQty} pieces.`
+          : 'That gift is sold out.'
+      );
+      return;
+    }
+    const existing = state.cart.find(
+      (line) => line.productId === productId && (line.purpose || 'gift') === purpose
+    );
+    const nextQty = Math.min(stock, purpose === 'return-gift' ? 500 : 20, Math.max(minQty, (existing ? existing.qty : 0) + qty));
     if (existing) existing.qty = nextQty;
-    else state.cart.push({ productId, qty: nextQty });
+    else state.cart.push({ productId, qty: nextQty, purpose });
     saveCart();
     if (state.coupon) clearCoupon('Your bag changed — apply the coupon again.');
     else cancelCouponRequest();
     updateCartUI();
-    showToast(`${product.name} added to your bag.`);
+    showToast(
+      purpose === 'return-gift' && !existing
+        ? `${product.name} added at the return-gift minimum of ${minQty}.`
+        : `${product.name} added to your bag.`
+    );
   }
 
-  function setQty(productId, qty) {
+  function setQty(productId, qty, purpose = 'gift') {
     const product = productById(productId);
-    const line = state.cart.find((row) => row.productId === productId);
+    const line = state.cart.find(
+      (row) => row.productId === productId && (row.purpose || 'gift') === purpose
+    );
     if (!line) return;
     const stock = product ? Number(product.stock) || 0 : 0;
-    const nextQty = Math.max(0, Math.min(stock, 20, Number(qty) || 0));
-    if (nextQty < 1) state.cart = state.cart.filter((row) => row.productId !== productId);
-    else line.qty = nextQty;
+    const rg = product && product.returnGift ? product.returnGift : {};
+    const minQty = purpose === 'return-gift' ? Math.max(1, Number(rg.minQty) || 1) : 1;
+    if (stock < minQty) {
+      state.cart = state.cart.filter(
+        (row) => !(row.productId === productId && (row.purpose || 'gift') === purpose)
+      );
+      saveCart();
+      if (state.coupon) clearCoupon('Your bag changed — apply the coupon again.');
+      else cancelCouponRequest();
+      updateCartUI();
+      showToast(
+        purpose === 'return-gift'
+          ? `Only ${stock} in stock. The return-gift minimum is ${minQty} pieces.`
+          : 'That gift is no longer in stock.'
+      );
+      return;
+    }
+    const raw = Number(qty) || 0;
+    const nextQty = raw < 1 ? 0 : Math.max(minQty, Math.min(stock, purpose === 'return-gift' ? 500 : 20, raw));
+    if (nextQty < 1) {
+      state.cart = state.cart.filter(
+        (row) => !(row.productId === productId && (row.purpose || 'gift') === purpose)
+      );
+    } else line.qty = nextQty;
     saveCart();
     if (state.coupon) clearCoupon('Your bag changed — apply the coupon again.');
     else cancelCouponRequest();
     updateCartUI();
   }
 
-  function removeFromCart(productId) {
-    state.cart = state.cart.filter((line) => line.productId !== productId);
+  function removeFromCart(productId, purpose = 'gift') {
+    state.cart = state.cart.filter(
+      (line) => !(line.productId === productId && (line.purpose || 'gift') === purpose)
+    );
     saveCart();
     if (state.coupon) clearCoupon('Your bag changed — apply the coupon again.');
     else cancelCouponRequest();
@@ -372,22 +587,31 @@
     } else {
       cartLines.innerHTML = rows
         .map(({ line, product }) => {
-          const unit = Number(product.effectivePrice) || 0;
+          const pricing = linePricing(product, line);
+          const key = lineKey(line);
+          const isReturn = line.purpose === 'return-gift';
           return `
-            <div class="cart-line" data-line="${esc(product.id)}">
+            <div class="cart-line" data-line="${esc(key)}">
               ${productMedia(product)}
               <div>
                 <div class="cart-line-name">${esc(product.name)}</div>
                 <div class="cart-line-vendor">${esc(product.vendorName)}</div>
+                ${
+                  isReturn
+                    ? `<div class="cart-line-vendor">Return gift${
+                        pricing.bundleQty ? ` · ${pricing.bundleQty} for ${money(pricing.bundlePrice)}` : ''
+                      }</div>`
+                    : ''
+                }
                 <div class="qty-row">
-                  <button class="qty-button" type="button" data-dec="${esc(product.id)}" aria-label="Decrease quantity">−</button>
+                  <button class="qty-button" type="button" data-dec="${esc(key)}" aria-label="Decrease quantity">−</button>
                   <span class="qty-value">${line.qty}</span>
-                  <button class="qty-button" type="button" data-inc="${esc(product.id)}" aria-label="Increase quantity">+</button>
+                  <button class="qty-button" type="button" data-inc="${esc(key)}" aria-label="Increase quantity">+</button>
                 </div>
               </div>
               <div class="cart-line-right">
-                <div class="cart-line-total">${money(unit * line.qty)}</div>
-                <button class="link-button" type="button" data-remove="${esc(product.id)}">Remove</button>
+                <div class="cart-line-total">${money(pricing.lineTotal)}</div>
+                <button class="link-button" type="button" data-remove="${esc(key)}">Remove</button>
               </div>
             </div>`;
         })
@@ -404,6 +628,17 @@
 
   /* ------------------------------- checkout UI ------------------------------ */
 
+  function syncDeliveryUi() {
+    const host = deliveryTypeSelect && deliveryTypeSelect.value === 'host';
+    state.deliveryType = host ? 'host' : 'invitee';
+    if (addressLabel) addressLabel.textContent = host ? "Host's delivery address *" : 'Delivery address *';
+    if (deliveryHint) {
+      deliveryHint.textContent = host
+        ? 'We will send the gift to the birthday venue or host address you enter below.'
+        : 'The courier will deliver to the address below.';
+    }
+  }
+
   function openCheckout() {
     if (!state.cart.length) {
       showToast('Add a gift to your bag first.');
@@ -412,6 +647,8 @@
     closeCart();
     checkoutError.textContent = '';
     if (couponInput && activeCoupon()) couponInput.value = activeCoupon().code;
+    if (deliveryTypeSelect) deliveryTypeSelect.value = state.deliveryType;
+    syncDeliveryUi();
     updateCheckoutTotals();
     checkoutOverlay.hidden = false;
     document.body.style.overflow = 'hidden';
@@ -446,7 +683,11 @@
       const data = await api('/api/marketplace/coupon-preview', {
         method: 'POST',
         body: JSON.stringify({
-          items: state.cart.map((line) => ({ productId: line.productId, qty: line.qty })),
+          items: state.cart.map((line) => ({
+            productId: line.productId,
+            qty: line.qty,
+            purpose: line.purpose || 'gift',
+          })),
           code,
         }),
       });
@@ -491,8 +732,15 @@
     const text = (name) => String(form.get(name) || '').trim();
     const coupon = activeCoupon();
     return {
-      items: state.cart.map((line) => ({ productId: line.productId, qty: line.qty })),
+      items: state.cart.map((line) => ({
+        productId: line.productId,
+        qty: line.qty,
+        purpose: line.purpose || 'gift',
+      })),
       buyer: { name: text('name'), email: text('email'), phone: text('phone') },
+      deliveryType: state.deliveryType,
+      site: state.site || undefined,
+      tenantSlug: state.site || undefined,
       shippingAddress: {
         name: text('name'),
         phone: text('phone'),
@@ -501,6 +749,7 @@
         city: text('city'),
         state: text('state'),
         pincode: text('pincode'),
+        country: 'IN',
       },
       giftNote: text('giftNote'),
       couponCode: coupon ? coupon.code : undefined,
@@ -753,6 +1002,45 @@
       loadProducts();
     });
 
+    document.querySelectorAll('[data-purpose]').forEach((button) => {
+      button.addEventListener('click', () => {
+        state.purpose = button.dataset.purpose === 'return-gift' ? 'return-gift' : 'gift';
+        state.productId = '';
+        state.page = 1;
+        syncShopUrl();
+        loadProducts();
+      });
+    });
+
+    regionState?.addEventListener('change', () => {
+      state.state = regionState.value;
+      state.page = 1;
+      syncShopUrl();
+      loadProducts();
+    });
+
+    let regionTimer = null;
+    regionPincode?.addEventListener('input', () => {
+      regionPincode.value = regionPincode.value.replace(/\D/g, '').slice(0, 6);
+      clearTimeout(regionTimer);
+      regionTimer = setTimeout(() => {
+        state.pincode = regionPincode.value;
+        state.page = 1;
+        syncShopUrl();
+        loadProducts();
+      }, 320);
+    });
+
+    regionClear?.addEventListener('click', () => {
+      state.state = '';
+      state.pincode = '';
+      if (regionState) regionState.value = '';
+      if (regionPincode) regionPincode.value = '';
+      state.page = 1;
+      syncShopUrl();
+      loadProducts();
+    });
+
     searchInput.addEventListener('input', () => {
       clearTimeout(searchTimer);
       searchTimer = setTimeout(() => {
@@ -771,10 +1059,13 @@
     clearFilters.addEventListener('click', () => {
       state.q = '';
       state.category = '';
+      state.vendor = '';
+      state.productId = '';
       state.sort = 'newest';
       state.page = 1;
       searchInput.value = '';
       sortSelect.value = 'newest';
+      syncShopUrl();
       loadProducts();
     });
 
@@ -803,15 +1094,17 @@
       const increase = event.target.closest('[data-inc]');
       const remove = event.target.closest('[data-remove]');
       if (decrease) {
-        const id = decrease.getAttribute('data-dec');
-        const line = state.cart.find((row) => row.productId === id);
-        if (line) setQty(id, line.qty - 1);
+        const key = decrease.getAttribute('data-dec');
+        const line = lineFromKey(key);
+        if (line) setQty(line.productId, line.qty - 1, line.purpose);
       } else if (increase) {
-        const id = increase.getAttribute('data-inc');
-        const line = state.cart.find((row) => row.productId === id);
-        if (line) setQty(id, line.qty + 1);
+        const key = increase.getAttribute('data-inc');
+        const line = lineFromKey(key);
+        if (line) setQty(line.productId, line.qty + 1, line.purpose);
       } else if (remove) {
-        removeFromCart(remove.getAttribute('data-remove'));
+        const key = remove.getAttribute('data-remove');
+        const line = lineFromKey(key);
+        if (line) removeFromCart(line.productId, line.purpose);
       }
     });
 
@@ -825,6 +1118,14 @@
       if (event.target === checkoutOverlay) closeCheckout();
     });
     if (couponApply) couponApply.addEventListener('click', applyCoupon);
+    if (deliveryTypeSelect) {
+      deliveryTypeSelect.addEventListener('change', () => {
+        syncDeliveryUi();
+        scheduleShippingQuote();
+      });
+    }
+    const pincodeInput = checkoutForm.querySelector('[name="pincode"]');
+    if (pincodeInput) pincodeInput.addEventListener('input', scheduleShippingQuote);
     if (couponInput) {
       couponInput.addEventListener('input', () => {
         cancelCouponRequest();
@@ -870,7 +1171,21 @@
     const params = new URLSearchParams(window.location.search);
     const checkoutId = params.get('checkout');
     const token = params.get('token');
+    state.site = String(params.get('site') || '').trim();
+    state.vendor = String(params.get('vendor') || '').trim();
+    state.productId = String(params.get('product') || '').trim();
+    state.purpose = params.get('purpose') === 'return-gift' ? 'return-gift' : 'gift';
+    state.state = String(params.get('state') || '').trim();
+    state.pincode = String(params.get('pincode') || '').replace(/\D/g, '').slice(0, 6);
+    if (regionPincode) regionPincode.value = state.pincode;
+    document.querySelectorAll('[data-purpose]').forEach((button) => {
+      button.setAttribute('aria-selected', button.dataset.purpose === state.purpose ? 'true' : 'false');
+    });
+    state.deliveryType = params.get('delivery') === 'host' ? 'host' : 'invitee';
+    if (deliveryTypeSelect) deliveryTypeSelect.value = state.deliveryType;
+    syncDeliveryUi();
     await loadProducts();
+    if (regionState && state.state) regionState.value = state.state;
     if (checkoutId && token) showStatus(checkoutId, token);
   }
 

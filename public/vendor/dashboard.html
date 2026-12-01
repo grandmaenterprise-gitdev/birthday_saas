@@ -164,21 +164,59 @@
           </div>
           <button class="btn btn-sm" type="button" data-new-product>New product</button>
         </div>
+        <div class="stat-grid">
+          <div class="stat-card">
+            <span>Live listings</span>
+            <strong id="product-stat-live">0</strong>
+            <small><span id="product-stat-pending">0</span> awaiting review · <span id="product-stat-suspended">0</span> suspended</small>
+          </div>
+          <div class="stat-card">
+            <span>Low stock</span>
+            <strong id="product-stat-low">0</strong>
+            <small>At or below each product's alert level</small>
+          </div>
+          <div class="stat-card">
+            <span>Out of stock</span>
+            <strong id="product-stat-out">0</strong>
+            <small>Hidden from new orders</small>
+          </div>
+          <div class="stat-card">
+            <span>Units sold</span>
+            <strong id="product-stat-sold">0</strong>
+            <small>Lifetime settled units</small>
+          </div>
+        </div>
         <div class="toolbar">
+          <input id="product-search" type="search" placeholder="Search name, SKU or tag" maxlength="100" style="max-width:260px" />
           <select id="product-filter" aria-label="Filter products">
             <option value="">All products</option>
             <option value="draft">Drafts</option>
             <option value="pending_moderation">Awaiting review</option>
             <option value="published">Live</option>
+            <option value="suspended">Suspended</option>
             <option value="rejected">Needs changes</option>
             <option value="archived">Archived</option>
           </select>
+          <select id="product-stock-filter" aria-label="Filter stock">
+            <option value="">Any stock</option>
+            <option value="low">Low stock</option>
+            <option value="out">Out of stock</option>
+          </select>
+          <select id="product-sort" aria-label="Sort products">
+            <option value="updated">Recently updated</option>
+            <option value="name">Name A-Z</option>
+            <option value="price_asc">Price low to high</option>
+            <option value="price_desc">Price high to low</option>
+            <option value="stock">Lowest stock first</option>
+            <option value="best_selling">Best selling</option>
+          </select>
+          <button class="btn btn-soft btn-sm" type="button" id="products-refresh">Refresh</button>
           <span class="spacer"></span>
           <span class="hint" id="product-count"></span>
         </div>
         <div class="product-table" id="product-list"></div>
         <div class="empty" id="product-empty" hidden>
-          No products yet. Add your first gift to start selling.
+          No products match this view. Add your first gift or clear the filters.
         </div>
       </section>
 
@@ -389,6 +427,7 @@
               <textarea name="description" maxlength="4000" required></textarea>
               <small>At least 10 characters. Describe materials, size and what is included.</small>
             </label>
+            <div class="form-divider"><span>Pricing &amp; stock</span></div>
             <div class="grid-2">
               <label class="field">
                 <span>Price (₹) *</span>
@@ -410,6 +449,76 @@
                 <input name="weightGrams" inputmode="numeric" required />
               </label>
             </div>
+            <div class="grid-2">
+              <label class="field">
+                <span>Low-stock alert</span>
+                <input name="lowStockThreshold" inputmode="numeric" value="5" />
+                <small>Warn me when stock reaches this level.</small>
+              </label>
+              <label class="field">
+                <span>HSN / SAC</span>
+                <input name="hsnCode" maxlength="12" placeholder="9503" />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field">
+                <span>Tags</span>
+                <input name="tags" maxlength="400" placeholder="balloons, birthday, reusable" />
+                <small>Comma separated. Helps search in the gift shop.</small>
+              </label>
+              <label class="field">
+                <span>Delivery zones</span>
+                <input name="deliveryZones" maxlength="400" placeholder="all_india" />
+              </label>
+            </div>
+
+            <div class="form-divider"><span>Where this product can be sold</span></div>
+            <label class="terms">
+              <input type="checkbox" name="sellAllIndia" id="product-sell-all-india" checked />
+              <span>Sell across India (leave the state and PIN filters empty)</span>
+            </label>
+            <div class="grid-2" id="sell-region-fields">
+              <label class="field">
+                <span>States / regions</span>
+                <select name="sellStates" id="product-sell-states" multiple size="5"></select>
+                <small>Choose one or more. Hold Ctrl / Cmd to select several.</small>
+              </label>
+              <label class="field">
+                <span>PIN codes or prefixes</span>
+                <input name="sellPincodes" maxlength="500" placeholder="560038, 560*, 4000*" />
+                <small>Optional. A 6-digit PIN is exact; 560* means every PIN starting 560.</small>
+              </label>
+            </div>
+
+            <div class="form-divider"><span>Return-gift pricing</span></div>
+            <label class="terms">
+              <input type="checkbox" name="returnGiftEnabled" id="product-return-gift-enabled" />
+              <span>Offer this product for return gifts or party giveaways</span>
+            </label>
+            <div class="grid-2 return-gift-fields" id="return-gift-fields" hidden>
+              <label class="field">
+                <span>Return-gift unit price (₹)</span>
+                <input name="returnGiftUnitPrice" inputmode="decimal" placeholder="Usually lower than the retail price" />
+              </label>
+              <label class="field">
+                <span>Minimum pieces per order *</span>
+                <input name="returnGiftMinQty" inputmode="numeric" value="10" />
+              </label>
+              <label class="field">
+                <span>Bundle size (pieces)</span>
+                <input name="returnGiftBundleQty" inputmode="numeric" placeholder="e.g. 12" />
+                <small>Leave blank for per-piece pricing only.</small>
+              </label>
+              <label class="field">
+                <span>Bundle price (₹)</span>
+                <input name="returnGiftBundlePrice" inputmode="decimal" placeholder="e.g. 500 for 12 pieces" />
+              </label>
+              <label class="field" style="grid-column:1/-1">
+                <span>Return-gift note</span>
+                <input name="returnGiftNote" maxlength="240" placeholder="Packed individually, ready for school bags…" />
+              </label>
+            </div>
+            <div class="form-divider"><span>Packing &amp; delivery</span></div>
             <div class="grid-3">
               <label class="field">
                 <span>Length (cm)</span>
@@ -489,6 +598,45 @@
         <div class="modal-foot">
           <button class="btn btn-ghost btn-sm" id="order-cancel" type="button">Close</button>
           <button class="btn btn-sm" type="submit" id="order-submit">Update order</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="product-preview-overlay" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="product-preview-title">
+      <div class="modal-head">
+        <h2 id="product-preview-title">Storefront preview</h2>
+        <button class="icon-button" id="product-preview-close" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" id="product-preview-body"></div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost btn-sm" id="product-preview-done" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="stock-overlay" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="stock-modal-title">
+      <div class="modal-head">
+        <h2 id="stock-modal-title">Update stock</h2>
+        <button class="icon-button" id="stock-close" type="button" aria-label="Close">✕</button>
+      </div>
+      <form id="stock-form" novalidate>
+        <div class="modal-body">
+          <div class="form-stack">
+            <p class="hint" id="stock-product-name"></p>
+            <label class="field">
+              <span>Available units *</span>
+              <input name="stock" inputmode="numeric" min="0" step="1" required />
+              <small>Set 0 to hide the listing from new orders.</small>
+            </label>
+            <p class="form-error" id="stock-error" role="alert"></p>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost btn-sm" id="stock-cancel" type="button">Cancel</button>
+          <button class="btn btn-sm" type="submit" id="stock-submit">Save stock</button>
         </div>
       </form>
     </div>

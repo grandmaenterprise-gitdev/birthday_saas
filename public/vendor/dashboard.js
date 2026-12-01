@@ -6,6 +6,7 @@
     draft: 'Draft',
     pending_moderation: 'Awaiting review',
     published: 'Live',
+    suspended: 'Suspended',
     rejected: 'Needs changes',
     archived: 'Archived',
   };
@@ -13,6 +14,7 @@
     draft: 'badge-grey',
     pending_moderation: 'badge',
     published: 'badge-green',
+    suspended: 'badge-red',
     rejected: 'badge-red',
     archived: 'badge-grey',
   };
@@ -34,9 +36,19 @@
     refunded: [],
     pending_payment: [],
   };
+  const INDIAN_STATES = [
+    'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat', 'Haryana',
+    'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur',
+    'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana',
+    'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Andaman and Nicobar Islands', 'Chandigarh',
+    'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir', 'Ladakh', 'Lakshadweep', 'Puducherry',
+  ];
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+  // `form.elements.length` is the collection's numeric length, not the `length`
+  // dimension input. Always resolve controls by name so dimensions keep working.
+  const field = (form, name) => (form && form.elements.namedItem(name)) || null;
   const money = (value) =>
     new Intl.NumberFormat('en-IN', {
       style: 'currency',
@@ -73,12 +85,17 @@
     categories: [],
     products: [],
     productCounts: {},
+    productStats: null,
     productFilter: '',
+    productStock: '',
+    productSort: 'updated',
+    productQuery: '',
     orders: [],
     orderFilter: '',
     earnings: null,
     editingId: null,
     editingImages: [],
+    stockProductId: null,
     activeOrder: null,
     tab: 'overview',
   };
@@ -156,6 +173,10 @@
       if (!select) return;
       select.innerHTML = `<option value="">Choose a category</option>${options}`;
     });
+    const states = $('#product-sell-states');
+    if (states && !states.options.length) {
+      states.innerHTML = INDIAN_STATES.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
+    }
   }
 
   async function loadMe() {
@@ -386,19 +407,45 @@
   /* -------------------------------- products -------------------------------- */
 
   async function loadProducts() {
-    const query = state.productFilter ? `?status=${encodeURIComponent(state.productFilter)}` : '';
+    const params = new URLSearchParams();
+    if (state.productFilter) params.set('status', state.productFilter);
+    if (state.productStock) params.set('stock', state.productStock);
+    if (state.productQuery) params.set('q', state.productQuery);
+    if (state.productSort) params.set('sort', state.productSort);
+    const query = params.toString() ? `?${params.toString()}` : '';
     const data = await api(`/api/vendor/products${query}`);
     state.products = data.products || [];
     state.productCounts = data.counts || {};
+    state.productStats = data.stats || null;
     renderProducts();
+  }
+
+  function returnGiftSummary(returnGift) {
+    const rg = returnGift && typeof returnGift === 'object' ? returnGift : {};
+    if (!rg.enabled) return '';
+    const unit = Number(rg.unitPrice) > 0 ? money(rg.unitPrice) : 'retail price';
+    const min = Math.max(1, Number(rg.minQty) || 1);
+    const bundle =
+      Number(rg.bundleQty) > 1 && Number(rg.bundlePrice) > 0
+        ? ` · ${rg.bundleQty} for ${money(rg.bundlePrice)}`
+        : '';
+    return `Return gifts ${unit === 'retail price' ? unit : `${unit}/pc`} · min ${min}${bundle}`;
   }
 
   function renderProducts() {
     const list = $('#product-list');
     const empty = $('#product-empty');
     const products = state.products;
+    const stats = state.productStats || {};
     empty.hidden = products.length > 0;
     $('#product-count').textContent = `${products.length} ${products.length === 1 ? 'product' : 'products'}`;
+    $('#product-stat-live').textContent = String(stats.published || 0);
+    $('#product-stat-pending').textContent = String(stats.pending || 0);
+    const suspended = $('#product-stat-suspended');
+    if (suspended) suspended.textContent = String(stats.suspended || 0);
+    $('#product-stat-low').textContent = String(stats.lowStock || 0);
+    $('#product-stat-out').textContent = String(stats.outOfStock || 0);
+    $('#product-stat-sold').textContent = String(stats.unitsSold || 0);
     if (!products.length) {
       list.innerHTML = '';
       return;
@@ -408,33 +455,77 @@
         const cover = product.images && product.images.length ? product.images[0] : '';
         const price = product.salePrice ? product.salePrice : product.price;
         const archived = product.status === 'archived';
+        const outOfStock = Number(product.stock) < 1;
+        const lowStock = !outOfStock && Number(product.stock) <= Number(product.lowStockThreshold || 5);
+        const returnSummary = returnGiftSummary(product.returnGift);
         return `
           <div class="table-row">
             ${cover ? `<img src="${esc(cover)}" alt="" loading="lazy" />` : '<span class="thumb-placeholder">🎁</span>'}
             <div>
               <div class="table-title">${esc(product.name)}</div>
-              <div class="table-meta">${esc(product.sku)} · ${esc(product.categoryLabel)}</div>
+              <div class="table-meta">${esc(product.sku)} · ${esc(product.categoryLabel)}${
+                product.soldCount ? ` · ${product.soldCount} sold` : ''
+              }</div>
+              <div class="table-meta">${esc(product.availabilityLabel || 'All India')}</div>
+              ${
+                returnSummary
+                  ? `<div class="table-meta" style="color:#067647;font-weight:700">${esc(returnSummary)}</div>`
+                  : ''
+              }
               ${
                 product.rejectionReason
                   ? `<div class="text-danger">Review note: ${esc(product.rejectionReason)}</div>`
                   : ''
               }
               ${product.editRequested ? '<div class="text-danger">The platform asked for edits.</div>' : ''}
+              ${
+                product.tags && product.tags.length
+                  ? `<div class="table-meta">${product.tags.slice(0, 4).map(esc).join(' · ')}</div>`
+                  : ''
+              }
             </div>
             <div>
               <div class="table-price">${money(price)}</div>
-              <div class="table-stock">${product.stock} in stock</div>
+              ${
+                product.salePrice
+                  ? `<div class="table-stock" style="text-decoration:line-through">${money(product.price)}</div>`
+                  : ''
+              }
+              <div class="table-stock">${product.soldCount || 0} sold</div>
+            </div>
+            <div>
+              <span class="badge ${outOfStock ? 'badge-red' : lowStock ? 'badge' : 'badge-green'}">${
+                outOfStock ? 'Out of stock' : lowStock ? `Low: ${product.stock}` : `${product.stock} in stock`
+              }</span>
+              <div class="table-stock">Updated ${when(product.updatedAt)}</div>
             </div>
             <span class="badge ${PRODUCT_STATUS_CLASS[product.status] || 'badge-grey'}">
               ${esc(PRODUCT_STATUS_LABELS[product.status] || titleCase(product.status))}
             </span>
             <div class="row-actions">
+              <button class="btn btn-sm btn-ghost" type="button" data-product-preview="${esc(product.id)}">
+                Preview
+              </button>
               ${
                 archived
                   ? ''
                   : `<button class="btn btn-sm btn-ghost" type="button" data-product-edit="${esc(product.id)}">
                       Edit
                     </button>`
+              }
+              ${
+                product.status === 'published'
+                  ? `<button class="btn btn-sm btn-ghost" type="button" data-product-suspend="${esc(product.id)}">
+                      Suspend
+                    </button>`
+                  : ''
+              }
+              ${
+                product.status === 'suspended'
+                  ? `<button class="btn btn-sm" type="button" data-product-resume="${esc(product.id)}">
+                      Resume
+                    </button>`
+                  : ''
               }
               ${
                 ['draft', 'rejected'].includes(product.status)
@@ -446,7 +537,13 @@
               ${
                 archived
                   ? ''
-                  : `<button class="btn btn-sm btn-ghost" type="button" data-product-archive="${esc(product.id)}">
+                  : `<button class="btn btn-sm btn-ghost" type="button" data-product-stock="${esc(product.id)}">
+                      Stock
+                    </button>
+                    <button class="btn btn-sm btn-ghost" type="button" data-product-duplicate="${esc(product.id)}">
+                      Duplicate
+                    </button>
+                    <button class="btn btn-sm btn-ghost" type="button" data-product-archive="${esc(product.id)}">
                       Archive
                     </button>`
               }
@@ -471,6 +568,29 @@
       .join('');
   }
 
+  function syncProductAvailabilityFields() {
+    const form = $('#product-form');
+    if (!form) return;
+    const allIndia = Boolean(form.elements.sellAllIndia && form.elements.sellAllIndia.checked);
+    const box = $('#sell-region-fields');
+    if (box) box.hidden = allIndia;
+    if (form.elements.sellStates) form.elements.sellStates.disabled = allIndia;
+    if (form.elements.sellPincodes) form.elements.sellPincodes.disabled = allIndia;
+  }
+
+  function syncReturnGiftFields() {
+    const form = $('#product-form');
+    if (!form) return;
+    const enabled = Boolean(form.elements.returnGiftEnabled && form.elements.returnGiftEnabled.checked);
+    const box = $('#return-gift-fields');
+    if (box) box.hidden = !enabled;
+    ['returnGiftUnitPrice', 'returnGiftMinQty', 'returnGiftBundleQty', 'returnGiftBundlePrice', 'returnGiftNote'].forEach(
+      (name) => {
+        if (form.elements[name]) form.elements[name].disabled = !enabled;
+      }
+    );
+  }
+
   function openProductModal(product) {
     const form = $('#product-form');
     form.reset();
@@ -493,19 +613,55 @@
         height: product.dimensions && product.dimensions.height,
         estimatedDeliveryDays: product.estimatedDeliveryDays,
         returnPolicy: product.returnPolicy,
+        lowStockThreshold: product.lowStockThreshold == null ? 5 : product.lowStockThreshold,
+        hsnCode: product.hsnCode || '',
+        tags: (product.tags || []).join(', '),
+        deliveryZones: (product.deliveryZones || []).join(', '),
+        sellPincodes: (product.sellPincodes || []).join(', '),
+        returnGiftUnitPrice:
+          product.returnGift && product.returnGift.unitPrice != null ? product.returnGift.unitPrice : '',
+        returnGiftMinQty: product.returnGift && product.returnGift.minQty ? product.returnGift.minQty : 10,
+        returnGiftBundleQty: product.returnGift && product.returnGift.bundleQty ? product.returnGift.bundleQty : '',
+        returnGiftBundlePrice:
+          product.returnGift && product.returnGift.bundlePrice != null ? product.returnGift.bundlePrice : '',
+        returnGiftNote: (product.returnGift && product.returnGift.note) || '',
       };
       Object.entries(values).forEach(([key, value]) => {
-        if (form.elements[key]) form.elements[key].value = value == null ? '' : value;
+        const control = field(form, key);
+        if (control) control.value = value == null ? '' : value;
       });
+      if (form.elements.sellAllIndia) form.elements.sellAllIndia.checked = product.sellAllIndia !== false;
+      if (form.elements.returnGiftEnabled) {
+        form.elements.returnGiftEnabled.checked = Boolean(product.returnGift && product.returnGift.enabled);
+      }
+      const selectedStates = new Set((product.sellStates || []).map((name) => String(name).toLowerCase()));
+      if (form.elements.sellStates) {
+        [...form.elements.sellStates.options].forEach((option) => {
+          option.selected = selectedStates.has(option.value.toLowerCase());
+        });
+      }
       setProductImages(Array.isArray(product.images) ? product.images : []);
     } else {
       form.elements.stock.value = '1';
       form.elements.weightGrams.value = '500';
-      form.elements.length.value = '20';
-      form.elements.width.value = '15';
-      form.elements.height.value = '10';
+      field(form, 'length').value = '20';
+      field(form, 'width').value = '15';
+      field(form, 'height').value = '10';
+      form.elements.lowStockThreshold.value = '5';
+      form.elements.deliveryZones.value = 'all_india';
+      if (form.elements.sellAllIndia) form.elements.sellAllIndia.checked = true;
+      if (form.elements.returnGiftEnabled) form.elements.returnGiftEnabled.checked = false;
+      if (form.elements.sellPincodes) form.elements.sellPincodes.value = '';
+      if (form.elements.returnGiftMinQty) form.elements.returnGiftMinQty.value = '10';
+      if (form.elements.sellStates) {
+        [...form.elements.sellStates.options].forEach((option) => {
+          option.selected = false;
+        });
+      }
       setProductImages([]);
     }
+    syncProductAvailabilityFields();
+    syncReturnGiftFields();
     $('#product-overlay').hidden = false;
     document.body.classList.add('modal-open');
     setTimeout(() => form.elements.name.focus(), 40);
@@ -556,12 +712,40 @@
       stock: elements.stock.value,
       weightGrams: elements.weightGrams.value,
       dimensions: {
-        length: elements.length.value,
-        width: elements.width.value,
-        height: elements.height.value,
+        length: field(form, 'length').value,
+        width: field(form, 'width').value,
+        height: field(form, 'height').value,
       },
       estimatedDeliveryDays: elements.estimatedDeliveryDays.value.trim(),
       returnPolicy: elements.returnPolicy.value.trim(),
+      lowStockThreshold: elements.lowStockThreshold.value,
+      hsnCode: elements.hsnCode.value.trim(),
+      tags: elements.tags.value
+        .split(',')
+        .map((tag) => tag.trim())
+        .filter(Boolean),
+      deliveryZones: elements.deliveryZones.value
+        .split(',')
+        .map((zone) => zone.trim())
+        .filter(Boolean),
+      sellAllIndia: Boolean(elements.sellAllIndia && elements.sellAllIndia.checked),
+      sellStates: elements.sellStates
+        ? [...elements.sellStates.selectedOptions].map((option) => option.value)
+        : [],
+      sellPincodes: elements.sellPincodes
+        ? elements.sellPincodes.value
+            .split(',')
+            .map((pin) => pin.trim())
+            .filter(Boolean)
+        : [],
+      returnGift: {
+        enabled: Boolean(elements.returnGiftEnabled && elements.returnGiftEnabled.checked),
+        unitPrice: elements.returnGiftUnitPrice ? elements.returnGiftUnitPrice.value.trim() : '',
+        minQty: elements.returnGiftMinQty ? elements.returnGiftMinQty.value.trim() || 1 : 1,
+        bundleQty: elements.returnGiftBundleQty ? elements.returnGiftBundleQty.value.trim() : '',
+        bundlePrice: elements.returnGiftBundlePrice ? elements.returnGiftBundlePrice.value.trim() : '',
+        note: elements.returnGiftNote ? elements.returnGiftNote.value.trim() : '',
+      },
       images: state.editingImages,
       submit: mode === 'submit',
     };
@@ -628,13 +812,15 @@
 
   function orderItemsHtml(order) {
     return (order.items || [])
-      .map(
-        (item) => `
+      .map((item) => {
+        const qty = Number(item.qty || item.quantity) || 0;
+        const purpose = item.purposeLabel ? ` · ${esc(item.purposeLabel)}` : '';
+        return `
           <div>
-            <span>${esc(item.name)} × ${item.quantity}</span>
-            <span>${money(item.lineTotal || item.price * item.quantity)}</span>
-          </div>`
-      )
+            <span>${esc(item.name)} × ${qty}${purpose}</span>
+            <span>${money(item.lineTotal || item.price * qty)}</span>
+          </div>`;
+      })
       .join('');
   }
 
@@ -667,6 +853,11 @@
         #${esc(String(order.id || '').slice(-6).toUpperCase())} · placed ${when(order.createdAt)}
         · <span class="badge">${esc(ORDER_STATUS_LABELS[order.status] || titleCase(order.status))}</span>
       </p>
+      <p class="hint">
+        Delivery: <strong>${esc(order.deliveryTypeLabel || 'Order placer / invitee')}</strong>
+        · Shipping: ${esc(order.shippingProviderName || 'Manual shipping')}
+        ${order.shippingEta ? ` · ${esc(order.shippingEta)}` : ''}
+      </p>
       <div class="order-items">
         ${orderItemsHtml(order)}
         <div><span>Subtotal</span><span>${money(order.subtotal)}</span></div>
@@ -678,7 +869,7 @@
       ${
         hasAddress
           ? `<div class="bank-summary">
-              <strong>Ship to</strong>
+              <strong>Deliver to ${esc(order.deliveryTypeLabel || 'order placer / invitee')}</strong>
               ${esc(address.name)} · ${esc(address.phone)}<br />
               ${esc(address.line1)}${address.line2 ? `, ${esc(address.line2)}` : ''}<br />
               ${esc(address.city)}, ${esc(address.state)} ${esc(address.pincode)}
@@ -886,7 +1077,8 @@
     const form = $('#profile-form');
     fillCategorySelects();
     ['businessName', 'contactName', 'phone', 'category', 'gstNumber'].forEach((key) => {
-      if (form.elements[key]) form.elements[key].value = vendor[key] || '';
+      const control = field(form, key);
+      if (control) control.value = vendor[key] || '';
     });
     const bank = vendor.bank || {};
     $('#settings-bank').innerHTML = bank.accountLast4
@@ -1024,6 +1216,48 @@
     }
   }
 
+  async function suspendProduct(productId) {
+    const product = state.products.find((row) => row.id === productId);
+    if (!product) return;
+    if (
+      !window.confirm(
+        `Suspend "${product.name}"? It will be hidden from the gift shop until you resume it.`
+      )
+    ) {
+      return;
+    }
+    try {
+      const result = await api(`/api/vendor/products/${encodeURIComponent(productId)}/suspend`, {
+        method: 'POST',
+        body: {},
+      });
+      toastMessage(result.message || 'Product suspended.');
+      await loadProducts();
+      loadMe().catch(() => {});
+    } catch (err) {
+      toastMessage(err.message);
+    }
+  }
+
+  async function resumeProduct(productId) {
+    const product = state.products.find((row) => row.id === productId);
+    if (!product) return;
+    if (!window.confirm(`Resume "${product.name}" and make it live in the gift shop again?`)) {
+      return;
+    }
+    try {
+      const result = await api(`/api/vendor/products/${encodeURIComponent(productId)}/resume`, {
+        method: 'POST',
+        body: {},
+      });
+      toastMessage(result.message || 'Product is live again.');
+      await loadProducts();
+      loadMe().catch(() => {});
+    } catch (err) {
+      toastMessage(err.message);
+    }
+  }
+
   async function archiveProduct(productId) {
     const product = state.products.find((row) => row.id === productId);
     if (!product) return;
@@ -1041,6 +1275,109 @@
     }
   }
 
+  function previewProduct(productId) {
+    const product = state.products.find((row) => row.id === productId);
+    if (!product) return;
+    const cover = product.images && product.images[0];
+    const price = product.salePrice || product.price;
+    const returnSummary = returnGiftSummary(product.returnGift);
+    $('#product-preview-body').innerHTML = `
+      ${cover ? `<img src="${esc(cover)}" alt="" style="width:100%;max-height:300px;object-fit:cover;border-radius:16px" />` : ''}
+      <p class="hint">${esc(product.vendorName || state.vendor?.businessName || 'Your store')} · ${esc(
+        product.categoryLabel
+      )}</p>
+      <h3 style="margin:6px 0">${esc(product.name)}</h3>
+      <p><strong style="font-size:1.4rem">${money(price)}</strong>${
+        product.salePrice ? ` <span class="hint" style="text-decoration:line-through">${money(product.price)}</span>` : ''
+      }</p>
+      <p>${esc(product.description)}</p>
+      <div class="bank-summary">
+        <div><strong>Stock</strong> · ${Number(product.stock) || 0} units</div>
+        <div><strong>SKU</strong> · ${esc(product.sku)}</div>
+        <div><strong>Ships to</strong> · ${esc(product.availabilityLabel || 'All India')}</div>
+        <div><strong>Delivery</strong> · ${esc(product.estimatedDeliveryDays || '—')}</div>
+        <div><strong>Returns</strong> · ${esc(product.returnPolicy || '—')}</div>
+        ${returnSummary ? `<div style="color:#067647"><strong>Return gifts</strong> · ${esc(returnSummary)}</div>` : ''}
+        ${product.tags && product.tags.length ? `<div><strong>Tags</strong> · ${product.tags.map(esc).join(', ')}</div>` : ''}
+      </div>`;
+    $('#product-preview-title').textContent = product.name;
+    $('#product-preview-overlay').hidden = false;
+    document.body.classList.add('modal-open');
+  }
+
+  function closeProductPreview() {
+    $('#product-preview-overlay').hidden = true;
+    document.body.classList.remove('modal-open');
+  }
+
+  async function duplicateProduct(productId) {
+    const product = state.products.find((row) => row.id === productId);
+    if (!product) return;
+    if (!window.confirm(`Duplicate “${product.name}” as a new draft?`)) return;
+    try {
+      const result = await api(`/api/vendor/products/${encodeURIComponent(productId)}/duplicate`, {
+        method: 'POST',
+        body: {},
+      });
+      toastMessage(result.message || 'Product duplicated.');
+      await loadProducts();
+      loadMe().catch(() => {});
+    } catch (err) {
+      toastMessage(err.message);
+    }
+  }
+
+  function openStockModal(productId) {
+    const product = state.products.find((row) => row.id === productId);
+    if (!product) return;
+    state.stockProductId = productId;
+    const form = $('#stock-form');
+    form.reset();
+    form.elements.stock.value = String(product.stock ?? 0);
+    $('#stock-product-name').textContent = `“${product.name}” · ${product.sku || 'No SKU'}`;
+    $('#stock-error').textContent = '';
+    $('#stock-overlay').hidden = false;
+    document.body.classList.add('modal-open');
+    setTimeout(() => form.elements.stock.focus(), 40);
+  }
+
+  function closeStockModal() {
+    $('#stock-overlay').hidden = true;
+    document.body.classList.remove('modal-open');
+    state.stockProductId = null;
+  }
+
+  async function submitStock(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const error = $('#stock-error');
+    error.textContent = '';
+    if (!form.checkValidity()) {
+      form.reportValidity();
+      return;
+    }
+    const stock = Number(String(form.elements.stock.value || '').replace(/[^\d]/g, ''));
+    if (!Number.isFinite(stock) || stock < 0) {
+      error.textContent = 'Enter a whole number of units.';
+      return;
+    }
+    const button = $('#stock-submit');
+    setBusy(button, true, 'Saving…');
+    try {
+      const result = await api(`/api/vendor/products/${encodeURIComponent(state.stockProductId)}`, {
+        method: 'PUT',
+        body: { stock },
+      });
+      closeStockModal();
+      toastMessage(result.message || 'Stock updated.');
+      await loadProducts();
+    } catch (err) {
+      error.textContent = err.message;
+    } finally {
+      setBusy(button, false);
+    }
+  }
+
   function wireEvents() {
     $('#login-form').addEventListener('submit', submitLogin);
     $$('.login-tab').forEach((button) => {
@@ -1050,6 +1387,9 @@
     $('#phone-send-otp').addEventListener('click', sendPhoneOtp);
     $('#logout-button').addEventListener('click', logout);
     $('#product-form').addEventListener('submit', submitProduct);
+    $('#stock-form').addEventListener('submit', submitStock);
+    $('#product-sell-all-india')?.addEventListener('change', syncProductAvailabilityFields);
+    $('#product-return-gift-enabled')?.addEventListener('change', syncReturnGiftFields);
     $('#order-form').addEventListener('submit', submitOrderStatus);
     $('#payout-form').addEventListener('submit', submitPayout);
     $('#profile-form').addEventListener('submit', submitProfile);
@@ -1061,6 +1401,26 @@
 
     $('#product-filter').addEventListener('change', (event) => {
       state.productFilter = event.target.value;
+      loadProducts().catch((err) => toastMessage(err.message));
+    });
+
+    let productSearchTimer = null;
+    $('#product-search').addEventListener('input', (event) => {
+      clearTimeout(productSearchTimer);
+      productSearchTimer = setTimeout(() => {
+        state.productQuery = event.target.value.trim();
+        loadProducts().catch((err) => toastMessage(err.message));
+      }, 250);
+    });
+    $('#product-stock-filter').addEventListener('change', (event) => {
+      state.productStock = event.target.value;
+      loadProducts().catch((err) => toastMessage(err.message));
+    });
+    $('#product-sort').addEventListener('change', (event) => {
+      state.productSort = event.target.value;
+      loadProducts().catch((err) => toastMessage(err.message));
+    });
+    $('#products-refresh').addEventListener('click', () => {
       loadProducts().catch((err) => toastMessage(err.message));
     });
 
@@ -1103,9 +1463,34 @@
         submitProductForReview(submit.dataset.productSubmit);
         return;
       }
+      const suspend = event.target.closest('[data-product-suspend]');
+      if (suspend) {
+        suspendProduct(suspend.dataset.productSuspend);
+        return;
+      }
+      const resume = event.target.closest('[data-product-resume]');
+      if (resume) {
+        resumeProduct(resume.dataset.productResume);
+        return;
+      }
       const archive = event.target.closest('[data-product-archive]');
       if (archive) {
         archiveProduct(archive.dataset.productArchive);
+        return;
+      }
+      const preview = event.target.closest('[data-product-preview]');
+      if (preview) {
+        previewProduct(preview.dataset.productPreview);
+        return;
+      }
+      const duplicate = event.target.closest('[data-product-duplicate]');
+      if (duplicate) {
+        duplicateProduct(duplicate.dataset.productDuplicate);
+        return;
+      }
+      const stock = event.target.closest('[data-product-stock]');
+      if (stock) {
+        openStockModal(stock.dataset.productStock);
         return;
       }
       const order = event.target.closest('[data-order-id]');
@@ -1127,9 +1512,19 @@
         closeOrderModal();
         return;
       }
+      if (event.target.closest('#stock-close, #stock-cancel')) {
+        closeStockModal();
+        return;
+      }
+      if (event.target.closest('#product-preview-close, #product-preview-done')) {
+        closeProductPreview();
+        return;
+      }
       if (event.target.classList.contains('modal-overlay')) {
         closeProductModal();
         closeOrderModal();
+        closeStockModal();
+        closeProductPreview();
       }
     });
 
@@ -1137,6 +1532,8 @@
       if (event.key !== 'Escape') return;
       if (!$('#product-overlay').hidden) closeProductModal();
       if (!$('#order-overlay').hidden) closeOrderModal();
+      if (!$('#stock-overlay').hidden) closeStockModal();
+      if (!$('#product-preview-overlay').hidden) closeProductPreview();
     });
   }
 

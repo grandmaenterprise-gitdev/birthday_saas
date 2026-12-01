@@ -94,6 +94,20 @@
             </button>
           </div>
           <div class="category-row" id="category-row" role="group" aria-label="Filter by category"></div>
+          <div class="shop-mode-bar">
+            <div class="shop-mode-tabs" role="tablist" aria-label="Shopping mode">
+              <button class="shop-mode" type="button" role="tab" data-purpose="gift" aria-selected="true">🎁 Gifts</button>
+              <button class="shop-mode" type="button" role="tab" data-purpose="return-gift" aria-selected="false">🎀 Return gifts</button>
+            </div>
+            <div class="shop-location-row">
+              <select id="region-state" aria-label="Delivery state">
+                <option value="">All states</option>
+              </select>
+              <input id="region-pincode" inputmode="numeric" maxlength="6" placeholder="Delivery PIN" aria-label="Delivery PIN code" />
+              <button class="btn btn-soft btn-sm" id="region-clear" type="button">Clear</button>
+            </div>
+          </div>
+          <p class="shop-mode-note" id="shop-mode-note"></p>
         </div>
       </div>
 
@@ -114,6 +128,7 @@
         </div>
       </section>
     </div>
+  </main>
 
   <footer class="shop-footer">
     <div class="container">
@@ -165,7 +180,15 @@
               <input name="email" type="email" autocomplete="email" required />
             </label>
             <label class="field">
-              <span>Delivery address *</span>
+              <span>Deliver to *</span>
+              <select name="deliveryType" id="checkout-delivery-type">
+                <option value="invitee">Me / the person placing the order</option>
+                <option value="host">The birthday host's premises</option>
+              </select>
+              <small id="checkout-delivery-hint">The courier will deliver to the address below.</small>
+            </label>
+            <label class="field">
+              <span id="checkout-address-label">Delivery address *</span>
               <input name="line1" autocomplete="address-line1" maxlength="200" required />
             </label>
             <label class="field">
@@ -206,6 +229,11 @@
               <span>Coupon discount <span id="checkout-coupon-code"></span></span>
               <strong id="checkout-discount">−₹0</strong>
             </div>
+            <div class="summary-line" id="checkout-shipping-row" hidden>
+              <span>Shipping estimate <span id="checkout-shipping-provider"></span></span>
+              <strong id="checkout-shipping">₹0</strong>
+            </div>
+            <p class="hint" id="checkout-shipping-note"></p>
             <div class="checkout-total">
               <span>Items total before shipping</span>
               <span id="checkout-total">₹0</span>
@@ -232,4 +260,3 @@
 </body>
 </html>
 
-  </main>

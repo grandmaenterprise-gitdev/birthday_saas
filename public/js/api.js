@@ -490,9 +490,20 @@ export const api = {
     removeGuest: (phone) =>
       request(`/api/dashboard/guests/${encodeURIComponent(phone)}`, { method: 'DELETE', admin: true }),
     setPublished: (published) => request('/api/dashboard/publish', { method: 'PUT', body: { published }, admin: true }),
-  getPartners: () => request('/api/dashboard/partners', { admin: true }),
-  revokePartner: (partnerId) =>
-    request(`/api/dashboard/partners/${encodeURIComponent(partnerId)}`, { method: 'DELETE', admin: true }),
+    getPartners: () => request('/api/dashboard/partners', { admin: true }),
+    revokePartner: (partnerId) =>
+      request(`/api/dashboard/partners/${encodeURIComponent(partnerId)}`, { method: 'DELETE', admin: true }),
+    getMarketplace: (params) => {
+      const query =
+        params && typeof params === 'object'
+          ? new URLSearchParams(
+              Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== '')
+            ).toString()
+          : '';
+      return request(`/api/dashboard/marketplace${query ? `?${query}` : ''}`, { admin: true });
+    },
+    addMarketplaceGift: (gift) =>
+      request('/api/dashboard/marketplace/gifts', { method: 'POST', body: gift, admin: true }),
     changePassword: (newPassword) =>
       request('/api/admin/password', { method: 'POST', body: { newPassword }, admin: true }),
   },

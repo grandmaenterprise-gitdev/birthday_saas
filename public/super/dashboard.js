@@ -12,6 +12,8 @@ const SECTIONS = [
   { id: 'domains', label: 'Domains', icon: '🌐', group: 'Operate', subtitle: 'Custom hostnames, DNS verification and activation' },
   { id: 'subscriptions', label: 'Subscriptions', icon: '💳', group: 'Operate', subtitle: 'Orders, webhooks and refunds' },
   { id: 'marketplace', label: 'Marketplace orders', icon: '🛍', group: 'Commerce', subtitle: 'Gift-shop orders and vendor fulfilment' },
+  { id: 'product-storage', label: 'Product media', icon: '🖼', group: 'Commerce', subtitle: 'Choose where vendor product photos are stored' },
+  { id: 'shipping', label: 'Shipping', icon: '🚚', group: 'Commerce', subtitle: 'Carrier routing, rates and delivery rules' },
   { id: 'vendors', label: 'Vendors', icon: '🏪', group: 'Commerce', subtitle: 'Applications, active vendors and product moderation' },
   { id: 'partners', label: 'Partners', icon: '🤝', group: 'Commerce', subtitle: 'Referral programme, approvals and commissions' },
   { id: 'payouts', label: 'Payouts', icon: '🏦', group: 'Commerce', subtitle: 'Settle vendor and partner balances' },
@@ -1664,18 +1666,24 @@ async function renderVendors(params) {
   const tab = ['applications', 'vendors', 'products'].includes(params.get('tab'))
     ? params.get('tab')
     : 'applications';
+  const productStatus = params.get('status') || 'all';
+  const productVendor = params.get('vendorId') || '';
+  const productQuery = params.get('q') || '';
+  const productParams = new URLSearchParams({ status: productStatus });
+  if (productVendor) productParams.set('vendorId', productVendor);
+  if (productQuery) productParams.set('q', productQuery);
   const [applicationsPayload, vendorsPayload, productsPayload] = await Promise.all([
     api('/api/super/vendors/applications'),
     api('/api/super/vendors'),
-    api('/api/super/vendors/products?status=all'),
+    api(`/api/super/vendors/products?${productParams.toString()}`),
   ]);
   const applications = applicationsPayload.applications || [];
   const vendors = vendorsPayload.vendors || [];
   const products = productsPayload.products || [];
+  const categories = productsPayload.categories || [];
   const pendingApps = applications.filter((row) =>
     ['submitted', 'under_review', 'more_info_required'].includes(row.status)
   );
-  const pendingProducts = products.filter((row) => row.status === 'pending_moderation');
 
   const tabs = `<div class="tabs">
     <button class="tab ${tab === 'applications' ? 'active' : ''}" type="button" data-vendor-tab="applications">Applications <span class="count">${
@@ -1684,8 +1692,8 @@ async function renderVendors(params) {
     <button class="tab ${tab === 'vendors' ? 'active' : ''}" type="button" data-vendor-tab="vendors">Active vendors <span class="count">${
       vendors.length
     }</span></button>
-    <button class="tab ${tab === 'products' ? 'active' : ''}" type="button" data-vendor-tab="products">Product moderation <span class="count">${
-      pendingProducts.length
+    <button class="tab ${tab === 'products' ? 'active' : ''}" type="button" data-vendor-tab="products">Catalogue &amp; moderation <span class="count">${
+      productsPayload.counts?.pending_moderation || 0
     }</span></button>
   </div>`;
 
@@ -1758,21 +1766,68 @@ async function renderVendors(params) {
       </tbody></table></div></div>`;
   }
   if (tab === 'products') {
-    content = `<div class="card"><div class="card-head"><div><h3>Product moderation</h3><p>Approve listings before they reach the gift shop.</p></div></div>
-      <div class="table-wrap"><table class="table"><thead><tr><th>Product</th><th>Vendor</th><th>Price</th><th>Stock</th><th>Status</th><th class="right">Actions</th></tr></thead><tbody>
+    const counts = productsPayload.counts || {};
+    content = `<div class="card">
+      <div class="card-head"><div><h3>Catalogue &amp; master control</h3><p>See every product across every vendor. Edit price, stock, copy, status or vendor assignment without waiting for the vendor.</p></div>
+        <div class="actions"><a class="btn btn-ghost btn-sm" href="/gift-shop" target="_blank" rel="noopener">Open gift shop ↗</a></div></div>
+      <form id="catalogue-filters" class="table-toolbar">
+        <div class="search-box grow"><input class="input" name="q" type="search" value="${escapeHtml(
+          productQuery
+        )}" placeholder="Product, SKU or tag" /></div>
+        <select class="select" name="vendorId" style="width:auto">
+          <option value="">All vendors</option>
+          ${vendors
+            .map(
+              (vendor) =>
+                `<option value="${escapeHtml(vendor.id)}" ${
+                  productVendor === vendor.id ? 'selected' : ''
+                }>${escapeHtml(vendor.businessName)}</option>`
+            )
+            .join('')}
+        </select>
+        <select class="select" name="status" style="width:auto">
+          ${['all', 'draft', 'pending_moderation', 'published', 'suspended', 'rejected', 'archived']
+            .map(
+              (status) =>
+                `<option value="${status}" ${productStatus === status ? 'selected' : ''}>${
+                  status === 'all' ? 'All statuses' : status.replace(/_/g, ' ')
+                }</option>`
+            )
+            .join('')}
+        </select>
+        <button class="btn btn-sm" type="submit">Apply</button>
+        <span class="badge">${number(products.length)} shown</span>
+        <span class="badge green">${number(counts.published || 0)} live</span>
+        <span class="badge ${counts.low_stock ? 'gold' : ''}">${number(counts.low_stock || 0)} low stock</span>
+        <span class="badge ${counts.out_of_stock ? 'red' : ''}">${number(counts.out_of_stock || 0)} out of stock</span>
+      </form>
+      <div class="table-wrap"><table class="table"><thead><tr><th>Product</th><th>Vendor</th><th>SKU</th><th class="right">Price</th><th class="right">Stock</th><th class="right">Sold</th><th>Status</th><th class="right">Actions</th></tr></thead><tbody>
       ${
         products.length
           ? products
               .map(
                 (row) => `<tr>
-                  <td><div class="primary-cell">${escapeHtml(row.name)}</div><div class="sub-cell">${escapeHtml(
+                  <td><div class="flex items-center gap-8">${
+                    row.images && row.images[0]
+                      ? `<img src="${escapeHtml(row.images[0])}" alt="" style="width:38px;height:38px;object-fit:cover;border-radius:8px" />`
+                      : '<span class="badge">🎁</span>'
+                  }<div><div class="primary-cell">${escapeHtml(row.name)}</div><div class="sub-cell">${escapeHtml(
                     row.categoryLabel || row.category
-                  )}</div></td>
+                  )}${row.tags && row.tags.length ? ` · ${escapeHtml(row.tags.slice(0, 3).join(', '))}` : ''}</div></div></div></td>
                   <td>${escapeHtml(row.vendorName || '—')}</td>
-                  <td class="num">${money(row.effectivePrice || row.price)}</td>
-                  <td class="num">${number(row.stock || 0)}</td>
+                  <td class="mono small">${escapeHtml(row.sku || '—')}</td>
+                  <td class="num">${money(row.effectivePrice || row.price)}${
+                    row.salePrice ? `<div class="sub-cell">${money(row.price)}</div>` : ''
+                  }</td>
+                  <td class="num">${number(row.stock || 0)}${
+                    row.lowStock ? '<div class="sub-cell">low</div>' : ''
+                  }</td>
+                  <td class="num">${number(row.soldCount || 0)}</td>
                   <td>${statusBadge(row.status)}</td>
                   <td><div class="actions">
+                    <button class="btn btn-xs btn-ghost" type="button" data-product-manage="${escapeHtml(
+                      row.id
+                    )}">Manage</button>
                     <button class="btn btn-xs btn-soft" type="button" data-product-action="approve" data-id="${escapeHtml(
                       row.id
                     )}" ${row.status === 'published' ? 'disabled' : ''}>Approve</button>
@@ -1786,14 +1841,21 @@ async function renderVendors(params) {
                 </tr>`
               )
               .join('')
-          : '<tr class="empty-row"><td colspan="6">No products in the catalogue.</td></tr>'
+          : '<tr class="empty-row"><td colspan="8">No products match these filters.</td></tr>'
       }
-      </tbody></table></div></div>`;
+      </tbody></table></div>
+    </div>`;
   }
 
   root.innerHTML = `${pageHeader('vendors')}${tabs}<div id="vendor-tab-content">${content}</div>`;
   root.querySelectorAll('[data-vendor-tab]').forEach((button) => {
     button.addEventListener('click', () => setQueryParam('tab', button.dataset.vendorTab));
+  });
+  const catalogueFilters = root.querySelector('#catalogue-filters');
+  catalogueFilters?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = new FormData(catalogueFilters);
+    for (const [key, value] of form.entries()) setQueryParam(key, value);
   });
   root.querySelectorAll('[data-vendor-app]').forEach((button) => {
     button.addEventListener('click', () => openVendorApplication(button.dataset.vendorApp, applications));
@@ -1809,6 +1871,11 @@ async function renderVendors(params) {
   });
   root.querySelectorAll('[data-product-action]').forEach((button) => {
     button.addEventListener('click', () => moderateProduct(button.dataset.id, button.dataset.productAction));
+  });
+  root.querySelectorAll('[data-product-manage]').forEach((button) => {
+    button.addEventListener('click', () =>
+      openSuperProductEditor(button.dataset.productManage, products, vendors, categories)
+    );
   });
 }
 
@@ -1982,10 +2049,19 @@ function openVendorDetail(id, vendors) {
         row.stats?.grossSales || 0
       )}</div><div class="kpi-sub">Settled vendor payout</div></div>
     </div>`,
-    footer: `<button class="btn btn-ghost btn-sm" type="button" id="vendor-detail-reveal">Reveal bank</button>
+    footer: `<button class="btn btn-ghost btn-sm" type="button" id="vendor-detail-catalogue">View catalogue</button>
+      <button class="btn btn-ghost btn-sm" type="button" id="vendor-detail-reveal">Reveal bank</button>
       <button class="btn ${row.status === 'active' ? 'btn-danger' : 'btn-soft'} btn-sm" type="button" id="vendor-detail-status">${
         row.status === 'active' ? 'Suspend vendor' : 'Reactivate vendor'
       }</button>`,
+  });
+  drawer.querySelector('#vendor-detail-catalogue')?.addEventListener('click', () => {
+    closeOverlay();
+    const { section, params } = parseHash();
+    params.set('tab', 'products');
+    params.set('vendorId', id);
+    params.delete('page');
+    window.location.hash = `#${section.id}?${params.toString()}`;
   });
   drawer.querySelector('#vendor-detail-reveal')?.addEventListener('click', async (event) => {
     try {
@@ -2068,6 +2144,256 @@ function moderateProduct(id, action) {
       reportError(error);
     }
   });
+}
+
+async function openSuperProductEditor(id, products, vendors, categories) {
+  let product = (products || []).find((row) => row.id === id);
+  try {
+    if (!product) {
+      const data = await api(`/api/super/vendors/products/${encodeURIComponent(id)}`);
+      product = data.product;
+    }
+  } catch (error) {
+    reportError(error);
+    return;
+  }
+  if (!product) return;
+  const images = Array.isArray(product.images) ? product.images : [];
+  const dimensions = product.dimensions || {};
+  const field = (label, inputId, value, attrs = '') =>
+    `<div class="field"><label for="${inputId}">${escapeHtml(label)}</label>
+      <input class="input" id="${inputId}" ${attrs} value="${escapeHtml(value)}" /></div>`;
+  const area = (label, inputId, value, attrs = '') =>
+    `<div class="field"><label for="${inputId}">${escapeHtml(label)}</label>
+      <textarea class="textarea" id="${inputId}" ${attrs}>${escapeHtml(value)}</textarea></div>`;
+  const categoryOptions = (categories || [])
+    .map(
+      (category) =>
+        `<option value="${escapeHtml(category.id)}" ${
+          product.category === category.id ? 'selected' : ''
+        }>${escapeHtml(category.label)}</option>`
+    )
+    .join('');
+  const vendorOptions = (vendors || [])
+    .map(
+      (vendor) =>
+        `<option value="${escapeHtml(vendor.id)}" ${
+          product.vendorId === vendor.id ? 'selected' : ''
+        }>${escapeHtml(vendor.businessName)}</option>`
+    )
+    .join('');
+  const statusOptions = ['draft', 'pending_moderation', 'published', 'suspended', 'rejected', 'archived']
+    .map(
+      (status) =>
+        `<option value="${status}" ${product.status === status ? 'selected' : ''}>${status.replace(/_/g, ' ')}</option>`
+    )
+    .join('');
+  const body = `<div class="flex items-center gap-12 mb-16">
+      ${
+        images[0]
+          ? `<img src="${escapeHtml(images[0])}" alt="" style="width:68px;height:68px;object-fit:cover;border-radius:12px" />`
+          : '<span class="badge">🎁</span>'
+      }
+      <div><div class="primary-cell">${money(product.effectivePrice || product.price)}</div>
+        <div class="sub-cell">${number(product.stock || 0)} in stock · ${number(
+          product.soldCount || 0
+        )} sold</div>${statusBadge(product.status)}</div>
+    </div>
+    <div class="grid grid-2" style="gap:12px">
+      ${field('Name', 'super-product-name', product.name, 'maxlength="160"')}
+      ${field('SKU', 'super-product-sku', product.sku || '', 'maxlength="60"')}
+    </div>
+    <div class="field mt-12"><label for="super-product-category">Category</label>
+      <select class="select" id="super-product-category">${categoryOptions}</select></div>
+    <div class="field mt-12"><label for="super-product-vendor">Vendor</label>
+      <select class="select" id="super-product-vendor">${vendorOptions}</select></div>
+    ${area('Description', 'super-product-description', product.description || '', 'rows="4" maxlength="4000"')}
+    <div class="grid grid-3" style="gap:12px">
+      ${field('Price (₹)', 'super-product-price', Number(product.price) || 0, 'type="number" min="1" step="0.01"')}
+      ${field(
+        'Sale price (₹)',
+        'super-product-sale',
+        product.salePrice === null || product.salePrice === undefined ? '' : Number(product.salePrice),
+        'type="number" min="1" step="0.01"'
+      )}
+      ${field('Stock', 'super-product-stock', number(product.stock || 0), 'type="number" min="0" step="1"')}
+    </div>
+    <div class="grid grid-3" style="gap:12px;margin-top:12px">
+      ${field(
+        'Low-stock alert',
+        'super-product-low-stock',
+        number(product.lowStockThreshold || 5),
+        'type="number" min="0" step="1"'
+      )}
+      ${field('Weight (g)', 'super-product-weight', number(product.weightGrams || 500), 'type="number" min="1" step="1"')}
+      ${field('HSN / SAC', 'super-product-hsn', product.hsnCode || '', 'maxlength="12"')}
+    </div>
+    <div class="grid grid-3" style="gap:12px;margin-top:12px">
+      ${field('Length (cm)', 'super-product-length', Number(dimensions.length) || 0, 'type="number" min="0.01" step="0.01"')}
+      ${field('Width (cm)', 'super-product-width', Number(dimensions.width) || 0, 'type="number" min="0.01" step="0.01"')}
+      ${field('Height (cm)', 'super-product-height', Number(dimensions.height) || 0, 'type="number" min="0.01" step="0.01"')}
+    </div>
+    <div class="grid grid-2" style="gap:12px;margin-top:12px">
+      ${field('Estimated delivery', 'super-product-eta', product.estimatedDeliveryDays || '', 'maxlength="40"')}
+      ${field('Delivery zones', 'super-product-zones', (product.deliveryZones || []).join(', '))}
+    </div>
+    <div class="grid grid-2" style="gap:12px;margin-top:12px">
+      <div class="field"><label for="super-product-all-india">Sell across India</label>
+        <select class="select" id="super-product-all-india">
+          <option value="true" ${product.sellAllIndia !== false ? 'selected' : ''}>Yes - every state and PIN</option>
+          <option value="false" ${product.sellAllIndia === false ? 'selected' : ''}>No - limited regions</option>
+        </select>
+      </div>
+      ${field(
+        'States / regions (comma separated)',
+        'super-product-states',
+        (product.sellStates || []).join(', '),
+        'maxlength="500" placeholder="Karnataka, Maharashtra"'
+      )}
+    </div>
+    <div class="grid grid-2" style="gap:12px;margin-top:12px">
+      ${field(
+        'PIN codes or prefixes (comma separated)',
+        'super-product-pins',
+        (product.sellPincodes || []).join(', '),
+        'maxlength="500" placeholder="560038, 560*"'
+      )}
+      <div class="field"><label for="super-product-rg-enabled">Return-gift pricing</label>
+        <select class="select" id="super-product-rg-enabled">
+          <option value="false" ${!product.returnGift || !product.returnGift.enabled ? 'selected' : ''}>Not offered</option>
+          <option value="true" ${product.returnGift && product.returnGift.enabled ? 'selected' : ''}>Offered</option>
+        </select>
+      </div>
+    </div>
+    <div class="grid grid-3" style="gap:12px;margin-top:12px">
+      ${field(
+        'Return-gift unit price (₹)',
+        'super-product-rg-unit',
+        product.returnGift && product.returnGift.unitPrice != null ? product.returnGift.unitPrice : '',
+        'type="number" min="1" step="0.01"'
+      )}
+      ${field(
+        'Minimum pieces',
+        'super-product-rg-min',
+        product.returnGift && product.returnGift.minQty ? product.returnGift.minQty : 1,
+        'type="number" min="1" step="1"'
+      )}
+      ${field(
+        'Bundle size',
+        'super-product-rg-bundle-qty',
+        product.returnGift && product.returnGift.bundleQty ? product.returnGift.bundleQty : '',
+        'type="number" min="2" step="1"'
+      )}
+    </div>
+    <div class="grid grid-2" style="gap:12px;margin-top:12px">
+      ${field(
+        'Bundle price (₹)',
+        'super-product-rg-bundle-price',
+        product.returnGift && product.returnGift.bundlePrice != null ? product.returnGift.bundlePrice : '',
+        'type="number" min="1" step="0.01"'
+      )}
+      ${field(
+        'Return-gift note',
+        'super-product-rg-note',
+        (product.returnGift && product.returnGift.note) || '',
+        'maxlength="240"'
+      )}
+    </div>
+    ${field('Return policy', 'super-product-return', product.returnPolicy || '', 'maxlength="500"')}
+    ${field('Tags (comma separated)', 'super-product-tags', (product.tags || []).join(', '), 'maxlength="400"')}
+    ${area('Image URLs (one per line)', 'super-product-images', images.join('\n'), 'rows="3"')}
+    <div class="grid grid-2" style="gap:12px">
+      <div class="field"><label for="super-product-status">Status</label>
+        <select class="select" id="super-product-status">${statusOptions}</select></div>
+      ${field('Rejection reason (if rejecting)', 'super-product-reason', product.rejectionReason || '', 'maxlength="500"')}
+    </div>
+    <div class="alert blue mt-16">Master edits are audited with your Super Admin identity. The vendor sees the updated listing immediately.</div>`;
+  const wrap = openDrawer({
+    title: product.name,
+    subtitle: `${product.vendorName || 'Vendor'} · ${product.sku || 'No SKU'} · master edit`,
+    body,
+    footer: `<button class="btn btn-ghost btn-sm" type="button" data-close>Cancel</button>
+      <button class="btn btn-soft btn-sm" type="button" id="super-product-archive">Archive</button>
+      <button class="btn btn-primary btn-sm" type="button" id="super-product-save">Save product</button>`,
+  });
+  const read = (selector) => wrap.querySelector(selector)?.value || '';
+  const numberValue = (selector) => {
+    const value = Number(read(selector));
+    return Number.isFinite(value) ? value : 0;
+  };
+  wrap.querySelector('#super-product-save')?.addEventListener('click', (event) =>
+    runAction(event.currentTarget, async () => {
+      const body = {
+        name: read('#super-product-name'),
+        description: read('#super-product-description'),
+        category: read('#super-product-category'),
+        vendorId: read('#super-product-vendor'),
+        sku: read('#super-product-sku'),
+        price: numberValue('#super-product-price'),
+        salePrice: read('#super-product-sale'),
+        stock: numberValue('#super-product-stock'),
+        lowStockThreshold: numberValue('#super-product-low-stock'),
+        weightGrams: numberValue('#super-product-weight'),
+        hsnCode: read('#super-product-hsn'),
+        dimensions: {
+          length: numberValue('#super-product-length'),
+          width: numberValue('#super-product-width'),
+          height: numberValue('#super-product-height'),
+        },
+        estimatedDeliveryDays: read('#super-product-eta'),
+        deliveryZones: read('#super-product-zones')
+          .split(',')
+          .map((value) => value.trim())
+          .filter(Boolean),
+        sellAllIndia: read('#super-product-all-india') === 'true',
+        sellStates: read('#super-product-states')
+          .split(',')
+          .map((value) => value.trim())
+          .filter(Boolean),
+        sellPincodes: read('#super-product-pins')
+          .split(',')
+          .map((value) => value.trim())
+          .filter(Boolean),
+        returnGift: {
+          enabled: read('#super-product-rg-enabled') === 'true',
+          unitPrice: read('#super-product-rg-unit'),
+          minQty: numberValue('#super-product-rg-min') || 1,
+          bundleQty: numberValue('#super-product-rg-bundle-qty'),
+          bundlePrice: read('#super-product-rg-bundle-price'),
+          note: read('#super-product-rg-note'),
+        },
+        returnPolicy: read('#super-product-return'),
+        tags: read('#super-product-tags')
+          .split(',')
+          .map((value) => value.trim())
+          .filter(Boolean),
+        images: read('#super-product-images')
+          .split(/\r?\n/)
+          .map((value) => value.trim())
+          .filter(Boolean),
+        status: read('#super-product-status'),
+        rejectionReason: read('#super-product-reason'),
+      };
+      const result = await api(`/api/super/vendors/products/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      });
+      closeOverlay();
+      toast(result.message || 'Product updated.', 'success');
+      await refreshCurrent();
+    })
+  );
+  wrap.querySelector('#super-product-archive')?.addEventListener('click', () =>
+    runAction(wrap.querySelector('#super-product-archive'), async () => {
+      const result = await api(`/api/super/vendors/products/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ status: 'archived' }),
+      });
+      closeOverlay();
+      toast(result.message || 'Product archived.', 'success');
+      await refreshCurrent();
+    })
+  );
 }
 
 Object.assign(renderers, { vendors: renderVendors });
@@ -3679,6 +4005,9 @@ function marketplaceRow(order) {
       order.buyerPhone || order.buyerEmail || ''
     )}</div></td>
     <td>${escapeHtml(order.vendorName || order.vendorId || '—')}</td>
+    <td>${escapeHtml(order.deliveryTypeLabel || 'Order placer / invitee')}<div class="sub-cell">${escapeHtml(
+      order.shippingProviderName || 'Manual shipping'
+    )}</div></td>
     <td class="num">${number(order.itemCount)}</td>
     <td class="num">${money(order.total)}</td>
     <td class="num">${money(order.platformCommission)}<div class="sub-cell">${pct(order.commissionRate)}</div></td>
@@ -3757,11 +4086,11 @@ async function renderMarketplace(params) {
         <button class="btn btn-sm" type="submit">Apply</button>
       </form>
       <div class="table-wrap"><table class="table">
-        <thead><tr><th>Order</th><th>Buyer</th><th>Vendor</th><th>Items</th><th class="right">Total</th><th class="right">Commission</th><th>Status</th><th>Placed</th><th class="right">Actions</th></tr></thead>
+        <thead><tr><th>Order</th><th>Buyer</th><th>Vendor</th><th>Delivery</th><th>Items</th><th class="right">Total</th><th class="right">Commission</th><th>Status</th><th>Placed</th><th class="right">Actions</th></tr></thead>
         <tbody>${
           rows.length
             ? rows.map(marketplaceRow).join('')
-            : '<tr class="empty-row"><td colspan="9">No marketplace orders in this range.</td></tr>'
+            : '<tr class="empty-row"><td colspan="10">No marketplace orders in this range.</td></tr>'
         }</tbody>
       </table></div>
       ${pagerHtml(data.pagination)}
@@ -3806,6 +4135,10 @@ async function openMarketplaceOrder(orderId) {
           <h3 class="mb-12">Buyer & delivery</h3>
           <dl class="kv">
             <dt>Buyer</dt><dd>${escapeHtml(order.buyerName || '—')}</dd>
+            <dt>Delivery</dt><dd>${escapeHtml(order.deliveryTypeLabel || 'Order placer / invitee')}</dd>
+            <dt>Shipping</dt><dd>${escapeHtml(order.shippingProviderName || 'Manual shipping')}${
+              order.shippingEta ? ` · ${escapeHtml(order.shippingEta)}` : ''
+            }</dd>
             <dt>Contact</dt><dd>${escapeHtml(order.buyerEmail || '—')}<br />${escapeHtml(
               order.buyerPhone || ''
             )}</dd>
@@ -4840,6 +5173,534 @@ async function renderGateways() {
   });
 }
 
+
+/* ------------------------------ phase 4: shipping ------------------------ */
+
+async function renderShipping() {
+  const data = await api('/api/super/shipping');
+  const settings = data.settings || {};
+  const providers = data.providers || [];
+  const active = providers.find((provider) => provider.id === data.activeProviderId);
+  const origin = settings.origin || {};
+  const zones = Array.isArray(settings.zones) ? settings.zones : [];
+  const input = (label, name, value, attrs = '') =>
+    `<label class="field"><span>${escapeHtml(label)}</span><input class="input" name="${name}" ${attrs} value="${escapeHtml(
+      value
+    )}" /></label>`;
+  const modeLabel =
+    { flat: 'Flat rate table', free: 'Free shipping', live: 'Carrier live rates' }[settings.mode] ||
+    settings.mode;
+  const kpis = `<div class="grid grid-4 mb-16">
+    <div class="card kpi blue"><div class="kpi-label">Rate source</div><div class="kpi-value" style="font-size:1.15rem">${escapeHtml(
+      modeLabel
+    )}</div><div class="kpi-sub">${settings.enabled ? 'Collecting shipping at checkout' : 'Shipping is turned off'}</div><span class="kpi-icon">🚚</span></div>
+    <div class="card kpi teal"><div class="kpi-label">Active provider</div><div class="kpi-value" style="font-size:1.15rem">${escapeHtml(
+      active ? active.name : 'Manual flat rate'
+    )}</div><div class="kpi-sub">${active && active.configured ? 'Credentials saved' : 'No carrier credentials yet'}</div><span class="kpi-icon">🏷</span></div>
+    <div class="card kpi violet"><div class="kpi-label">Default fee</div><div class="kpi-value">${money(
+      settings.defaultFee
+    )}</div><div class="kpi-sub">Free above ${money(settings.freeAbove || 0)}</div><span class="kpi-icon">₹</span></div>
+    <div class="card kpi gold"><div class="kpi-label">Pickup</div><div class="kpi-value" style="font-size:1.05rem">${escapeHtml(
+      origin.city || 'Not set'
+    )}</div><div class="kpi-sub">${escapeHtml(origin.pincode || 'Add a pickup PIN')}</div><span class="kpi-icon">📦</span></div>
+  </div>`;
+  const zonesHtml = zones
+    .map(
+      (zone) => `<div data-zone-row style="display:grid;grid-template-columns:1.1fr 1fr 1fr .7fr .8fr 1fr auto;gap:8px;align-items:end">
+        <label class="field"><span>Name</span><input class="input" data-zone="name" value="${escapeHtml(zone.name || '')}" /></label>
+        <label class="field"><span>Countries</span><input class="input" data-zone="countries" value="${escapeHtml(
+          (zone.countries || []).join(', ')
+        )}" placeholder="IN, AE" /></label>
+        <label class="field"><span>PIN prefixes</span><input class="input" data-zone="pincodes" value="${escapeHtml(
+          (zone.pincodes || []).join(', ')
+        )}" placeholder="56, 40" /></label>
+        <label class="field"><span>Fee ₹</span><input class="input" data-zone="fee" type="number" min="0" step="0.01" value="${Number(
+          zone.fee || 0
+        )}" /></label>
+        <label class="field"><span>Free above ₹</span><input class="input" data-zone="freeAbove" type="number" min="0" step="0.01" value="${Number(
+          zone.freeAbove || 0
+        )}" /></label>
+        <label class="field"><span>ETA</span><input class="input" data-zone="eta" value="${escapeHtml(
+          zone.eta || ''
+        )}" placeholder="3-5 days" /></label>
+        <button class="btn btn-xs btn-ghost" type="button" data-remove-zone>Remove</button>
+      </div>`
+    )
+    .join('');
+  const settingsForm = `<div class="card mb-16">
+    <div class="card-head"><div><h3>Master shipping settings</h3><p>These values power the manual rate table and the fallback when a live carrier quote fails.</p></div></div>
+    <form id="shipping-global-form" class="stack-12">
+      <div class="grid grid-3">
+        <label class="field"><span>Shipping at checkout</span><select class="select" name="enabled">
+          <option value="true" ${settings.enabled ? 'selected' : ''}>On</option>
+          <option value="false" ${settings.enabled ? '' : 'selected'}>Off</option></select></label>
+        <label class="field"><span>Rate source</span><select class="select" name="mode">${(data.modes || [])
+          .map(
+            (mode) =>
+              `<option value="${mode}" ${settings.mode === mode ? 'selected' : ''}>${
+                { flat: 'Flat rate table', free: 'Free shipping', live: 'Carrier live rates' }[mode] || mode
+              }</option>`
+          )
+          .join('')}</select></label>
+        <label class="field"><span>Active provider</span><select class="select" name="activeProviderId">${providers
+          .filter((provider) => provider.enabled)
+          .map(
+            (provider) =>
+              `<option value="${escapeHtml(provider.id)}" ${
+                data.activeProviderId === provider.id ? 'selected' : ''
+              }>${escapeHtml(provider.name)}</option>`
+          )
+          .join('')}</select></label>
+      </div>
+      <div class="grid grid-4">
+        ${input('Default fee (₹)', 'defaultFee', Number(settings.defaultFee || 0), 'type="number" min="0" step="0.01"')}
+        ${input('Free above (₹)', 'freeAbove', Number(settings.freeAbove || 0), 'type="number" min="0" step="0.01"')}
+        ${input('Handling fee (₹)', 'handlingFee', Number(settings.handlingFee || 0), 'type="number" min="0" step="0.01"')}
+        ${input('Currency', 'currency', settings.currency || 'INR', 'maxlength="3"')}
+      </div>
+      <div class="grid grid-4">
+        ${input('Pickup contact', 'originName', origin.name || '')}
+        ${input('Pickup address', 'originLine1', origin.line1 || '')}
+        ${input('City', 'originCity', origin.city || '')}
+        ${input('State', 'originState', origin.state || '')}
+      </div>
+      <div class="grid grid-4">
+        ${input('PIN code', 'originPincode', origin.pincode || '', 'maxlength="6"')}
+        ${input('Country', 'originCountry', origin.country || 'IN', 'maxlength="2"')}
+        ${input('Phone', 'originPhone', origin.phone || '')}
+        ${input('Email', 'originEmail', origin.email || '', 'type="email"')}
+      </div>
+      <div>
+        <div class="flex justify-between items-center gap-8 mb-8">
+          <div><strong>Rate zones</strong><p class="small muted">First matching country / PIN prefix wins. Empty values use the default fee.</p></div>
+          <button class="btn btn-ghost btn-sm" type="button" id="shipping-add-zone">+ Add zone</button>
+        </div>
+        <div id="shipping-zones" class="stack-8">${zonesHtml}</div>
+      </div>
+      <div class="flex justify-end"><button class="btn btn-primary" type="submit" id="shipping-save">Save shipping settings</button></div>
+    </form>
+  </div>`;
+  const providerCards = `<div class="card mb-16">
+    <div class="card-head"><div><h3>Carrier providers</h3><p>Enable the accounts you have, set priority, then switch the rate source to live. Live quote failures fall back to the rate table.</p></div></div>
+    <div class="grid grid-2">${providers
+      .map(
+        (provider) => `<div class="card card-pad">
+          <div class="flex justify-between items-start gap-8">
+            <div><h3 style="margin:0">${escapeHtml(provider.name)}</h3>
+              <p class="small muted" style="margin:6px 0">${escapeHtml(provider.description)}</p></div>
+            <div class="actions">${provider.active ? '<span class="badge green">active</span>' : ''}
+              <span class="badge ${provider.configured ? 'green' : 'red'}">${provider.configured ? 'configured' : 'needs keys'}</span>
+              <span class="badge ${provider.enabled ? 'green' : ''}">${provider.enabled ? 'enabled' : 'off'}</span></div>
+          </div>
+          <dl class="kv mt-12">
+            <dt>Priority</dt><dd>${number(provider.priority)}</dd>
+            <dt>Credentials</dt><dd>${(provider.fields || [])
+              .map(
+                (field) =>
+                  `<span class="badge ${provider.credentialState?.[field.key] ? 'green' : 'red'}">${escapeHtml(
+                    field.label
+                  )}</span>`
+              )
+              .join(' ') || 'Not required'}</dd>
+            <dt>Last test</dt><dd>${
+              provider.lastTest
+                ? `${provider.lastTest.success ? '✅' : '❌'} ${escapeHtml(provider.lastTest.message || '')}<div class="sub-cell">${dateTimeLabel(
+                    provider.lastTest.at
+                  )}</div>`
+                : 'Never tested'
+            }</dd>
+          </dl>
+          <div class="actions mt-12">
+            <button class="btn btn-sm btn-soft" type="button" data-shipping-edit="${escapeHtml(
+              provider.id
+            )}">Edit</button>
+            <button class="btn btn-sm btn-ghost" type="button" data-shipping-test="${escapeHtml(
+              provider.id
+            )}">Test</button>
+            <button class="btn btn-sm btn-ghost" type="button" data-shipping-toggle="${escapeHtml(
+              provider.id
+            )}" data-enabled="${provider.enabled ? 'false' : 'true'}">${
+              provider.enabled ? 'Disable' : 'Enable'
+            }</button>
+          </div>
+        </div>`
+      )
+      .join('')}</div>
+  </div>`;
+  const quoteTester = `<div class="card">
+    <div class="card-head"><div><h3>Quote tester</h3><p>Runs the exact calculation checkout uses, including live carrier fallback.</p></div></div>
+    <form id="shipping-quote-test" class="table-toolbar">
+      <input class="input" name="subtotal" type="number" min="0" value="1000" placeholder="Subtotal" style="width:auto" />
+      <input class="input" name="pincode" maxlength="6" value="${escapeHtml(origin.pincode || '560001')}" placeholder="Delivery PIN" style="width:auto" />
+      <input class="input" name="weightGrams" type="number" min="1" value="500" placeholder="Weight (g)" style="width:auto" />
+      <select class="select" name="deliveryType" style="width:auto"><option value="invitee">Invitee / order placer</option><option value="host">Host premises</option></select>
+      <button class="btn btn-sm" type="submit">Run quote</button>
+    </form>
+    <div class="small" id="shipping-quote-result" style="margin-top:12px"></div>
+  </div>`;
+  root.innerHTML = `${pageHeader(
+    'shipping',
+    `<button class="btn btn-ghost btn-sm" type="button" id="shipping-refresh">↻ Refresh</button>`
+  )}${kpis}${settingsForm}${providerCards}${quoteTester}`;
+  const zoneRowHtml = (zone = {}) => `<div data-zone-row style="display:grid;grid-template-columns:1.1fr 1fr 1fr .7fr .8fr 1fr auto;gap:8px;align-items:end">
+    <label class="field"><span>Name</span><input class="input" data-zone="name" value="${escapeHtml(zone.name || '')}" /></label>
+    <label class="field"><span>Countries</span><input class="input" data-zone="countries" value="${escapeHtml(
+      (zone.countries || []).join(', ')
+    )}" placeholder="IN, AE" /></label>
+    <label class="field"><span>PIN prefixes</span><input class="input" data-zone="pincodes" value="${escapeHtml(
+      (zone.pincodes || []).join(', ')
+    )}" placeholder="56, 40" /></label>
+    <label class="field"><span>Fee ₹</span><input class="input" data-zone="fee" type="number" min="0" step="0.01" value="0" /></label>
+    <label class="field"><span>Free above ₹</span><input class="input" data-zone="freeAbove" type="number" min="0" step="0.01" value="0" /></label>
+    <label class="field"><span>ETA</span><input class="input" data-zone="eta" placeholder="3-5 days" /></label>
+    <button class="btn btn-xs btn-ghost" type="button" data-remove-zone>Remove</button>
+  </div>`;
+  root.querySelector('#shipping-refresh')?.addEventListener('click', refreshCurrent);
+  root.querySelector('#shipping-add-zone')?.addEventListener('click', () => {
+    root.querySelector('#shipping-zones')?.insertAdjacentHTML('beforeend', zoneRowHtml());
+  });
+  root.querySelector('#shipping-zones')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-remove-zone]');
+    if (button) button.closest('[data-zone-row]')?.remove();
+  });
+  root.querySelector('#shipping-global-form')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    runAction(root.querySelector('#shipping-save'), async () => {
+      const values = new FormData(form);
+      const zones = [...root.querySelectorAll('#shipping-zones [data-zone-row]')].map((row) => {
+        const zoneValue = (key) => row.querySelector(`[data-zone="${key}"]`)?.value || '';
+        return {
+          name: zoneValue('name'),
+          countries: zoneValue('countries')
+            .split(',')
+            .map((value) => value.trim())
+            .filter(Boolean),
+          pincodes: zoneValue('pincodes')
+            .split(',')
+            .map((value) => value.trim())
+            .filter(Boolean),
+          fee: Number(zoneValue('fee')) || 0,
+          freeAbove: Number(zoneValue('freeAbove')) || 0,
+          eta: zoneValue('eta'),
+        };
+      });
+      const body = {
+        enabled: values.get('enabled') === 'true',
+        mode: values.get('mode'),
+        activeProviderId: values.get('activeProviderId'),
+        defaultFee: Number(values.get('defaultFee')) || 0,
+        freeAbove: Number(values.get('freeAbove')) || 0,
+        handlingFee: Number(values.get('handlingFee')) || 0,
+        currency: values.get('currency'),
+        origin: {
+          name: values.get('originName'),
+          line1: values.get('originLine1'),
+          city: values.get('originCity'),
+          state: values.get('originState'),
+          pincode: values.get('originPincode'),
+          country: values.get('originCountry'),
+          phone: values.get('originPhone'),
+          email: values.get('originEmail'),
+        },
+        zones,
+      };
+      await api('/api/super/shipping', { method: 'PUT', body: JSON.stringify(body) });
+      toast('Shipping settings saved.', 'success');
+      await refreshCurrent();
+    });
+  });
+  root.querySelectorAll('[data-shipping-edit]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const provider = providers.find((row) => row.id === button.dataset.shippingEdit);
+      if (provider) openShippingProviderEditor(provider, refreshCurrent);
+    });
+  });
+  root.querySelectorAll('[data-shipping-test]').forEach((button) => {
+    button.addEventListener('click', () =>
+      runAction(button, async () => {
+        const result = await api(
+          `/api/super/shipping/providers/${encodeURIComponent(button.dataset.shippingTest)}/test`,
+          { method: 'POST', body: '{}' }
+        );
+        toast(result.result?.message || 'Provider tested.', result.result?.success ? 'success' : 'error');
+        await refreshCurrent();
+      })
+    );
+  });
+  root.querySelectorAll('[data-shipping-toggle]').forEach((button) => {
+    button.addEventListener('click', () =>
+      runAction(button, async () => {
+        await api(`/api/super/shipping/providers/${encodeURIComponent(button.dataset.shippingToggle)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ enabled: button.dataset.enabled === 'true' }),
+        });
+        toast('Provider updated.', 'success');
+        await refreshCurrent();
+      })
+    );
+  });
+  root.querySelector('#shipping-quote-test')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    runAction(form.querySelector('button[type="submit"]'), async () => {
+      const values = new FormData(form);
+      const result = await api('/api/super/shipping/quote-test', {
+        method: 'POST',
+        body: JSON.stringify({
+          subtotal: Number(values.get('subtotal')) || 0,
+          pincode: values.get('pincode'),
+          weightGrams: Number(values.get('weightGrams')) || 500,
+          deliveryType: values.get('deliveryType'),
+        }),
+      });
+      const quote = result.quote || {};
+      root.querySelector('#shipping-quote-result').innerHTML = `<div class="alert ${
+        quote.source === 'live' ? 'green' : quote.source === 'fallback' ? 'gold' : 'blue'
+      }">
+        <strong>${money(quote.fee)} shipping</strong> via ${escapeHtml(quote.providerName || 'manual')}
+        · source: ${escapeHtml(quote.source || 'flat')}
+        ${quote.eta ? ` · ETA ${escapeHtml(quote.eta)}` : ''}
+        ${quote.reason ? `<div class="small" style="margin-top:6px">${escapeHtml(quote.reason)}</div>` : ''}
+      </div>`;
+    });
+  });
+}
+
+function openShippingProviderEditor(provider, onSaved) {
+  const credentialFields = (provider.fields || [])
+    .map(
+      (field) =>
+        `<label class="field"><span>${escapeHtml(field.label)}</span>
+          <input class="input" data-credential="${escapeHtml(field.key)}" ${
+          field.secret ? 'type="password" autocomplete="new-password"' : ''
+        } value="${escapeHtml(provider.credentials?.[field.key] || '')}" placeholder="${
+          provider.credentialState?.[field.key] ? 'Saved — leave blank to keep' : 'Not saved'
+        }" /></label>`
+    )
+    .join('');
+  const settingFields = (provider.settings || [])
+    .map(
+      (field) =>
+        `<label class="field"><span>${escapeHtml(field.label)}</span>
+          <input class="input" data-setting="${escapeHtml(field.key)}" value="${escapeHtml(
+          provider.settingsState?.[field.key] || ''
+        )}" /></label>`
+    )
+    .join('');
+  const wrap = openModal({
+    title: provider.name,
+    subtitle: 'Carrier credentials and account settings',
+    body: `<div class="field"><label for="shipping-provider-enabled">Provider enabled</label>
+        <select class="select" id="shipping-provider-enabled"><option value="true" ${
+          provider.enabled ? 'selected' : ''
+        }>Enabled</option><option value="false" ${provider.enabled ? '' : 'selected'}>Disabled</option></select></div>
+      <div class="field mt-12"><label for="shipping-provider-priority">Priority (1 runs first)</label>
+        <input class="input" id="shipping-provider-priority" type="number" min="1" max="99" value="${number(
+          provider.priority
+        )}" /></div>
+      ${credentialFields}
+      ${settingFields}
+      <div class="alert blue mt-16">Secrets are masked after saving. Leave a credential field blank to keep the current value.</div>`,
+    footer: `<button class="btn btn-ghost" type="button" data-close>Cancel</button>
+      <button class="btn btn-primary" type="button" id="shipping-provider-save">Save provider</button>`,
+  });
+  wrap.querySelector('#shipping-provider-save')?.addEventListener('click', (event) =>
+    runAction(event.currentTarget, async () => {
+      const credentials = {};
+      wrap.querySelectorAll('[data-credential]').forEach((input) => {
+        credentials[input.dataset.credential] = input.value;
+      });
+      const settings = {};
+      wrap.querySelectorAll('[data-setting]').forEach((input) => {
+        settings[input.dataset.setting] = input.value;
+      });
+      await api(`/api/super/shipping/providers/${encodeURIComponent(provider.id)}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          enabled: wrap.querySelector('#shipping-provider-enabled').value === 'true',
+          priority: Number(wrap.querySelector('#shipping-provider-priority').value) || provider.priority,
+          credentials,
+          settings,
+        }),
+      });
+      closeOverlay();
+      toast(`${provider.name} saved.`, 'success');
+      if (onSaved) await onSaved();
+    })
+  );
+}
+
+
+/* --------------------------- product media storage ------------------------ */
+
+async function renderProductStorage() {
+  const data = await api('/api/super/product-storage');
+  const storage = data.storage || {};
+  const provider = storage.provider || 'local';
+  const providerInfo = (storage.providers || []).find((row) => row.id === provider) || {};
+  const providerCards = (storage.providers || [])
+    .map(
+      (row) => `<article class="card card-pad stack-8" data-storage-option="${escapeHtml(row.id)}">
+        <div class="flex flex-wrap" style="gap:6px;align-items:center">
+          <h3 style="margin:0">${escapeHtml(row.label)}</h3>
+          ${row.id === provider ? '<span class="badge green">In use</span>' : ''}
+          <span class="badge ${row.configured ? 'green' : 'gold'}">${row.configured ? 'Ready' : 'Needs details'}</span>
+        </div>
+        <p class="small muted" style="margin:0">${escapeHtml(row.description)}</p>
+      </article>`
+    )
+    .join('');
+  root.innerHTML =
+    pageHeader(
+      'product-storage',
+      `<span class="badge ${storage.enabled ? 'green' : 'red'}">${storage.enabled ? 'Uploads enabled' : 'Uploads paused'}</span>`
+    ) +
+    `<div class="alert ${storage.enabled ? 'blue' : 'gold'}">
+      <strong>${escapeHtml(providerInfo.label || 'Local disk')}</strong> is used for every new vendor photo.
+      Existing photos keep working wherever they were originally stored.
+      ${storage.updatedAt ? `<span class="small"> Last changed ${escapeHtml(dateTimeLabel(storage.updatedAt))}${storage.updatedBy ? ` by ${escapeHtml(storage.updatedBy)}` : ''}.</span>` : ''}
+    </div>
+    <div class="grid grid-2 gap-8">${providerCards}</div>
+    <form id="storage-form" class="card card-pad stack-12 mt-16">
+      <div class="card-head"><div><h3>Destination &amp; credentials</h3><p>Choose one destination. Credentials are encrypted and never shown again after saving.</p></div></div>
+      <div class="grid grid-2">
+        <div class="field"><label for="storage-provider">Photo destination</label>
+          <select class="select" id="storage-provider">
+            ${(storage.providers || [])
+              .map(
+                (row) =>
+                  `<option value="${escapeHtml(row.id)}" ${row.id === provider ? 'selected' : ''}>${escapeHtml(
+                    row.label
+                  )}</option>`
+              )
+              .join('')}
+          </select>
+        </div>
+        <div class="field"><label for="storage-enabled">Vendor uploads</label>
+          <select class="select" id="storage-enabled">
+            <option value="true" ${storage.enabled ? 'selected' : ''}>Enabled</option>
+            <option value="false" ${!storage.enabled ? 'selected' : ''}>Paused</option>
+          </select>
+        </div>
+      </div>
+      <div class="storage-panel" data-storage-panel="local" ${provider !== 'local' ? 'hidden' : ''}>
+        <div class="field"><label for="storage-local-dir">Local directory</label>
+          <input class="input" id="storage-local-dir" value="${escapeHtml(storage.local?.directory || '')}" />
+          <p class="small muted">Use an absolute path or a path relative to the app root. The server must be able to write here.</p>
+        </div>
+      </div>
+      <div class="storage-panel" data-storage-panel="gdrive" ${provider !== 'gdrive' ? 'hidden' : ''}>
+        <div class="grid grid-2">
+          <div class="field"><label for="storage-gdrive-folder">Drive folder link or id</label>
+            <input class="input" id="storage-gdrive-folder" value="${escapeHtml(storage.gdrive?.folderId || '')}" placeholder="https://drive.google.com/drive/folders/…" />
+          </div>
+          <div class="field"><label for="storage-gdrive-subject">Impersonate user (optional)</label>
+            <input class="input" id="storage-gdrive-subject" value="${escapeHtml(storage.gdrive?.subject || '')}" placeholder="photos@your-workspace.com" />
+          </div>
+        </div>
+        <div class="field mt-12"><label for="storage-gdrive-key">Service-account JSON key</label>
+          <textarea class="textarea" id="storage-gdrive-key" rows="4" placeholder="${storage.gdrive?.hasServiceAccount ? `Saved ${escapeHtml(storage.gdrive.serviceAccountMasked || '••••')} - leave blank to keep` : 'Paste the full service-account JSON'}"></textarea>
+          <p class="small muted">Share the folder with the service-account email as Editor. Files are made link-readable so the storefront can display them.</p>
+        </div>
+      </div>
+      <div class="storage-panel" data-storage-panel="ftp" ${provider !== 'ftp' ? 'hidden' : ''}>
+        <div class="grid grid-3">
+          <div class="field"><label for="storage-ftp-host">FTP host</label><input class="input" id="storage-ftp-host" value="${escapeHtml(storage.ftp?.host || '')}" /></div>
+          <div class="field"><label for="storage-ftp-port">Port</label><input class="input" id="storage-ftp-port" type="number" min="1" max="65535" value="${Number(storage.ftp?.port) || 21}" /></div>
+          <div class="field"><label for="storage-ftp-secure">TLS</label><select class="select" id="storage-ftp-secure"><option value="false" ${!storage.ftp?.secure ? 'selected' : ''}>Plain FTP</option><option value="true" ${storage.ftp?.secure ? 'selected' : ''}>FTPS (recommended)</option></select></div>
+        </div>
+        <div class="grid grid-2 mt-12">
+          <div class="field"><label for="storage-ftp-user">Username</label><input class="input" id="storage-ftp-user" value="${escapeHtml(storage.ftp?.user || '')}" /></div>
+          <div class="field"><label for="storage-ftp-password">Password</label><input class="input" id="storage-ftp-password" type="password" autocomplete="new-password" placeholder="${storage.ftp?.hasPassword ? 'Saved - leave blank to keep' : 'Password'}" /></div>
+        </div>
+        <div class="grid grid-2 mt-12">
+          <div class="field"><label for="storage-ftp-dir">Remote directory</label><input class="input" id="storage-ftp-dir" value="${escapeHtml(storage.ftp?.remoteDir || '')}" placeholder="marketplace/products" /></div>
+          <div class="field"><label for="storage-ftp-public">Public HTTPS base URL</label><input class="input" id="storage-ftp-public" value="${escapeHtml(storage.ftp?.publicBaseUrl || '')}" placeholder="https://cdn.example.com" /></div>
+        </div>
+      </div>
+      <div class="storage-panel" data-storage-panel="remote" ${provider !== 'remote' ? 'hidden' : ''}>
+        <div class="field"><label for="storage-remote-url">Upload endpoint (HTTPS)</label><input class="input" id="storage-remote-url" value="${escapeHtml(storage.remote?.uploadUrl || '')}" placeholder="https://media.example.com/upload" /></div>
+        <div class="grid grid-2 mt-12">
+          <div class="field"><label for="storage-remote-public">Public HTTPS base URL</label><input class="input" id="storage-remote-public" value="${escapeHtml(storage.remote?.publicBaseUrl || '')}" placeholder="https://cdn.example.com/products" /></div>
+          <div class="field"><label for="storage-remote-method">Method</label><select class="select" id="storage-remote-method"><option value="PUT" ${storage.remote?.method !== 'POST' ? 'selected' : ''}>PUT</option><option value="POST" ${storage.remote?.method === 'POST' ? 'selected' : ''}>POST</option></select></div>
+        </div>
+        <div class="grid grid-2 mt-12">
+          <div class="field"><label for="storage-remote-header">Auth header</label><input class="input" id="storage-remote-header" value="${escapeHtml(storage.remote?.authHeader || 'Authorization')}" /></div>
+          <div class="field"><label for="storage-remote-token">Auth token</label><input class="input" id="storage-remote-token" type="password" autocomplete="new-password" placeholder="${storage.remote?.hasToken ? 'Saved - leave blank to keep' : 'Optional bearer token'}" /></div>
+        </div>
+        <p class="small muted mt-12">The endpoint receives the raw image with a <code>x-filename</code> header. Return <code>{"url":"https://…"}</code> or set a public base URL, and include <code>{filename}</code> in the endpoint if your service needs it.</p>
+      </div>
+      <div class="flex flex-wrap gap-8">
+        <button class="btn btn-primary" type="submit" id="storage-save">Save destination</button>
+        <button class="btn btn-soft" type="button" id="storage-test">Test connection</button>
+        <span class="small muted" id="storage-test-result" role="status"></span>
+      </div>
+    </form>`;
+
+  const form = root.querySelector('#storage-form');
+  const providerSelect = root.querySelector('#storage-provider');
+  const syncPanels = () => {
+    root.querySelectorAll('[data-storage-panel]').forEach((panel) => {
+      panel.hidden = panel.dataset.storagePanel !== providerSelect.value;
+    });
+  };
+  providerSelect?.addEventListener('change', syncPanels);
+  syncPanels();
+
+  const collect = () => ({
+    provider: providerSelect?.value || 'local',
+    enabled: root.querySelector('#storage-enabled')?.value === 'true',
+    local: { directory: root.querySelector('#storage-local-dir')?.value || '' },
+    gdrive: {
+      folderId: root.querySelector('#storage-gdrive-folder')?.value || '',
+      subject: root.querySelector('#storage-gdrive-subject')?.value || '',
+      serviceAccountJson: root.querySelector('#storage-gdrive-key')?.value || '',
+    },
+    ftp: {
+      host: root.querySelector('#storage-ftp-host')?.value || '',
+      port: root.querySelector('#storage-ftp-port')?.value || 21,
+      secure: root.querySelector('#storage-ftp-secure')?.value === 'true',
+      user: root.querySelector('#storage-ftp-user')?.value || '',
+      password: root.querySelector('#storage-ftp-password')?.value || '',
+      remoteDir: root.querySelector('#storage-ftp-dir')?.value || '',
+      publicBaseUrl: root.querySelector('#storage-ftp-public')?.value || '',
+    },
+    remote: {
+      uploadUrl: root.querySelector('#storage-remote-url')?.value || '',
+      publicBaseUrl: root.querySelector('#storage-remote-public')?.value || '',
+      method: root.querySelector('#storage-remote-method')?.value || 'PUT',
+      authHeader: root.querySelector('#storage-remote-header')?.value || 'Authorization',
+      authToken: root.querySelector('#storage-remote-token')?.value || '',
+    },
+  });
+
+  form?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    runAction(root.querySelector('#storage-save'), async () => {
+      const result = await api('/api/super/product-storage', {
+        method: 'PUT',
+        body: JSON.stringify(collect()),
+      });
+      toast(result.message || 'Product photo destination saved.', 'success');
+      await refreshCurrent();
+    });
+  });
+
+  root.querySelector('#storage-test')?.addEventListener('click', (event) => {
+    runAction(event.currentTarget, async () => {
+      const result = await api('/api/super/product-storage/test', {
+        method: 'POST',
+        body: JSON.stringify({ storage: collect() }),
+      });
+      const test = result.result || {};
+      root.querySelector('#storage-test-result').innerHTML = `<span class="badge ${
+        test.success ? 'green' : 'red'
+      }">${escapeHtml(test.message || (test.success ? 'Connection OK' : 'Connection failed'))}</span>`;
+      toast(test.success ? 'Connection test passed.' : 'Connection test failed.', test.success ? 'success' : 'error');
+    });
+  });
+}
 
 /* ------------------------------ phase 4: providers ----------------------- */
 
@@ -7574,6 +8435,8 @@ Object.assign(renderers, {
   themes: renderThemes,
   plans: renderPlans,
   marketplace: renderMarketplace,
+  'product-storage': renderProductStorage,
+  shipping: renderShipping,
   finance: renderFinance,
   ledger: renderLedger,
   payouts: renderPayouts,

@@ -427,6 +427,8 @@ All routes require `x-admin-key` (or `x-super-admin-key`) / an admin session.
 | --- | --- | --- |
 | `GET` | `/api/dashboard/partners` | Who can manage this tenant (tenant owner auth). |
 | `DELETE` | `/api/dashboard/partners/:partnerId` | Revoke one partner immediately. |
+| `GET` | `/api/dashboard/marketplace?state&pincode` | Gift-shop tab: host event summary, approved vendor catalogue, featured products and a `storefrontUrl` with host delivery preselected. `state`/`pincode` filter the catalogue with the same rules as the public shop; `host.state`, `host.pincode`, `wishlistProductIds` and `filters.inferred` (host venue location) are returned. The storefront URL carries the resolved location. |
+| `POST` | `/api/dashboard/marketplace/gifts` | `{productId,totalWanted?,forKids?,emoji?}` adds a published product to the invitation wishlist (updates the existing row when that product is already listed). Copies name, vendor, sale price and image; the public invitation keeps the *buy this gift* link. |
 
 ---
 
@@ -444,6 +446,25 @@ Platform-scoped (`/api/vendor/*` never resolves a tenant, and a browser
 | `POST` | `/api/vendor/auth/phone` | `{phone,code}` (send it with `POST /api/onboarding/send-otp`, `journey:'vendor'`) or `{phone,ticket}`. Sets the same `vendor_session` cookie; `404` when no vendor uses that number. |
 | `POST` | `/api/vendor/auth/logout` | Clears the cookie. |
 | `GET` | `/api/vendor/me` | Vendor profile + stats (products, orders, earnings). |
+| `GET` | `/api/vendor/products?status&stock&q&sort` | Product workspace. `stock=low|out`, `sort=updated|name|price_asc|price_desc|stock|best_selling`. Returns counts for the full catalogue (not just the filtered page), `stats` and the category list. |
+| `POST` | `/api/vendor/products/:id/duplicate` | Creates a draft copy with a unique `-COPY` SKU, stock `0` and no sales history. |
+| `GET/PUT/DELETE` | `/api/vendor/products/:id` | Product detail / save / archive. Products accept `lowStockThreshold`, `tags[]`, `hsnCode`, `deliveryZones[]`, `weightGrams`, `sellAllIndia`, `sellStates[]`, `sellPincodes[]` and `returnGift:{enabled,unitPrice,minQty,bundleQty,bundlePrice,note}`. A return-gift bundle needs `bundleQty >= 2` and a `bundlePrice`; the server never stores a bundle with only one of the two. |
+| `POST` | `/api/vendor/products/:id/suspend` / `.../resume` | Temporarily hides a live product from the gift shop (`status: 'suspended'`) or makes it live again. Suspending needs `published`; resuming needs `suspended`. Both keep the existing approval, so no new moderation round is required. |
+| `POST` | `/api/vendor/images` | Raw `image/*` body (JPG/PNG/WebP, max 2 MB). The Super Admin product-photo destination decides whether the bytes go to local disk, Google Drive, FTP/FTPS or a remote HTTPS upload endpoint. Returns `{image:{id,url,provider}}`. |
+| `GET` | `/api/marketplace/products?q&category&vendorId&product&purpose&state&pincode&sort&page&limit` | Public catalogue. `purpose=return-gift` limits results to products with `returnGift.enabled`; `state` and `pincode` apply `sellStates`/`sellPincodes` (a 6-digit PIN is exact, `560*` is a prefix; no location shows everything). Response includes `states` and `filters:{purpose,state,pincode}`. |
+| `GET` | `/api/marketplace/vendors/:id?state&pincode` | One active vendor and its published products, filtered by the same regional rules. |
+| `GET` | `/api/marketplace/images/:id` | Public image endpoint. Remote providers return a `302` to the stored HTTPS URL; local files are streamed from the configured local directory. |
+| `GET` | `/api/marketplace/shipping/quote?subtotal&pincode&country&weightGrams&deliveryType` | Public checkout quote from the Super Admin shipping configuration. Returns fee, provider, source (`flat`, `free`, `live`, `fallback`), ETA and any fallback reason. |
+
+### Delivery targets
+
+Marketplace checkout accepts `deliveryType:'invitee'` (default) or `'host'`.
+Both use a validated postal address; the order stores `deliveryType`,
+`deliveryTypeLabel`, the selected `shippingProvider`/`shippingProviderName`,
+`shippingMode`, `shippingEta` and the quote source. Vendor and Super Admin order
+views expose these fields so fulfilment can distinguish an invitee delivery from
+a delivery to the birthday host's premises.
+
 
 Approval (`POST /api/super/vendors/applications/:id/approve`) writes
 `loginEmail`, `emailVerified`, `phoneVerified` and `status:'active'`; the
@@ -501,6 +522,55 @@ redacted recursively.
 Vendor approval, rejection and product moderation reuse the existing
 `/api/super/vendors/*` endpoints from Task 5; they are now behind the same RBAC
 gate and are covered by the audit fallback.
+
+### Vendor catalogue and master product control
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/api/super/vendors/products?status&vendorId&q` | Every vendor's catalogue. `status=all` lists everything; `counts` are calculated across the whole catalogue and include `low_stock` / `out_of_stock`. |
+| `GET` | `/api/super/vendors/products/:id` | One product plus its vendor summary. |
+| `PUT` | `/api/super/vendors/products/:id` | Master edit: name, description, category, SKU, price, sale price, stock, low-stock alert, weight, dimensions, HSN, tags, images, delivery rules, status and vendor assignment. Writes `marketplace.product.master-update` to the audit log. |
+
+The Super Admin SPA's **Vendors → Catalogue & moderation** tab renders this data
+and opens the master editor from each row.
+
+### Shipping master control (`lib/super/shipping.js`)
+
+One `config/shipping` document controls the gift-shop delivery layer. Provider
+credentials are write-only (responses return masked values and
+`credentialState` booleans); every mutation is audited.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/api/super/shipping` | Settings, provider adapters and masked credential state. |
+| `PUT` | `/api/super/shipping` | `{enabled,mode:'flat'|'free'|'live',activeProviderId,defaultFee,freeAbove,handlingFee,currency,origin,zones[]}`. |
+| `PUT` | `/api/super/shipping/providers/:id` | `{enabled,priority,credentials,settings,clearCredentials?}`. Supports `manual`, `shiprocket`, `shippo`, `easypost`, `delhivery` and a generic `custom` HTTPS adapter. |
+| `POST` | `/api/super/shipping/providers/:id/test` | Safe credential probe; Shiprocket signs in or checks the saved token. |
+| `POST` | `/api/super/shipping/quote-test` | `{subtotal,pincode,weightGrams,deliveryType}`; runs the same quote path as checkout. |
+
+Live mode asks the active provider for a rate. If credentials are missing or the
+carrier call fails, checkout falls back to the platform rate table and records
+`shippingQuoteSource:'fallback'` with the reason on the order. Manual/flat and
+free modes never call an external service.
+
+### Product-photo storage (`lib/super/product-storage.js`)
+
+One `config/productStorage` document chooses where every new marketplace
+product photo is written. The vendor upload route, public image route and the
+Super Admin console share `lib/marketplace/storage.js`, so changing the
+destination never changes catalogue or checkout code. Credentials
+(Google service-account JSON, FTP password, remote auth token) are AES-256-GCM
+encrypted with `STORAGE_ENCRYPTION_KEY` (falling back to
+`BANK_ENCRYPTION_KEY`) and are write-only: responses return masks and
+`has…` booleans, and a blank or bullet-masked field keeps the saved value.
+A failed provider returns its real error; it never silently falls back to local
+disk.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/api/super/product-storage` | `{storage:{provider,enabled,local,gdrive,ftp,remote,providers,updatedAt,updatedBy}}` with masked credentials. |
+| `PUT` | `/api/super/product-storage` | `{provider:'local'\|'gdrive'\|'ftp'\|'remote',enabled,local:{directory},gdrive:{folderId,subject,serviceAccountJson},ftp:{host,port,secure,user,password,remoteDir,publicBaseUrl},remote:{uploadUrl,publicBaseUrl,method,authHeader,authToken}}`. Rejects an enabled provider that is missing its required fields. Audited as `storage.product.update`. |
+| `POST` | `/api/super/product-storage/test` | Safe connection probe for the submitted draft (or the saved document). Local checks writability, Drive reads the folder, FTP signs in, remote performs a `HEAD`. Works while uploads are paused. Audited as `storage.product.test`. |
 
 ### User directory and groups (`lib/super/users.js`)
 

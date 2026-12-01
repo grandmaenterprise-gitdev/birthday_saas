@@ -1448,7 +1448,7 @@ async function copySiteLink() {
 /* ---------------------------------- tabs ----------------------------------- */
 
 function setTab(tab, options) {
-  const wanted = ['details', 'theme', 'domain', 'media', 'guests', 'admin', 'partners'].includes(tab) ? tab : 'details';
+  const wanted = ['details', 'theme', 'domain', 'media', 'guests', 'admin', 'partners', 'shop'].includes(tab) ? tab : 'details';
   state.tab = wanted;
 
   document.querySelectorAll('.tab-btn[data-tab]').forEach((button) => {
@@ -1464,6 +1464,7 @@ function setTab(tab, options) {
   if (wanted === 'media' && state.data) loadMedia();
   if (wanted === 'domain' && state.data) loadDomain();
   if (wanted === 'partners' && state.data) loadPartners();
+  if (wanted === 'shop' && state.data) loadMarketplace();
 
   if (!options || options.pushHash !== false) {
     const nextHash = `#${wanted}`;
@@ -1526,6 +1527,131 @@ async function revokePartner(partnerId, button) {
   }
 }
 
+/* -------------------------------- gift shop -------------------------------- */
+
+async function loadMarketplace() {
+  const summary = $('shop-summary');
+  const vendorBox = $('shop-vendors');
+  const featuredBox = $('shop-featured');
+  const empty = $('shop-empty');
+  const stateSelect = $('shop-state');
+  const pincodeInput = $('shop-pincode');
+  const locationNote = $('shop-location-note');
+  if (!summary || !vendorBox || !featuredBox) return;
+  const rupees = (value) =>
+    `₹${Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+  const productCard = (product) => {
+    const added = wishlist.has(product.id);
+    return `<article class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+      ${
+        product.images && product.images[0]
+          ? `<img src="${esc(product.images[0])}" alt="" loading="lazy" style="width:100%;aspect-ratio:1.2;object-fit:cover;border-radius:10px" />`
+          : '<div style="aspect-ratio:1.2;border-radius:10px;background:#faf1e9;display:grid;place-items:center;font-size:2rem">🎁</div>'
+      }
+      <strong>${esc(product.name)}</strong>
+      <span class="card-lede">${esc(product.vendorName || '')} · ${rupees(product.effectivePrice)}</span>
+      <span class="budget-tag" style="align-self:flex-start">${esc(product.availabilityLabel || 'All India')}</span>
+      ${
+        product.returnGiftEligible
+          ? '<span class="budget-tag" style="align-self:flex-start;background:#ecfdf5;color:#067647">Return-gift ready</span>'
+          : ''
+      }
+      <button class="btn ${added ? 'btn-quiet' : 'btn-soft'} btn-small" type="button" data-marketplace-add="${esc(
+        product.id
+      )}" ${added ? 'disabled' : ''}>${added ? 'On the wishlist ✓' : 'Add to invitation wishlist'}</button>
+    </article>`;
+  };
+  try {
+    const data = await api.dashboard.getMarketplace({
+      state: stateSelect ? stateSelect.value : '',
+      pincode: pincodeInput ? pincodeInput.value.replace(/\D/g, '') : '',
+    });
+    if (stateSelect && stateSelect.options.length <= 1) {
+      stateSelect.innerHTML = `<option value="">All states</option>${(data.states || [])
+        .map((name) => `<option value="${esc(name)}">${esc(name)}</option>`)
+        .join('')}`;
+    }
+    if (data.filters && data.filters.inferred) {
+      if (stateSelect && !stateSelect.value) stateSelect.value = data.host.state || '';
+      if (pincodeInput && !pincodeInput.value) pincodeInput.value = data.host.pincode || '';
+    }
+    const totals = data.totals || {};
+    const host = data.host || {};
+    const open = $('shop-open');
+    if (open && data.storefrontUrl) open.href = data.storefrontUrl;
+    if (locationNote) {
+      locationNote.textContent = host.state || host.pincode
+        ? `Showing gifts that deliver to ${[host.venueName, host.state, host.pincode]
+            .filter(Boolean)
+            .join(' · ')}. Change the state or PIN above to check another destination.`
+        : 'Add a state or PIN code to see only the gifts that can be delivered there.';
+    }
+    const wishlist = new Set(data.wishlistProductIds || []);
+    summary.innerHTML = `
+      <span><strong>${Number(totals.vendors) || 0}</strong> vendor${Number(totals.vendors) === 1 ? '' : 's'}</span>
+      <span><strong>${Number(totals.products) || 0}</strong> live gift${Number(totals.products) === 1 ? '' : 's'}</span>
+      <span>Delivery: <strong>${esc(host.childName ? `${host.childName}'s party` : 'birthday host')}</strong>${
+        host.venueName ? ` · ${esc(host.venueName)}` : ''
+      }</span>`;
+    const vendors = Array.isArray(data.vendors) ? data.vendors : [];
+    vendorBox.innerHTML = vendors
+      .map(
+        (vendor) => `
+          <div class="card" style="padding:14px">
+            <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
+              <div>
+                <strong>${esc(vendor.businessName)}</strong>
+                <p class="card-lede" style="margin:4px 0 0">${esc(vendor.categoryLabel)} · ${Number(
+                  vendor.productCount
+                )} live gift${Number(vendor.productCount) === 1 ? '' : 's'}</p>
+              </div>
+              <a class="btn btn-quiet btn-small" href="${esc(
+                data.storefrontUrl || '/gift-shop'
+              )}&vendor=${encodeURIComponent(vendor.id)}" target="_blank" rel="noopener">Visit vendor ↗</a>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:12px">
+              ${(vendor.products || []).map(productCard).join('')}
+            </div>
+          </div>`
+      )
+      .join('');
+    const featured = Array.isArray(data.featured) ? data.featured : [];
+    featuredBox.innerHTML = featured.length
+      ? `<div style="display:flex;justify-content:space-between;gap:12px;align-items:end">
+           <div><h3 style="margin:6px 0 0">Marketplace picks</h3>
+           <p class="card-lede" style="margin:2px 0 0">Add a product to the invitation wishlist, or open the shop to buy it directly.</p></div>
+           <a class="btn btn-quiet btn-small" href="${esc(data.storefrontUrl || '/gift-shop')}" target="_blank" rel="noopener">Browse all ↗</a>
+         </div>
+         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
+           ${featured.map(productCard).join('')}
+         </div>`
+      : '';
+    empty.hidden = vendors.length > 0 || featured.length > 0;
+    empty.textContent = stateSelect?.value || pincodeInput?.value
+      ? 'No gift can be delivered to that location yet. Try clearing the PIN or widening the state.'
+      : 'No vendor has published a gift for the shop yet. Check back soon.';
+  } catch (err) {
+    summary.innerHTML = '<span>The gift shop could not be loaded.</span>';
+    vendorBox.innerHTML = '';
+    featuredBox.innerHTML = '';
+    empty.hidden = true;
+    toast(errorMessage(err, 'Could not load the gift shop.'), 'error');
+  }
+}
+
+async function addMarketplaceGift(productId, button) {
+  if (!productId) return;
+  setBusy(button, true, 'Adding…');
+  try {
+    const result = await api.dashboard.addMarketplaceGift({ productId, totalWanted: 1 });
+    toast(result.message || 'Added to the invitation wishlist.');
+    await loadMarketplace();
+  } catch (err) {
+    toast(errorMessage(err, 'Could not add that gift to the wishlist.'), 'error');
+    setBusy(button, false);
+  }
+}
+
 /* -------------------------------- bootstrap -------------------------------- */
 
 function wireEvents() {
@@ -1567,6 +1693,28 @@ function wireEvents() {
   $('partner-rows').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-revoke-partner]');
     if (button) revokePartner(button.dataset.revokePartner, button);
+  });
+  $('shop-refresh')?.addEventListener('click', loadMarketplace);
+  $('shop-apply')?.addEventListener('click', () => {
+    const pin = $('shop-pincode');
+    if (pin) pin.value = pin.value.replace(/\D/g, '').slice(0, 6);
+    loadMarketplace();
+  });
+  $('shop-clear-location')?.addEventListener('click', () => {
+    if ($('shop-state')) $('shop-state').value = '';
+    if ($('shop-pincode')) $('shop-pincode').value = '';
+    loadMarketplace();
+  });
+  $('shop-pincode')?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    loadMarketplace();
+  });
+  ['shop-vendors', 'shop-featured'].forEach((id) => {
+    $(id)?.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-marketplace-add]');
+      if (button) addMarketplaceGift(button.dataset.marketplaceAdd, button);
+    });
   });
   $('password-form').addEventListener('submit', changePassword);
   $('publish-toggle').addEventListener('change', onPublishChange);
