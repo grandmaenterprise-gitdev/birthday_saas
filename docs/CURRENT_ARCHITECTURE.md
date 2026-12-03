@@ -272,8 +272,14 @@ Every code costs money, so the flow is deliberately transactional:
 * Guests can raise a top-up request (`/api/otp/request`, last 40 kept) that the host
   approves/declines in the OTP tab.
 * Providers: `fast2sms` (server-side, `FAST2SMS_API_KEY`) or `firebase` (browser SDK);
-  login mode can be `both|sms|screen`. `DEV_OTP` (4–8 digits) bypasses sending entirely and
+  login mode can be `both|sms|screen`. In `screen` mode the one-time code is shown on the
+  guest gate, host sign-in (`/host`, `/start`) and vendor/partner phone verification; no
+  SMS/Firebase call is attempted. `DEV_OTP` (4–8 digits) bypasses sending entirely and
   is printed to the console — **must never be set in production**.
+* Transactional email is selected in Super Admin → Email & SMS. Resend, Brevo, SendGrid,
+  Mailgun and Postmark use HTTP APIs; Zoho, Microsoft 365, Google Workspace, Amazon SES
+  and custom SMTP use `lib/smtp-client.js`. `RESEND_API_KEY` remains the environment
+  fallback when no provider is active.
 
 ---
 

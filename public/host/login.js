@@ -162,17 +162,22 @@ async function sendCode(event) {
       body: JSON.stringify({ phone, name: '' }),
     });
     state.phone = result.phone || phone;
+    const screenCode = result.screen && result.code ? String(result.code) : '';
     if (el.codeHint) {
-      el.codeHint.textContent = result.dev
-        ? 'Test mode: enter the DEV_OTP code from the server .env file.'
-        : `We sent a code to ${state.phone}. It expires in ${Math.round(
+      el.codeHint.textContent = screenCode
+        ? `Your one-time code is ${screenCode}. It expires in ${Math.round(
             (result.expiresIn || 300) / 60
-          )} minutes.`;
+          )} minutes.`
+        : result.dev
+          ? 'Test mode: enter the DEV_OTP code from the server .env file.'
+          : `We sent a code to ${state.phone}. It expires in ${Math.round(
+              (result.expiresIn || 300) / 60
+            )} minutes.`;
     }
     if (el.phoneForm) el.phoneForm.hidden = true;
     if (el.verifyForm) el.verifyForm.hidden = false;
     if (el.code) {
-      el.code.value = '';
+      el.code.value = screenCode;
       el.code.focus();
     }
     say(result.message || 'Code sent.', 'info');

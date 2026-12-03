@@ -37,6 +37,12 @@ EMAIL_REPLY_TO=
 PUBLIC_URL=https://yourdomain.in
 ```
 
+The Resend variables above are the **environment fallback**. A provider saved and
+made active in Super Admin → Email & SMS (Resend, Brevo, SendGrid, Mailgun,
+Postmark, Zoho, Microsoft 365, Google Workspace, Amazon SES or custom SMTP)
+takes precedence. SMTP providers use app passwords/relay credentials; no
+additional npm package is required.
+
 `PUBLIC_URL` is stored on each order, so a later host change cannot rewrite a
 parent's success/dashboard links. Run the plan sync once after pulling this
 version, against the same store the server uses:

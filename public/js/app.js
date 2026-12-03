@@ -2344,8 +2344,8 @@ function applyGuest(guest) {
 function syncGuestShopLinks() {
   const slug = (TENANT && TENANT.slug) || '';
   document.querySelectorAll('[data-guest-shop]').forEach((anchor) => {
-    const purpose = anchor.dataset.guestShop === 'return' ? 'return-gift' : 'gift';
-    const params = new URLSearchParams({ purpose, delivery: 'invitee' });
+    // Invitees shop for a normal gift. Return-gift bundles are a host-only tool.
+    const params = new URLSearchParams({ purpose: 'gift', delivery: 'invitee' });
     if (slug) params.set('site', slug);
     anchor.href = `/gift-shop?${params.toString()}`;
     anchor.hidden = false;
@@ -2462,8 +2462,9 @@ function giftKidLabel(gift) {
 }
 
 function giftPurchaseUrl(gift) {
+  // Invitees buy a normal gift. Return-gift bundles belong to the host console.
   const params = new URLSearchParams({
-    purpose: gift.returnGiftEligible ? 'return-gift' : 'gift',
+    purpose: 'gift',
     delivery: 'invitee',
   });
   const slug = (TENANT && TENANT.slug) || '';
@@ -2513,8 +2514,8 @@ function buildGiftCard(gift) {
       )
     );
   }
-  if (gift.returnGiftEligible) {
-    const badge = el('span', 'tag tag-shared', 'Return-gift ready');
+  if (gift.productId) {
+    const badge = el('span', 'tag tag-shared', 'Gift to purchase');
     card.append(badge);
   }
 
@@ -2537,11 +2538,7 @@ function buildGiftCard(gift) {
 
   const actions = el('div', 'gift-actions');
   if (gift.productId) {
-    const buy = el(
-      'a',
-      'btn btn-soft',
-      gift.returnGiftEligible ? 'Buy return gifts ↗' : 'Buy this gift ↗'
-    );
+    const buy = el('a', 'btn btn-soft', 'Buy this gift ↗');
     buy.href = giftPurchaseUrl(gift);
     buy.target = '_blank';
     buy.rel = 'noopener';

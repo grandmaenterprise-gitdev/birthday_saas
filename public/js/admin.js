@@ -3722,7 +3722,7 @@ function syncOtpLoginControls() {
   if (note) {
     note.textContent =
       login === 'screen'
-        ? 'Every guest is handed a one-time code on their own screen - no text is sent, no credit is spent and Firebase is never called. The failed-text settings above do not apply.'
+        ? 'Every guest, host sign-in and business verification is handed a one-time code on their own screen - no text is sent, no credit is spent and Firebase is never called. The failed-text settings above do not apply.'
         : login === 'sms'
           ? 'A text is the only way in: the gate never offers a code on the screen, and no screen code can be issued.'
           : 'If a text cannot be sent, the guest may ask for a one-time code printed on their own screen instead.';

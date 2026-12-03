@@ -97,7 +97,11 @@ refuse phones that are not on the guest list.
 The “the text will not arrive” path: `{phone}` → a one-time code rendered on the guest's own
 screen, only after the server has seen this number's texts fail and only while the login mode
 allows it (`400/403` with `details.fallback` otherwise). The code is stored as a normal
-`otpSessions` row with `mode:'screen'`, so `/api/verify-otp` burns it on first use.
+`otpSessions` row with `mode:'screen'`, so `/api/verify-otp` burns it on first use. When the
+host selects **Code on screen only** (`otp.login:'screen'`), the code is issued immediately and
+no SMS/Firebase call is attempted. The same mode also makes `POST /api/start/otp/send` and
+`POST /api/onboarding/send-otp` return `{screen:true, code, sent:false}` for host and business
+sign-in, so the code can be shown on the page without an SMS provider.
 
 ### `POST /api/firebase-session`
 `{idToken}` → the same payload as `/api/verify-otp`, after Firebase verifies the phone. No App
@@ -327,7 +331,7 @@ expiry. `DEV_OTP` short-circuits SMS delivery.
 
 | Method | Path | Body / notes |
 | --- | --- | --- |
-| `POST` | `/api/onboarding/send-otp` | `{phone,journey:'vendor'\|'partner'}` → `{sent,dev,expiresIn,message}`. |
+| `POST` | `/api/onboarding/send-otp` | `{phone,journey:'vendor'\|'partner'}` → `{sent,dev,screen,code?,expiresIn,message}`. In `screen` login mode `sent:false, screen:true` and the one-time code is returned for display; no SMS/Firebase call is made. |
 | `POST` | `/api/onboarding/verify-otp` | `{phone,code,journey}` → `{verified:true,ticket,expiresIn}`. The ticket is an HMAC-signed one-hour proof bound to that number and journey. |
 
 ### Shared identity (Task 16)
@@ -413,9 +417,11 @@ All routes require `x-admin-key` (or `x-super-admin-key`) / an admin session.
 | `POST` | `/api/super/partner-applications/:id/approve` | `{commissionType?,commissionValue?,referralCode?,password?,notes?}`. Creates the partner and sends the welcome email; a supplied `referralCode` is validated (6-12 `A-Z 0-9 -`, not reserved) and checked for uniqueness, otherwise a unique code is generated. Returns `temporaryPassword` when generated. |
 | `POST` | `/api/super/partner-applications/:id/reject` | `{reason}`. |
 | `POST` | `/api/super/partner-applications/:id/request-info` | `{notes}`. |
-| `GET` | `/api/super/partners` | All partner accounts. |
+| `GET` | `/api/super/partners` | All partner accounts, including `commissionGroup`. |
+| `PUT` | `/api/super/partners/:id/commission` | `{commissionType,commissionValue,commissionGroup}`. Applies one partner's override. |
+| `POST` | `/api/super/partners/commission/bulk` | `{partnerIds[],commissionType,commissionValue,commissionGroup}`. Applies the same terms to a selected group of partners. |
 | `GET` | `/api/super/partners/referral-code?code=` | Task 14C: with no query generates a secure 5-4 code (e.g. `M4G1C-X9F2`); with `?code=` validates and reports `{available,message}`. `400` for malformed/reserved codes. |
-| `POST` | `/api/super/partners` | Task 14C: creates an approved partner without an application — `businessName`, `contactName`, `email`, `phone`, optional `businessType`/`city`/`address`/`panNumber`/`gstNumber`/`website`, optional `referralCode`, `commissionType`, `commissionValue`, `password`. Returns `{partner, temporaryPassword?}`. |
+| `POST` | `/api/super/partners` | Task 14C: creates an approved partner without an application — `businessName`, `contactName`, `email`, `phone`, optional `businessType`/`city`/`address`/`panNumber`/`gstNumber`/`website`, optional `referralCode`, `commissionType`, `commissionValue`, `commissionGroup`, `password`. Returns `{partner, temporaryPassword?}`. |
 | `POST` | `/api/super/partners/:id/status` | `{status:'approved'|'suspended'}`. |
 | `GET` | `/api/super/partner-payouts?status=` | Finance queue. |
 | `POST` | `/api/super/partner-payouts/:id/paid` | Marks the payout paid and its commissions `settled`. |
@@ -425,9 +431,12 @@ All routes require `x-admin-key` (or `x-super-admin-key`) / an admin session.
 
 | Method | Path | Notes |
 | --- | --- | --- |
+| `GET/PUT/DELETE` | `/api/dashboard/media` | Parent gallery. `PUT` accepts `{photoFolder,videoFolder,introVideo?,test?}` (`driveFolder` remains a photo-folder alias); `?test=true` previews both folders without saving. Returns `media.photoFolderId`, `media.videoFolderId`, counts and thumbnails. |
+| `POST` | `/api/dashboard/guests` | `{name,phone,countryCode,status?,phones?}`. A 10-digit local number with no code is treated as India (`+91`); any other country keeps the supplied code. |
+| `POST` | `/api/dashboard/plan-request` | `{requestType:'change'|'extend',planId,periods?,note?}`. Creates a `supportTickets` row with `source:'plan-request'` and `planRequest` metadata for Super Admin follow-up. |
 | `GET` | `/api/dashboard/partners` | Who can manage this tenant (tenant owner auth). |
 | `DELETE` | `/api/dashboard/partners/:partnerId` | Revoke one partner immediately. |
-| `GET` | `/api/dashboard/marketplace?state&pincode` | Gift-shop tab: host event summary, approved vendor catalogue, featured products and a `storefrontUrl` with host delivery preselected. `state`/`pincode` filter the catalogue with the same rules as the public shop; `host.state`, `host.pincode`, `wishlistProductIds` and `filters.inferred` (host venue location) are returned. The storefront URL carries the resolved location. |
+| `GET` | `/api/dashboard/marketplace?purpose&state&pincode` | Gift-shop tab: host event summary, approved vendor catalogue, featured products and a `storefrontUrl` with host delivery preselected. `purpose=return-gift` limits the host shop to return-gift-enabled products. `state`/`pincode` filter the catalogue with the same rules as the public shop; `host.state`, `host.pincode`, `wishlistProductIds` and `filters.inferred` (host venue location) are returned. |
 | `POST` | `/api/dashboard/marketplace/gifts` | `{productId,totalWanted?,forKids?,emoji?}` adds a published product to the invitation wishlist (updates the existing row when that product is already listed). Copies name, vendor, sale price and image; the public invitation keeps the *buy this gift* link. |
 
 ---
@@ -512,6 +521,9 @@ redacted recursively.
 | `GET` | `/api/super/partners/summary` | Per-partner clicks/signups/conversions/owed. |
 | `GET` | `/api/super/partners/:id/referrals` | Referral + commission ledger for one partner. |
 | `GET/PUT` | `/api/super/commission/partner` | Reads/saves `config/platform.commission.partner`. |
+| `GET/PUT` | `/api/super/commission/vendor` | Reads/saves the platform vendor policy: `mode` (`percentage`, `flat_per_order`, `flat_per_unit`, `subscription`), percentage, flat fees, minimum order value, MOQ, subscription amount/interval and payout hold. |
+| `PUT` | `/api/super/commission/vendor/:id` | Saves/clears one vendor's `commissionPolicy` override (`{reset:true}` returns the vendor to the platform policy). |
+| `POST` | `/api/super/commission/vendor/bulk` | `{vendorIds[],mode,percentage,flatPerOrder,flatPerUnit,minOrderValue,minQty,subscriptionAmount,subscriptionIntervalDays,holdDays}` or `{vendorIds[],reset:true}`. Applies one policy to a selected vendor group. |
 | `GET/PUT` | `/api/super/security/config` | All `config/platform.security` limits; save invalidates the cache immediately. |
 | `GET` | `/api/super/security/rate-limit-monitor` | Top IPs (last hour), requests/hour (24 h), P95, violations. |
 | `GET` | `/api/super/security/violations?endpoint=` | Last 100 in-memory rate-limit rejections. |
@@ -571,6 +583,53 @@ disk.
 | `GET` | `/api/super/product-storage` | `{storage:{provider,enabled,local,gdrive,ftp,remote,providers,updatedAt,updatedBy}}` with masked credentials. |
 | `PUT` | `/api/super/product-storage` | `{provider:'local'\|'gdrive'\|'ftp'\|'remote',enabled,local:{directory},gdrive:{folderId,subject,serviceAccountJson},ftp:{host,port,secure,user,password,remoteDir,publicBaseUrl},remote:{uploadUrl,publicBaseUrl,method,authHeader,authToken}}`. Rejects an enabled provider that is missing its required fields. Audited as `storage.product.update`. |
 | `POST` | `/api/super/product-storage/test` | Safe connection probe for the submitted draft (or the saved document). Local checks writability, Drive reads the folder, FTP signs in, remote performs a `HEAD`. Works while uploads are paused. Audited as `storage.product.test`. |
+
+### Email & SMS providers (`lib/super/phase4.js`, `lib/provider-catalog.js`)
+
+`config/providers` stores one active delivery provider per channel plus its
+write-only credentials. Responses mask secrets and expose `credentialState`
+booleans. The catalogue contains:
+
+- **Email API:** `resend`, `brevo`, `sendgrid`, `mailgun`, `postmark`.
+- **Email SMTP:** `zoho`, `outlook` (Microsoft 365), `google` (Workspace/Gmail),
+  `ses` (Amazon SES SMTP) and `smtp` (any relay). SMTP defaults fill the host,
+  port and TLS mode until an admin overrides them.
+- **SMS:** `fast2sms`, `firebase`.
+
+`lib/email.js` resolves the active email provider at send time. HTTP adapters use
+the provider's JSON API; SMTP providers use `lib/smtp-client.js` (AUTH
+PLAIN/LOGIN, STARTTLS and implicit TLS). If no provider is active or configured,
+the original `RESEND_API_KEY` environment fallback still applies.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/api/super/providers` | All providers with `transport`, masked credentials, `configured` (including Resend's environment key) and last test result. |
+| `PUT` | `/api/super/providers/active` | `{id,channel}`. The provider must be enabled and configured; audited. |
+| `PUT` | `/api/super/providers/:id` | `{enabled,credentials,config}`. Blank/masked secrets keep the stored value; SMTP config accepts `host,port,secure,fromAddress,fromName`. |
+| `POST` | `/api/super/providers/:id/test` | HTTP APIs are probed with a read-only request; SMTP providers are checked with EHLO + STARTTLS + AUTH. |
+
+### Editable content pages (`lib/super/phase4.js`)
+
+`config/content.pages` is a map of page keys. The shipped keys are `landing`,
+`contact`, `privacy`, `terms`, `vendor-policy` and `shipping-policy`; admins can
+create additional pages. Every page carries `slug`, `label`, `navLabel`,
+`placement` (`none|footer|header|both`), `status` (`published|draft`) and
+`order`. Navigation is computed from the published pages, so the public header
+and footer are controlled only from the Super Admin console.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/api/super/content` | All pages plus computed `navigation:{header,footer}`. |
+| `POST` | `/api/super/content` | Create a page: `{slug,label,heading,intro,sections[],placement,status,order,seoTitle,seoDescription}`. Slugs are unique and reserved platform paths are rejected. |
+| `PUT` | `/api/super/content/:page` | Update copy and metadata. A custom page may change its `slug`; built-in pages keep their route. |
+| `DELETE` | `/api/super/content/:page` | Delete a custom page. Built-in pages are hidden with `placement:'none'` instead. |
+| `POST` | `/api/super/content/:page/reset` | Restore shipped copy for a built-in page while preserving its placement/status. |
+| `GET` | `/api/content` | Public, published pages only, with the computed header/footer navigation. |
+| `GET` | `/api/content?page=<slug>` | Public page payload; `404` for unknown or draft pages. |
+
+Public routes: `/privacy`, `/terms`, `/contact`, `/vendor-policy`,
+`/shipping-policy`, and `/p/<slug>` for pages created in the console. A draft
+page returns the site `404` page and is removed from public navigation.
 
 ### User directory and groups (`lib/super/users.js`)
 
@@ -654,6 +713,45 @@ non-hex colours, fonts outside the allowlist, and any text/background pair below
 a 4.5:1 contrast ratio; bad output is retried once with the failure appended to
 the prompt. `lib/theme-compiler.js` turns the approved JSON into CSS variables
 (`--pink`, `--paper`, `--font-display`, …) served from `/themes/ai-*.css`.
+
+### AI Elements suite
+
+AI Elements is the subscription-gated umbrella around AI themes. A plan's
+`aiElements` object is the source of truth:
+
+```json
+{
+  "invitation": true,
+  "cutout": true,
+  "introVideo": false,
+  "menu": true,
+  "special": true,
+  "theme": true,
+  "background": true,
+  "song": true,
+  "status": true
+}
+```
+
+`aiTheme` is kept in sync with `aiElements.theme` for older theme endpoints.
+`GET /api/dashboard/ai-elements` returns the 9-row catalogue with `included`,
+`includedIn` (cheapest active plan that unlocks a locked row), `usedToday` and
+`remaining`. Generation is open to active/trial tenants on a plan that includes
+the element; the default daily cap is 40 total generations and each element also
+has its own cap. Outputs are stored in the `aiElements` collection.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/api/dashboard/ai-elements` | Plan, master AI state, provider/mock flag, 9 element cards, today's usage. |
+| `POST` | `/api/dashboard/ai-elements/:elementId/generate` | `{prompt?, options?}`. Supports `invitation`, `cutout`, `introVideo`, `menu`, `special`, `background`, `song` and `status`. `theme` redirects callers to the theme studio. |
+
+Element ids are case-insensitive and accept aliases such as `intro-video`,
+`website-song` and `whatsapp-status`. Every response is normalised JSON: no raw
+HTML/CSS reaches the browser, backgrounds use allow-listed hex colours and
+patterns, and song melodies only accept note names `A-G[#b][0-4]`. With no AI
+key, `mock: true` returns deterministic demo content so the whole flow is
+testable. The browser cutout tool removes a sampled background locally and
+downloads a transparent PNG; no photo leaves the device.
 
 ### Global AI themes, custom domains and DNS (Task 9)
 

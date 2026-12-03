@@ -727,6 +727,229 @@
         color: var(--red);
       }
 
+      /* -------------------------- Drive sharing guide ------------------------- */
+
+      .drive-share-guide {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(250px, 0.9fr);
+        gap: 1rem;
+        align-items: center;
+        margin: 0.4rem 0 1rem;
+        padding: 1rem;
+        border: 1px solid #e7d8ef;
+        border-radius: 18px;
+        background:
+          radial-gradient(circle at 100% 0%, rgba(122, 90, 248, 0.1), transparent 36%),
+          linear-gradient(135deg, #fff9fc, #f7f4ff);
+      }
+
+      .drive-share-guide .eyebrow {
+        color: var(--purple);
+        font-size: 0.68rem;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      .drive-share-guide h3 {
+        margin: 0.2rem 0 0.4rem;
+        font-size: 1rem;
+      }
+
+      .drive-share-guide p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.82rem;
+        line-height: 1.5;
+      }
+
+      .drive-share-steps {
+        margin: 0.65rem 0 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 0.45rem;
+        counter-reset: drive-step;
+      }
+
+      .drive-share-steps li {
+        display: grid;
+        grid-template-columns: 1.35rem minmax(0, 1fr);
+        gap: 0.5rem;
+        align-items: start;
+        font-size: 0.8rem;
+        line-height: 1.4;
+        counter-increment: drive-step;
+      }
+
+      .drive-share-steps li::before {
+        content: counter(drive-step);
+        display: grid;
+        place-items: center;
+        width: 1.35rem;
+        height: 1.35rem;
+        border-radius: 50%;
+        background: var(--pink);
+        color: #fff;
+        font-size: 0.7rem;
+        font-weight: 800;
+      }
+
+      .drive-share-visual {
+        position: relative;
+        min-height: 174px;
+        padding: 0.6rem;
+        border: 1px solid #e7dbea;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 10px 24px rgba(74, 42, 66, 0.1);
+        font-size: 0.68rem;
+        overflow: hidden;
+      }
+
+      .drive-window-bar {
+        display: flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding-bottom: 0.45rem;
+        border-bottom: 1px solid #f0e7f2;
+        color: var(--muted);
+      }
+
+      .drive-window-dot {
+        width: 0.38rem;
+        height: 0.38rem;
+        border-radius: 50%;
+        background: #e6c9d3;
+      }
+
+      .drive-folder-line {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        margin-top: 0.55rem;
+        padding: 0.35rem 0.4rem;
+        border-radius: 8px;
+        background: #f7f4ff;
+        color: var(--ink);
+        font-weight: 600;
+      }
+
+      .drive-share-pop {
+        position: absolute;
+        right: 0.6rem;
+        top: 2.25rem;
+        width: 15.5rem;
+        padding: 0.65rem;
+        border: 1px solid #dcd2e7;
+        border-radius: 12px;
+        background: #fff;
+        box-shadow: 0 14px 32px rgba(42, 26, 48, 0.2);
+      }
+
+      .drive-share-pop strong {
+        display: block;
+        margin-bottom: 0.45rem;
+        font-size: 0.74rem;
+      }
+
+      .drive-share-person,
+      .drive-share-access {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.4rem;
+        padding: 0.35rem 0.45rem;
+        border-radius: 7px;
+        background: #faf7fc;
+        font-size: 0.64rem;
+      }
+
+      .drive-share-access {
+        margin-top: 0.3rem;
+        border: 1px solid #eadff1;
+        background: #fff;
+      }
+
+      .drive-share-link {
+        margin-top: 0.45rem;
+        padding: 0.35rem 0.45rem;
+        border-radius: 7px;
+        background: #eef7f2;
+        color: #16704b;
+        font-weight: 700;
+        text-align: center;
+      }
+
+      .drive-guide-cursor {
+        position: absolute;
+        right: 5.4rem;
+        top: 7.4rem;
+        font-size: 1.15rem;
+        filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.2));
+        animation: drive-cursor-pulse 1.8s ease-in-out infinite;
+      }
+
+      @keyframes drive-cursor-pulse {
+        0%, 100% { transform: translate(0, 0); }
+        50% { transform: translate(-5px, 4px); }
+      }
+
+      /* ----------------------------- error shadowbox -------------------------- */
+
+      .modal-shadow {
+        position: fixed;
+        inset: 0;
+        z-index: 70;
+        display: grid;
+        place-items: center;
+        padding: 1rem;
+        background: rgba(42, 26, 48, 0.48);
+        backdrop-filter: blur(3px);
+      }
+
+      .modal-shadow-card {
+        width: min(29rem, 100%);
+        padding: 1.2rem;
+        border-radius: 18px;
+        background: #fff;
+        box-shadow: 0 26px 70px rgba(34, 16, 40, 0.35);
+        animation: modal-shadow-in 0.18s ease-out;
+      }
+
+      .modal-shadow-card h3 {
+        margin: 0 0 0.45rem;
+        font-size: 1.08rem;
+      }
+
+      .modal-shadow-card p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.9rem;
+        line-height: 1.55;
+      }
+
+      .modal-shadow-icon {
+        display: grid;
+        place-items: center;
+        width: 2.5rem;
+        height: 2.5rem;
+        margin-bottom: 0.65rem;
+        border-radius: 13px;
+        background: #fff1f0;
+        color: var(--red);
+        font-size: 1.25rem;
+      }
+
+      .modal-shadow-card .form-actions {
+        margin-top: 1rem;
+      }
+
+      @keyframes modal-shadow-in {
+        from { opacity: 0; transform: translateY(8px) scale(0.98); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+      }
+
       .media-actions {
         margin-top: 0.85rem;
       }
@@ -1140,6 +1363,404 @@
       .ai-theme-status.is-approved { color: var(--green); }
       .ai-theme-status.is-rejected { color: var(--red); }
 
+      /* ------------------------------- ai elements ------------------------------ */
+
+      .ai-elements-hub {
+        overflow: hidden;
+      }
+
+      .ai-elements-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.9rem;
+        margin-bottom: 0.85rem;
+      }
+
+      .ai-elements-head h2 {
+        margin: 0.2rem 0 0.3rem;
+      }
+
+      .ai-elements-head .eyebrow {
+        display: inline-block;
+        color: var(--pink-dark);
+        font-size: 0.68rem;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+      }
+
+      .ai-elements-head p {
+        max-width: 48rem;
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+
+      .ai-elements-plan {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.48rem 0.8rem;
+        border: 1px solid #e9b9cb;
+        border-radius: 999px;
+        background: linear-gradient(135deg, #fff0f6, #f7f4ff);
+        font-size: 0.78rem;
+        font-weight: 800;
+        color: var(--pink-dark);
+        white-space: nowrap;
+      }
+
+      .ai-elements-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(14.5rem, 1fr));
+        gap: 0.7rem;
+        margin-top: 1rem;
+      }
+
+      .ai-element-card {
+        position: relative;
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 0.65rem;
+        align-items: start;
+        width: 100%;
+        padding: 0.9rem;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--card);
+        color: inherit;
+        text-align: left;
+        font: inherit;
+        cursor: pointer;
+        transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      }
+
+      .ai-element-card:hover,
+      .ai-element-card:focus-visible {
+        transform: translateY(-2px);
+        border-color: #e9b9cb;
+        box-shadow: 0 10px 26px rgba(42, 26, 48, 0.09);
+        outline: none;
+      }
+
+      .ai-element-card.is-active {
+        border-color: var(--pink);
+        box-shadow: 0 0 0 3px rgba(233, 64, 123, 0.12);
+      }
+
+      .ai-element-card.is-locked {
+        background: linear-gradient(135deg, #fffafd, #f8f6fb);
+        color: #6b5a75;
+      }
+
+      .ai-element-icon {
+        display: grid;
+        place-items: center;
+        width: 2.35rem;
+        height: 2.35rem;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #fff0f6, #efeaff);
+        font-size: 1.15rem;
+      }
+
+      .ai-element-card strong {
+        display: block;
+        margin-bottom: 0.15rem;
+        font-size: 0.9rem;
+      }
+
+      .ai-element-card small {
+        display: block;
+        color: var(--muted);
+        font-size: 0.74rem;
+        line-height: 1.35;
+      }
+
+      .ai-element-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        margin-top: 0.4rem;
+        padding: 0.18rem 0.5rem;
+        border-radius: 999px;
+        background: #e2f6ec;
+        color: #227a50;
+        font-size: 0.65rem;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+      }
+
+      .ai-element-badge.is-locked {
+        background: #fff3d6;
+        color: #8a5a2b;
+      }
+
+      .ai-element-badge.is-used {
+        background: #f1e9ee;
+        color: #6b5a75;
+      }
+
+      .ai-elements-workspace {
+        margin-top: 1rem;
+        padding: 1rem;
+        border: 1px solid #e9b9cb;
+        border-radius: 18px;
+        background:
+          radial-gradient(circle at 100% 0%, rgba(122, 90, 248, 0.08), transparent 38%),
+          linear-gradient(135deg, rgba(255, 240, 246, 0.9), rgba(247, 244, 255, 0.9));
+      }
+
+      .ai-workspace-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.7rem;
+        margin-bottom: 0.8rem;
+      }
+
+      .ai-workspace-title {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.65rem;
+      }
+
+      .ai-workspace-title h3 {
+        margin: 0 0 0.2rem;
+        font-size: 1.05rem;
+      }
+
+      .ai-workspace-title p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+
+      .ai-element-form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+        gap: 0.65rem;
+      }
+
+      .ai-element-result {
+        margin-top: 0.9rem;
+        padding: 1rem;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: #fff;
+      }
+
+      .ai-result-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.6rem;
+        margin-bottom: 0.75rem;
+      }
+
+      .ai-result-head h4 {
+        margin: 0;
+        font-size: 1rem;
+      }
+
+      .ai-result-head p {
+        margin: 0.2rem 0 0;
+        color: var(--muted);
+        font-size: 0.76rem;
+      }
+
+      .ai-result-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+      }
+
+      .ai-result-block {
+        padding: 0.75rem 0.8rem;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #fffafd;
+      }
+
+      .ai-result-block + .ai-result-block {
+        margin-top: 0.6rem;
+      }
+
+      .ai-result-block h5 {
+        margin: 0 0 0.35rem;
+        color: var(--pink-dark);
+        font-size: 0.73rem;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      .ai-result-block p {
+        margin: 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font-size: 0.86rem;
+        line-height: 1.55;
+      }
+
+      .ai-result-block ul {
+        margin: 0;
+        padding-left: 1.1rem;
+        font-size: 0.86rem;
+        line-height: 1.6;
+      }
+
+      .ai-result-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+        gap: 0.6rem;
+        margin-top: 0.6rem;
+      }
+
+      .ai-chip-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        margin-top: 0.4rem;
+      }
+
+      .ai-chip {
+        padding: 0.2rem 0.55rem;
+        border-radius: 999px;
+        background: #f1e9ee;
+        color: #5b4a63;
+        font-size: 0.72rem;
+        font-weight: 700;
+      }
+
+      .ai-scene {
+        display: grid;
+        grid-template-columns: 4.8rem 1fr;
+        gap: 0.7rem;
+        padding: 0.7rem;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #fffafd;
+      }
+
+      .ai-scene + .ai-scene {
+        margin-top: 0.5rem;
+      }
+
+      .ai-scene-time {
+        font-size: 0.72rem;
+        font-weight: 800;
+        color: var(--pink-dark);
+      }
+
+      .ai-scene p {
+        margin: 0.2rem 0 0;
+        font-size: 0.82rem;
+      }
+
+      .ai-background-preview {
+        min-height: 12rem;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        overflow: hidden;
+      }
+
+      .ai-background-caption {
+        margin-top: 0.5rem;
+        color: var(--muted);
+        font-size: 0.75rem;
+        overflow-wrap: anywhere;
+      }
+
+      .ai-cutout-panel {
+        margin-top: 0.9rem;
+        padding: 0.9rem;
+        border: 1px dashed #d9b8c8;
+        border-radius: 14px;
+        background: #fffafd;
+      }
+
+      .ai-cutout-stage {
+        position: relative;
+        display: grid;
+        place-items: center;
+        min-height: 13rem;
+        margin-top: 0.7rem;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background-color: #f4eff4;
+        background-image:
+          linear-gradient(45deg, #e8e0e8 25%, transparent 25%),
+          linear-gradient(-45deg, #e8e0e8 25%, transparent 25%),
+          linear-gradient(45deg, transparent 75%, #e8e0e8 75%),
+          linear-gradient(-45deg, transparent 75%, #e8e0e8 75%);
+        background-size: 20px 20px;
+        background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+        overflow: hidden;
+      }
+
+      .ai-cutout-stage canvas {
+        display: block;
+        max-width: 100%;
+        max-height: 22rem;
+      }
+
+      .ai-cutout-empty {
+        padding: 1rem;
+        color: var(--muted);
+        font-size: 0.8rem;
+        text-align: center;
+      }
+
+      .ai-cutout-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
+        gap: 0.55rem;
+        margin-top: 0.7rem;
+      }
+
+      .ai-cutout-tolerance {
+        display: grid;
+        gap: 0.2rem;
+        min-width: 11rem;
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: var(--muted);
+      }
+
+      .ai-cutout-tolerance input {
+        width: 100%;
+        accent-color: var(--pink);
+      }
+
+      .ai-upgrade-box {
+        padding: 0.9rem 1rem;
+        border: 1px solid #f0d39a;
+        border-radius: 14px;
+        background: #fffaf0;
+      }
+
+      .ai-upgrade-box p {
+        margin: 0.25rem 0 0.65rem;
+        color: #6b5a3b;
+        font-size: 0.86rem;
+      }
+
+      @media (max-width: 640px) {
+        .ai-elements-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .ai-scene {
+          grid-template-columns: 1fr;
+        }
+      }
+
+
       /* ----------------------------- custom domain ---------------------------- */
 
       .domain-summary {
@@ -1315,6 +1936,14 @@
         .row-actions {
           justify-content: flex-start;
         }
+
+        .drive-share-guide {
+          grid-template-columns: 1fr;
+        }
+
+        .drive-share-visual {
+          min-height: 190px;
+        }
       }
     </style>
   </head>
@@ -1401,7 +2030,7 @@
               ✏️ Details
             </button>
             <button class="tab-btn" type="button" role="tab" id="theme-tab" aria-selected="false" data-tab="theme" aria-controls="panel-theme">
-              🎨 Theme
+              ✨ AI Elements
             </button>
             <button class="tab-btn" type="button" role="tab" id="domain-tab" aria-selected="false" data-tab="domain" aria-controls="panel-domain" hidden>
               🌐 Domain
@@ -1419,7 +2048,7 @@
               🤝 Partners
             </button>
             <button class="tab-btn" type="button" role="tab" id="shop-tab" aria-selected="false" data-tab="shop" aria-controls="panel-shop">
-              🛍 Gift shop
+              🎁 Return gift shop
             </button>
           </nav>
           <a class="tab-link" id="party-hq-link" href="/admin/party#overview">🎛 Party HQ ↗</a>
@@ -1499,18 +2128,95 @@
           </form>
         </section>
 
-        <!-- ------------------------------- theme ------------------------------- -->
+        <!-- ------------------------- ai elements & theme ------------------------ -->
         <section id="panel-theme" data-panel="theme" role="tabpanel" aria-labelledby="theme-tab" hidden>
+          <div class="card ai-elements-hub" id="ai-elements-hub">
+            <div class="ai-elements-head">
+              <div>
+                <span class="eyebrow">AI ELEMENTS</span>
+                <h2>One AI suite, built around your plan</h2>
+                <p>
+                  Pick an element to create a ready-to-use party asset. Your plan decides which elements are
+                  included; locked cards show the plan that unlocks them.
+                </p>
+              </div>
+              <span class="ai-elements-plan" id="ai-elements-plan">Loading your plan…</span>
+            </div>
+            <p class="muted small" id="ai-elements-note" role="status"></p>
+            <div class="ai-elements-grid" id="ai-elements-grid" role="list"></div>
+
+            <div class="ai-elements-workspace" id="ai-element-workspace" hidden>
+              <div class="ai-workspace-head">
+                <div class="ai-workspace-title">
+                  <span class="ai-element-icon" id="ai-element-icon" aria-hidden="true">✨</span>
+                  <div>
+                    <h3 id="ai-element-title">AI element</h3>
+                    <p id="ai-element-subtitle"></p>
+                  </div>
+                </div>
+                <button class="btn btn-quiet" type="button" id="ai-element-close">Close</button>
+              </div>
+
+              <div class="ai-upgrade-box" id="ai-element-locked" hidden>
+                <strong id="ai-element-locked-title">This element is not in your plan.</strong>
+                <p id="ai-element-locked-copy"></p>
+                <a class="btn btn-primary" id="ai-element-upgrade" href="/landing#pricing">See plans</a>
+              </div>
+
+              <div class="ai-cutout-panel" id="ai-cutout-panel" hidden>
+                <div class="field">
+                  <span>1. Upload a photo</span>
+                  <input id="ai-cutout-file" type="file" accept="image/*" />
+                  <span class="help">Best results come from a plain, contrasting background. Everything happens in your browser.</span>
+                </div>
+                <div class="ai-cutout-controls">
+                  <label class="ai-cutout-tolerance">
+                    Background tolerance
+                    <input id="ai-cutout-tolerance" type="range" min="8" max="100" value="42" />
+                  </label>
+                  <button class="btn btn-primary" type="button" id="ai-cutout-run">✂️ Remove background</button>
+                  <button class="btn btn-quiet" type="button" id="ai-cutout-download" hidden>Download PNG</button>
+                </div>
+                <div class="ai-cutout-stage">
+                  <span class="ai-cutout-empty" id="ai-cutout-empty">Choose a photo to start your cutout.</span>
+                  <canvas id="ai-cutout-canvas" hidden></canvas>
+                </div>
+                <p class="muted small" id="ai-cutout-status" role="status"></p>
+              </div>
+
+              <form id="ai-element-form" class="stack" hidden>
+                <label class="field">
+                  <span id="ai-element-prompt-label">Describe what you want</span>
+                  <textarea
+                    id="ai-element-prompt"
+                    rows="3"
+                    maxlength="1200"
+                    placeholder="Tell the AI about the mood, colours or moment you want…"
+                  ></textarea>
+                </label>
+                <div class="ai-element-form-grid" id="ai-element-fields"></div>
+                <div class="form-actions">
+                  <button class="btn btn-primary" id="ai-element-generate" type="submit">✨ Generate</button>
+                  <button class="btn btn-quiet" id="ai-element-theme-open" type="button" hidden>Open AI theme studio</button>
+                  <span class="muted small" id="ai-element-status" role="status"></span>
+                </div>
+              </form>
+              <p class="error" id="ai-element-error" role="alert" aria-live="polite"></p>
+              <div class="ai-element-result" id="ai-element-result" hidden></div>
+            </div>
+          </div>
+
           <div class="card">
             <div class="card-head">
               <div>
-                <h2>Pick a theme</h2>
+                <h2>Theme catalogue</h2>
                 <p class="card-lede">
-                  Choose the look guests see. Every theme changes colours, fonts and small decorations; your photos,
-                  names and guest list stay exactly where they are.
+                  Choose the ready-made look guests see. Every theme changes colours, fonts and small decorations;
+                  your photos, names and guest list stay exactly where they are.
                 </p>
               </div>
             </div>
+
 
             <div class="theme-grid" id="theme-grid" role="group" aria-label="Available themes">
               <button class="theme-card" type="button" data-theme="little-star" aria-pressed="false">
@@ -1655,41 +2361,89 @@
               <div>
                 <h2>📸 Photos &amp; Videos</h2>
                 <p class="card-lede">
-                  Link one shared Google Drive folder. Photos and clips inside it appear on the invitation immediately —
-                  no uploads needed.
+                  Link your photo folder and, if your clips live elsewhere, a separate video folder. Everything inside
+                  them appears on the invitation immediately — no uploads needed.
                 </p>
+              </div>
+            </div>
+
+            <div class="drive-share-guide" aria-label="How to make a Google Drive folder public">
+              <div>
+                <span class="eyebrow">3 quick steps</span>
+                <h3>Make the folder visible to your guests</h3>
+                <p>Google Drive keeps new folders private. These three clicks let the invitation show your photos.</p>
+                <ol class="drive-share-steps">
+                  <li>Right-click the folder in Google Drive and choose <strong>Share</strong>.</li>
+                  <li>Under <strong>General access</strong>, choose <strong>Anyone with the link</strong>.</li>
+                  <li>Keep the role as <strong>Viewer</strong>, then click <strong>Copy link</strong> and paste it below.</li>
+                </ol>
+              </div>
+              <div class="drive-share-visual" aria-hidden="true">
+                <div class="drive-window-bar">
+                  <span class="drive-window-dot"></span><span class="drive-window-dot"></span><span class="drive-window-dot"></span>
+                  <span style="margin-left:.35rem">Google Drive</span>
+                </div>
+                <div class="drive-folder-line">📁 Birthday photos <span style="margin-left:auto">⋯</span></div>
+                <div class="drive-share-pop">
+                  <strong>Share “Birthday photos”</strong>
+                  <div class="drive-share-person">👤 Add people and groups <span>＋</span></div>
+                  <div class="drive-share-access">🔗 Anyone with the link <span>Viewer ▾</span></div>
+                  <div class="drive-share-link">🔗 Copy link</div>
+                </div>
+                <span class="drive-guide-cursor">👆</span>
               </div>
             </div>
 
             <div class="drive-current" id="drive-current" hidden>
               <div>
-                <strong id="drive-title">Linked folder</strong>
+                <strong id="drive-title">Photo folder</strong>
                 <span id="drive-folder">—</span>
               </div>
-              <a class="btn btn-quiet" id="drive-open" href="#" target="_blank" rel="noopener">Open in Drive ↗</a>
+              <a class="btn btn-quiet" id="drive-open" href="#" target="_blank" rel="noopener">Open photo folder ↗</a>
+            </div>
+            <div class="drive-current" id="drive-video-current" hidden>
+              <div>
+                <strong>Video folder</strong>
+                <span id="drive-video-folder">—</span>
+              </div>
+              <a class="btn btn-quiet" id="drive-video-open" href="#" target="_blank" rel="noopener">Open video folder ↗</a>
             </div>
 
             <form id="drive-form" novalidate>
-              <label class="field media-field">
-                <span>Google Drive Folder</span>
-                <input
-                  id="drive-url"
-                  name="driveFolder"
-                  type="text"
-                  inputmode="url"
-                  autocomplete="off"
-                  spellcheck="false"
-                  maxlength="600"
-                  placeholder="https://drive.google.com/drive/folders/…"
-                />
-                <span class="help">
-                  Share this folder as <strong>“Anyone with the link can view”</strong> to make it work.
-                </span>
-              </label>
+              <div class="grid">
+                <label class="field media-field">
+                  <span>Photo folder link</span>
+                  <input
+                    id="drive-url"
+                    name="photoFolder"
+                    type="text"
+                    inputmode="url"
+                    autocomplete="off"
+                    spellcheck="false"
+                    maxlength="600"
+                    placeholder="https://drive.google.com/drive/folders/…"
+                  />
+                  <span class="help">Photos and GIFs from this folder appear in the gallery.</span>
+                </label>
+                <label class="field media-field">
+                  <span>Video folder link <span class="help">(optional)</span></span>
+                  <input
+                    id="drive-video-url"
+                    name="videoFolder"
+                    type="text"
+                    inputmode="url"
+                    autocomplete="off"
+                    spellcheck="false"
+                    maxlength="600"
+                    placeholder="https://drive.google.com/drive/folders/…"
+                  />
+                  <span class="help">Use a different folder if your clips are kept separately.</span>
+                </label>
+              </div>
               <p class="error" id="media-folder-error" role="alert" aria-live="polite"></p>
 
               <div class="form-actions">
-                <button class="btn btn-quiet" id="media-test" type="button" disabled>🧪 Test Connection &amp; Preview</button>
+                <button class="btn btn-quiet" id="media-test" type="button" disabled>🧪 Check folders &amp; preview</button>
               </div>
 
               <div class="media-preview" id="media-preview" hidden>
@@ -1725,9 +2479,9 @@
             </form>
 
             <div class="hint-box">
-              <strong>Make it visible to guests:</strong> in Google Drive, right-click the folder → Share → General
-              access → <span class="mono">Anyone with the link</span> → Viewer. Private folders cannot be shown on the
-              invitation.
+              <strong>Still seeing an error?</strong> Open the folder in Google Drive, right-click it → Share → General
+              access → <span class="mono">Anyone with the link</span> → Viewer. Then paste the copied link again and
+              press “Check folders &amp; preview”.
             </div>
           </div>
         </section>
@@ -1766,6 +2520,10 @@
                   />
                 </label>
                 <label class="field">
+                  <span>Country code</span>
+                  <select id="guest-cc" name="countryCode"></select>
+                </label>
+                <label class="field">
                   <span>Mobile number</span>
                   <input
                     id="guest-phone"
@@ -1773,7 +2531,7 @@
                     type="tel"
                     inputmode="tel"
                     autocomplete="off"
-                    placeholder="+91 98765 43210"
+                    placeholder="98765 43210"
                     required
                   />
                 </label>
@@ -1788,7 +2546,7 @@
               <p class="error" id="guest-error" role="alert" aria-live="polite"></p>
               <div class="form-actions">
                 <button class="btn btn-primary" id="guest-submit" type="submit">Add guest</button>
-                <span class="small muted">Numbers can include spaces and +91.</span>
+                <span class="small muted">A 10-digit number automatically uses India (+91). Pick another country first if needed.</span>
               </div>
             </form>
           </div>
@@ -1823,7 +2581,7 @@
             <div class="card-head">
               <div>
                 <h2>Your plan</h2>
-                <p class="card-lede">What you bought and when it runs out. Contact the host to renew or change plan.</p>
+                <p class="card-lede">What you bought and when it runs out. Use the request form below to change the plan or extend the expiry.</p>
               </div>
             </div>
             <dl class="facts">
@@ -1844,6 +2602,56 @@
                 <dd><a id="admin-site-link" href="/" target="_blank" rel="noopener">—</a></dd>
               </div>
             </dl>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Change plan or extend your site</h2>
+                <p class="card-lede">
+                  Send a request to Little Munchkins. The team checks availability and confirms the amount before
+                  anything is charged or changed.
+                </p>
+              </div>
+            </div>
+            <form id="plan-request-form" novalidate>
+              <div class="grid">
+                <label class="field">
+                  <span>What do you need?</span>
+                  <select id="plan-request-type" name="requestType">
+                    <option value="change">Change or upgrade my plan</option>
+                    <option value="extend">Extend the current site expiry</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Plan</span>
+                  <select id="plan-request-plan" name="planId"></select>
+                </label>
+                <label class="field" id="plan-request-periods-field">
+                  <span>Number of plan periods</span>
+                  <select id="plan-request-periods" name="periods">
+                    <option value="1">1 period</option>
+                    <option value="2">2 periods</option>
+                    <option value="3">3 periods</option>
+                  </select>
+                </label>
+                <label class="field span-2">
+                  <span>Anything we should know? <span class="help">(optional)</span></span>
+                  <textarea
+                    id="plan-request-note"
+                    name="note"
+                    maxlength="600"
+                    placeholder="For example: we need more guests, or the party date moved."
+                  ></textarea>
+                </label>
+              </div>
+              <p class="error" id="plan-request-error" role="alert" aria-live="polite"></p>
+              <p class="success" id="plan-request-result" role="status"></p>
+              <div class="form-actions">
+                <button class="btn btn-primary" id="plan-request-submit" type="submit">Send request</button>
+                <span class="small muted">No payment is taken until the team confirms the new plan.</span>
+              </div>
+            </form>
           </div>
 
           <div class="card">
@@ -1926,16 +2734,22 @@
           <div class="card">
             <div class="card-head">
               <div>
-                <h2>Little Munchkins gift shop</h2>
+                <h2>Little Munchkins return gift shop</h2>
                 <p class="card-lede">
-                  Approved vendors sell party supplies, personalised gifts and activity kits. Open the
-                  storefront with delivery to the birthday host already selected.
+                  This shop is for the host only. Order return gifts in bulk for school packs and party giveaways,
+                  with delivery to the birthday host already selected.
                 </p>
               </div>
               <div class="row-actions">
                 <button class="btn btn-quiet" id="shop-refresh" type="button">Refresh</button>
-                <a class="btn btn-primary" id="shop-open" href="/gift-shop" target="_blank" rel="noopener">
-                  Open gift shop ↗
+                <a
+                  class="btn btn-primary"
+                  id="shop-open"
+                  href="/gift-shop?delivery=host&amp;purpose=return-gift"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  Open return gift shop ↗
                 </a>
               </div>
             </div>
@@ -1965,6 +2779,19 @@
       </main>
 
       <footer>Little Munchkins · Parent dashboard</footer>
+    </div>
+
+    <div class="modal-shadow" id="media-dialog" role="dialog" aria-modal="true" aria-labelledby="media-dialog-title" hidden>
+      <div class="modal-shadow-card">
+        <div class="modal-shadow-icon" aria-hidden="true">!</div>
+        <h3 id="media-dialog-title">We could not open that folder</h3>
+        <p id="media-dialog-message">
+          In Google Drive, share the folder with “Anyone with the link” as Viewer, then paste the link again.
+        </p>
+        <div class="form-actions">
+          <button class="btn btn-primary" id="media-dialog-close" type="button">Got it</button>
+        </div>
+      </div>
     </div>
 
     <p class="toast" id="toast" role="status" aria-live="polite" hidden></p>

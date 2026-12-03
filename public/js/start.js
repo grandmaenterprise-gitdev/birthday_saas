@@ -411,11 +411,16 @@ async function sendCode() {
   try {
     const result = await api('/api/start/otp/send', { method: 'POST', body: { phone, name } });
     $('#verify-form').hidden = false;
-    $('#code-hint').textContent = result.dev
-      ? 'Test mode: enter the DEV_OTP code from the server .env file.'
-      : `We sent a code to ${result.phone}. It expires in ${Math.round(result.expiresIn / 60)} minutes.`;
+    const screenCode = result.screen && result.code ? String(result.code) : '';
+    $('#code-hint').textContent = screenCode
+      ? `Your one-time code is ${screenCode}. It expires in ${Math.round(result.expiresIn / 60)} minutes.`
+      : result.dev
+        ? 'Test mode: enter the DEV_OTP code from the server .env file.'
+        : `We sent a code to ${result.phone}. It expires in ${Math.round(result.expiresIn / 60)} minutes.`;
+    const otpInput = $('#otp');
+    if (otpInput) otpInput.value = screenCode;
     notify(result.message, 'ok');
-    $('#otp').focus();
+    if (otpInput) otpInput.focus();
   } catch (err) {
     notify(err.message);
   } finally {
@@ -604,13 +609,19 @@ async function sendBusinessOtp() {
       body: { phone, journey: state.journey },
     });
     $('#business-otp-row').hidden = false;
+    const screenCode = result.screen && result.code ? String(result.code) : '';
     setPhoneStatus(
-      result.dev
-        ? 'Test mode: enter the DEV_OTP code from the server .env file.'
-        : `We sent a 6-digit code to ${result.phone}. It expires in ${Math.round(result.expiresIn / 60)} minutes.`
+      screenCode
+        ? `Your one-time code is ${screenCode}. It expires in ${Math.round(result.expiresIn / 60)} minutes.`
+        : result.dev
+          ? 'Test mode: enter the DEV_OTP code from the server .env file.'
+          : `We sent a 6-digit code to ${result.phone}. It expires in ${Math.round(result.expiresIn / 60)} minutes.`
     );
     const code = $('#business-otp');
-    if (code) code.focus();
+    if (code) {
+      code.value = screenCode;
+      code.focus();
+    }
   } catch (err) {
     setPhoneStatus(err.message, 'error');
     notify(err.message);

@@ -389,7 +389,9 @@
     if (modeNote) {
       modeNote.textContent = returnMode
         ? 'Return-gift mode: order the minimum quantity shown, with bundle pricing when the vendor offers it. Perfect for school packs and party giveaways.'
-        : 'Gift mode: one thoughtful present for the birthday child. Switch to Return gifts for bulk party giveaways.';
+        : state.deliveryType === 'host'
+          ? 'Gift mode: one thoughtful present. Switch to Return gifts for bulk party giveaways.'
+          : 'Gift mode: one thoughtful present for the birthday child.';
     }
 
     grid.innerHTML = state.products
@@ -422,7 +424,7 @@
               ${
                 isReturn
                   ? `<span class="return-gift-price">Minimum ${minQty} pieces${bundle ? ` · ${bundle}` : ''}</span>`
-                  : product.returnGiftEligible
+                  : state.deliveryType === 'host' && product.returnGiftEligible
                     ? '<span class="return-gift-flag">Return-gift pricing available</span>'
                     : ''
               }
@@ -1174,14 +1176,23 @@
     state.site = String(params.get('site') || '').trim();
     state.vendor = String(params.get('vendor') || '').trim();
     state.productId = String(params.get('product') || '').trim();
-    state.purpose = params.get('purpose') === 'return-gift' ? 'return-gift' : 'gift';
+    state.deliveryType = params.get('delivery') === 'host' ? 'host' : 'invitee';
+    // Return-gift bundles are a host tool. An invitee link never exposes that
+    // mode, even if an old URL still says purpose=return-gift.
+    state.purpose =
+      state.deliveryType === 'host' && params.get('purpose') === 'return-gift' ? 'return-gift' : 'gift';
+    if (state.deliveryType !== 'host' && state.cart.some((line) => line.purpose === 'return-gift')) {
+      state.cart = state.cart.filter((line) => line.purpose !== 'return-gift');
+      saveCart();
+      updateCartUI();
+    }
     state.state = String(params.get('state') || '').trim();
     state.pincode = String(params.get('pincode') || '').replace(/\D/g, '').slice(0, 6);
     if (regionPincode) regionPincode.value = state.pincode;
     document.querySelectorAll('[data-purpose]').forEach((button) => {
+      if (button.dataset.purpose === 'return-gift') button.hidden = state.deliveryType !== 'host';
       button.setAttribute('aria-selected', button.dataset.purpose === state.purpose ? 'true' : 'false');
     });
-    state.deliveryType = params.get('delivery') === 'host' ? 'host' : 'invitee';
     if (deliveryTypeSelect) deliveryTypeSelect.value = state.deliveryType;
     syncDeliveryUi();
     await loadProducts();

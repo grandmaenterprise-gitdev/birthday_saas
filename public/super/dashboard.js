@@ -16,14 +16,15 @@ const SECTIONS = [
   { id: 'shipping', label: 'Shipping', icon: '🚚', group: 'Commerce', subtitle: 'Carrier routing, rates and delivery rules' },
   { id: 'vendors', label: 'Vendors', icon: '🏪', group: 'Commerce', subtitle: 'Applications, active vendors and product moderation' },
   { id: 'partners', label: 'Partners', icon: '🤝', group: 'Commerce', subtitle: 'Referral programme, approvals and commissions' },
+  { id: 'vendor-commission', label: 'Vendor commission', icon: '🧾', group: 'Commerce', subtitle: 'Percentage, flat fee, MOQ or subscription terms per vendor' },
   { id: 'payouts', label: 'Payouts', icon: '🏦', group: 'Commerce', subtitle: 'Settle vendor and partner balances' },
   { id: 'finance', label: 'Financial ledger', icon: '📈', group: 'Commerce', subtitle: 'Revenue, refunds and commission movement' },
   { id: 'ledger', label: 'Ledger entries', icon: '🧾', group: 'Commerce', subtitle: 'Every money movement with filters and CSV export' },
   { id: 'coupons', label: 'Coupons', icon: '🎟', group: 'Commerce', subtitle: 'Discount codes and redemption limits' },
   { id: 'themes', label: 'Themes', icon: '🎨', group: 'Experience', subtitle: 'Catalog, tiers and publication state' },
   { id: 'plans', label: 'Plans & pricing', icon: '🏷', group: 'Experience', subtitle: 'Commercial ladder and commission settings' },
-  { id: 'content', label: 'Content', icon: '✎', group: 'Experience', subtitle: 'Landing page and legal copy' },
-  { id: 'ai-themes', label: 'AI themes', icon: '✨', group: 'Experience', subtitle: 'Generated theme review queue' },
+  { id: 'content', label: 'Content', icon: '✎', group: 'Experience', subtitle: 'Landing, policy pages and header/footer placement' },
+  { id: 'ai-themes', label: 'AI elements', icon: '✨', group: 'Experience', subtitle: 'Theme review queue and AI provider settings' },
   { id: 'security', label: 'Security & limits', icon: '🛡', group: 'Platform', subtitle: 'Rate limits, violations and OTP health' },
   { id: 'gateways', label: 'Payment gateways', icon: '💠', group: 'Platform', subtitle: 'Provider priority, test mode and keys' },
   { id: 'providers', label: 'Email & SMS', icon: '✉', group: 'Platform', subtitle: 'Delivery providers, keys and usage' },
@@ -2498,8 +2499,46 @@ async function renderPartners(params) {
   }
   if (tab === 'config' && configPayload) {
     const config = configPayload.commission;
+    const commissionTypes = [
+      ['percentage', 'Percentage of subscription'],
+      ['fixed_per_referral', 'Fixed per referral'],
+      ['fixed_per_conversion', 'Fixed per conversion'],
+    ];
+    const typeOptions = (selected) =>
+      commissionTypes
+        .map(
+          ([value, label]) =>
+            `<option value="${value}" ${value === selected ? 'selected' : ''}>${escapeHtml(label)}</option>`
+        )
+        .join('');
+    const overrideRows = partners.length
+      ? partners
+          .map(
+            (row) => `<tr data-partner-commission-row="${escapeHtml(row.id)}">
+              <td><input type="checkbox" class="partner-commission-pick" value="${escapeHtml(row.id)}" aria-label="Select ${escapeHtml(
+                row.businessName
+              )}" /></td>
+              <td><div class="primary-cell">${escapeHtml(row.businessName)}</div><div class="sub-cell">${escapeHtml(
+                row.referralCode || row.email
+              )}</div></td>
+              <td><input class="input input-sm" data-commission-group value="${escapeHtml(
+                row.commissionGroup || ''
+              )}" placeholder="No group" maxlength="60" aria-label="Group for ${escapeHtml(row.businessName)}" /></td>
+              <td><select class="select" data-commission-type aria-label="Commission type for ${escapeHtml(
+                row.businessName
+              )}">${typeOptions(row.commissionType)}</select></td>
+              <td><input class="input input-sm" data-commission-value type="number" min="0" step="0.01" value="${escapeHtml(
+                row.commissionValue
+              )}" aria-label="Commission value for ${escapeHtml(row.businessName)}" /></td>
+              <td><button class="btn btn-xs btn-soft" type="button" data-save-partner-commission="${escapeHtml(
+                row.id
+              )}">Save</button></td>
+            </tr>`
+          )
+          .join('')
+      : '<tr class="empty-row"><td colspan="6">No approved partners yet.</td></tr>';
     content = `<form class="card card-pad" id="partner-commission-form">
-      <div class="page-head" style="margin-bottom:14px"><div><h3>Partner commission terms</h3><p>Saved to <span class="mono">config/platform.commission.partner</span> and applied to the next conversion.</p></div></div>
+      <div class="page-head" style="margin-bottom:14px"><div><h3>Default partner commission</h3><p>Used when a partner has no individual override. Saved to <span class="mono">config/platform.commission.partner</span>.</p></div></div>
       <div class="inline-3">
         <div class="field"><label for="pc-percentage">Percentage (0–1)</label><input class="input" id="pc-percentage" name="percentage" type="number" min="0" max="0.99" step="0.01" value="${escapeHtml(
           config.percentage
@@ -2521,8 +2560,23 @@ async function renderPartners(params) {
         )}" /></div>
       </div>
       <div class="alert mt-16">Percentages are fractions: 0.10 means 10%. Fixed amounts apply only to partners configured for that commission type.</div>
-      <div class="form-actions"><button class="btn" type="submit">Save commission terms</button></div>
-    </form>`;
+      <div class="form-actions"><button class="btn" type="submit">Save default terms</button></div>
+    </form>
+
+    <div class="card mt-16">
+      <div class="card-head"><div><h3>Partner-level commission</h3><p>Set a rate for one partner or pick several and apply the same terms to the group.</p></div>
+        <button class="btn btn-soft btn-sm" type="button" id="partner-commission-select-all">Select all</button></div>
+      <form id="partner-bulk-commission" class="table-toolbar">
+        <div class="field"><label for="bulk-partner-group">Group label</label><input class="input input-sm" id="bulk-partner-group" placeholder="e.g. Bengaluru agents" maxlength="60" /></div>
+        <div class="field"><label for="bulk-partner-type">Commission type</label><select class="select" id="bulk-partner-type">${typeOptions(
+          'percentage'
+        )}</select></div>
+        <div class="field"><label for="bulk-partner-value">Value</label><input class="input input-sm" id="bulk-partner-value" type="number" min="0" step="0.01" placeholder="0.10 = 10%" /></div>
+        <button class="btn btn-primary btn-sm" type="submit">Apply to selected</button>
+      </form>
+      <div class="table-wrap"><table class="table"><thead><tr><th></th><th>Partner</th><th>Group</th><th>Type</th><th>Value</th><th class="right">Save</th></tr></thead>
+        <tbody>${overrideRows}</tbody></table></div>
+    </div>`;
   }
 
   root.innerHTML = `${pageHeader('partners')}${tabs}<div>${content}</div>`;
@@ -2551,6 +2605,71 @@ async function renderPartners(params) {
         body: JSON.stringify(Object.fromEntries(form.entries())),
       });
       toast(result.message, 'success');
+    } catch (error) {
+      reportError(error);
+    }
+  });
+
+  root.querySelectorAll('[data-save-partner-commission]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const id = button.dataset.savePartnerCommission;
+      const row = [...root.querySelectorAll('[data-partner-commission-row]')].find(
+        (candidate) => candidate.dataset.partnerCommissionRow === id
+      );
+      if (!row) return;
+      button.disabled = true;
+      try {
+        const result = await api(`/api/super/partners/${encodeURIComponent(id)}/commission`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            commissionGroup: row.querySelector('[data-commission-group]').value,
+            commissionType: row.querySelector('[data-commission-type]').value,
+            commissionValue: row.querySelector('[data-commission-value]').value,
+          }),
+        });
+        toast(result.message || 'Partner commission updated.', 'success');
+        await refreshCurrent();
+      } catch (error) {
+        reportError(error);
+      } finally {
+        button.disabled = false;
+      }
+    });
+  });
+
+  document.getElementById('partner-commission-select-all')?.addEventListener('click', (event) => {
+    const boxes = [...root.querySelectorAll('.partner-commission-pick')];
+    const allOn = boxes.length > 0 && boxes.every((box) => box.checked);
+    boxes.forEach((box) => {
+      box.checked = !allOn;
+    });
+    event.currentTarget.textContent = allOn ? 'Select all' : 'Clear all';
+  });
+
+  document.getElementById('partner-bulk-commission')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const partnerIds = [...root.querySelectorAll('.partner-commission-pick:checked')].map((box) => box.value);
+    if (!partnerIds.length) {
+      toast('Select at least one partner.', 'error');
+      return;
+    }
+    const value = document.getElementById('bulk-partner-value').value;
+    if (value === '') {
+      toast('Enter the commission value.', 'error');
+      return;
+    }
+    try {
+      const result = await api('/api/super/partners/commission/bulk', {
+        method: 'POST',
+        body: JSON.stringify({
+          partnerIds,
+          commissionGroup: document.getElementById('bulk-partner-group').value,
+          commissionType: document.getElementById('bulk-partner-type').value,
+          commissionValue: value,
+        }),
+      });
+      toast(result.message, 'success');
+      await refreshCurrent();
     } catch (error) {
       reportError(error);
     }
@@ -3601,6 +3720,20 @@ function planModal(plan, choices) {
   const existing = Boolean(plan);
   const features = (plan && plan.features) || [];
   const allFeatures = [...new Set([...((choices && choices.features) || []), ...features])];
+  const aiElementChoices =
+    (choices && Array.isArray(choices.aiElements) && choices.aiElements) ||
+    [
+      { id: 'invitation', name: 'Invitation Pack' },
+      { id: 'cutout', name: 'Cutout Studio' },
+      { id: 'introVideo', name: 'Intro Video' },
+      { id: 'menu', name: 'Menu Planner' },
+      { id: 'special', name: 'Special Touch' },
+      { id: 'theme', name: 'AI Themes' },
+      { id: 'background', name: 'AI Background' },
+      { id: 'song', name: 'Website Song' },
+      { id: 'status', name: 'WhatsApp Status' },
+    ];
+  const selectedElements = (plan && plan.aiElements) || {};
   const wrap = openModal({
     title: existing ? `Edit ${plan.name}` : 'New plan',
     subtitle: existing ? `Plan id ${plan.id}` : 'Plan ids are permanent and lowercase.',
@@ -3664,9 +3797,6 @@ function planModal(plan, choices) {
         <label class="check"><input type="checkbox" id="plan-premium" name="premiumThemes" ${
           plan && plan.premiumThemes ? 'checked' : ''
         } /> Premium themes</label>
-        <label class="check"><input type="checkbox" id="plan-ai-theme" name="aiTheme" ${
-          (plan ? (plan.aiTheme === undefined ? Boolean(plan.premiumThemes) : plan.aiTheme) : false) ? 'checked' : ''
-        } /> AI themes included</label>
         <label class="check"><input type="checkbox" id="plan-custom-domain" name="customDomain" ${
           plan && plan.customDomain ? 'checked' : ''
         } /> Custom domain</label>
@@ -3676,6 +3806,19 @@ function planModal(plan, choices) {
         <label class="check"><input type="checkbox" id="plan-trial" name="trial" ${
           plan && plan.trial ? 'checked' : ''
         } /> Trial plan</label>
+      </div>
+      <div class="field">
+        <label>AI Elements included in this plan</label>
+        <div class="check-grid">
+          ${aiElementChoices
+            .map(
+              (element) => `<label class="check"><input type="checkbox" data-ai-element="${escapeHtml(
+                element.id
+              )}" ${selectedElements[element.id] ? 'checked' : ''} /> ${escapeHtml(element.name)}</label>`
+            )
+            .join('')}
+        </div>
+        <span class="hint">A locked element is still visible in the parent dashboard with an upgrade prompt. AI Themes is the legacy <span class="mono">aiTheme</span> flag.</span>
       </div>
     </form>`,
     footer: `<button class="btn btn-ghost" type="button" data-close>Cancel</button>
@@ -3694,6 +3837,10 @@ function planModal(plan, choices) {
   wrap.querySelector('#plan-save')?.addEventListener('click', () => {
     const form = wrap.querySelector('#plan-form');
     runAction(wrap.querySelector('#plan-save'), async () => {
+      const aiElements = {};
+      wrap.querySelectorAll('[data-ai-element]').forEach((box) => {
+        aiElements[box.dataset.aiElement] = Boolean(box.checked);
+      });
       const body = {
         id: existing ? plan.id : fieldValue(form, 'id'),
         name: fieldValue(form, 'name'),
@@ -3706,7 +3853,8 @@ function planModal(plan, choices) {
         features: linesOf(fieldValue(form, 'features')),
         active: fieldChecked(form, 'active'),
         premiumThemes: fieldChecked(form, 'premiumThemes'),
-        aiTheme: fieldChecked(form, 'aiTheme'),
+        aiElements,
+        aiTheme: Boolean(aiElements.theme),
         customDomain: fieldChecked(form, 'customDomain'),
         addToCalendar: fieldChecked(form, 'addToCalendar'),
         trial: fieldChecked(form, 'trial'),
@@ -3767,10 +3915,13 @@ async function renderPlans() {
                     <td class="num">${number(plan.tenantCount)}</td>
                     <td>${statusBadge(plan.active ? 'active' : 'disabled')}${
                       plan.premiumThemes ? ' <span class="badge violet">premium</span>' : ''
-                    }${plan.aiTheme ? ' <span class="badge blue">AI</span>' : ''}${
-                      plan.customDomain ? ' <span class="badge teal">domain</span>' : ''
-                    }${plan.addToCalendar ? ' <span class="badge gold">calendar</span>' : ''}${
-                      plan.trial ? ' <span class="badge gold">trial</span>' : ''
+                    }${
+                      plan.aiElements
+                        ? ` <span class="badge blue">AI ${Object.values(plan.aiElements).filter(Boolean).length}/9</span>`
+                        : ''
+                    }${plan.customDomain ? ' <span class="badge teal">domain</span>' : ''}${
+                      plan.addToCalendar ? ' <span class="badge gold">calendar</span>' : ''
+                    }${plan.trial ? ' <span class="badge gold">trial</span>' : ''
                     }</td>
                     <td><div class="actions">
                       <button class="btn btn-xs btn-ghost" type="button" data-plan-tenants="${escapeHtml(
@@ -3862,6 +4013,237 @@ async function openPlanTenants(planId) {
   } catch (error) {
     reportError(error);
   }
+}
+
+function vendorCommissionSummary(policy) {
+  const p = policy && typeof policy === 'object' ? policy : {};
+  const mode = p.mode || 'percentage';
+  const amount = (value) => money(Number(value) || 0);
+  const primary =
+    mode === 'percentage'
+      ? `${(Number(p.percentage || 0) * 100).toFixed(2)}% of each sale`
+      : mode === 'flat_per_order'
+        ? `${amount(p.flatPerOrder)} per order`
+        : mode === 'flat_per_unit'
+          ? `${amount(p.flatPerUnit)} per unit sold`
+          : `${amount(p.subscriptionAmount)} every ${number(p.subscriptionIntervalDays || 30)} days`;
+  const extras = [];
+  if (Number(p.minOrderValue) > 0) extras.push(`min order ${amount(p.minOrderValue)}`);
+  if (Number(p.minQty) > 0) extras.push(`MOQ ${number(p.minQty)} units`);
+  if (Number(p.holdDays) > 0) extras.push(`${number(p.holdDays)}-day hold`);
+  return `${primary}${extras.length ? ` · ${extras.join(' · ')}` : ''}`;
+}
+
+function vendorPolicyFields(prefix, policy, modes) {
+  const p = policy && typeof policy === 'object' ? policy : {};
+  return `<div class="inline-3">
+      <div class="field"><label for="${prefix}-mode">Charge type</label>
+        <select class="select" id="${prefix}-mode">${(modes || [])
+          .map(
+            (mode) =>
+              `<option value="${escapeHtml(mode.id)}" ${mode.id === (p.mode || 'percentage') ? 'selected' : ''}>${escapeHtml(
+                mode.label
+              )}</option>`
+          )
+          .join('')}</select></div>
+      <div class="field"><label for="${prefix}-percentage">Percentage (0.10 = 10%)</label>
+        <input class="input" id="${prefix}-percentage" type="number" min="0" max="0.99" step="0.01" value="${Number(
+          p.percentage || 0
+        )}" /></div>
+      <div class="field"><label for="${prefix}-flat-order">Flat fee per order (₹)</label>
+        <input class="input" id="${prefix}-flat-order" type="number" min="0" step="1" value="${Number(
+          p.flatPerOrder || 0
+        )}" /></div>
+      <div class="field"><label for="${prefix}-flat-unit">Flat fee per unit (₹)</label>
+        <input class="input" id="${prefix}-flat-unit" type="number" min="0" step="0.01" value="${Number(
+          p.flatPerUnit || 0
+        )}" /></div>
+    </div>
+    <div class="inline-3 mt-12">
+      <div class="field"><label for="${prefix}-min-order">Minimum order value (₹)</label>
+        <input class="input" id="${prefix}-min-order" type="number" min="0" step="1" value="${Number(
+          p.minOrderValue || 0
+        )}" /></div>
+      <div class="field"><label for="${prefix}-min-qty">Minimum units (MOQ)</label>
+        <input class="input" id="${prefix}-min-qty" type="number" min="0" step="1" value="${Number(
+          p.minQty || 0
+        )}" /></div>
+      <div class="field"><label for="${prefix}-hold">Payout hold (days)</label>
+        <input class="input" id="${prefix}-hold" type="number" min="0" max="180" step="1" value="${Number(
+          p.holdDays || 0
+        )}" /></div>
+    </div>
+    <div class="inline-3 mt-12">
+      <div class="field"><label for="${prefix}-subscription">Subscription fee (₹)</label>
+        <input class="input" id="${prefix}-subscription" type="number" min="0" step="1" value="${Number(
+          p.subscriptionAmount || 0
+        )}" /></div>
+      <div class="field"><label for="${prefix}-interval">Subscription interval (days)</label>
+        <input class="input" id="${prefix}-interval" type="number" min="1" max="365" step="1" value="${Number(
+          p.subscriptionIntervalDays || 30
+        )}" /></div>
+      <div class="field"><label>&nbsp;</label><span class="hint">Subscription mode records a recurring vendor fee and does not deduct per-order commission.</span></div>
+    </div>`;
+}
+
+function readVendorPolicy(prefix) {
+  const value = (suffix) => document.getElementById(`${prefix}-${suffix}`)?.value ?? '';
+  return {
+    mode: value('mode') || 'percentage',
+    percentage: value('percentage'),
+    flatPerOrder: value('flat-order'),
+    flatPerUnit: value('flat-unit'),
+    minOrderValue: value('min-order'),
+    minQty: value('min-qty'),
+    holdDays: value('hold'),
+    subscriptionAmount: value('subscription'),
+    subscriptionIntervalDays: value('interval'),
+  };
+}
+
+function openVendorCommissionPolicy(vendor, modes) {
+  const current = vendor.override || vendor.effective || {};
+  const wrap = openModal({
+    title: `Vendor commission · ${vendor.businessName}`,
+    subtitle: 'Leave a field at 0 to remove that condition. Reset makes this vendor follow the platform policy.',
+    wide: true,
+    body: `<form id="vendor-commission-edit">${vendorPolicyFields('vendor-commission-edit', current, modes)}</form>`,
+    footer: `<button class="btn btn-ghost" type="button" data-close>Cancel</button>
+      <button class="btn btn-danger" type="button" id="vendor-commission-reset">Use platform policy</button>
+      <button class="btn btn-primary" type="button" id="vendor-commission-save">Save vendor terms</button>`,
+  });
+  const save = async (payload) => {
+    try {
+      const result = await api(`/api/super/commission/vendor/${encodeURIComponent(vendor.id)}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      toast(result.message, 'success');
+      closeOverlay();
+      await refreshCurrent();
+    } catch (error) {
+      reportError(error);
+    }
+  };
+  wrap.querySelector('#vendor-commission-save')?.addEventListener('click', () =>
+    save(readVendorPolicy('vendor-commission-edit'))
+  );
+  wrap.querySelector('#vendor-commission-reset')?.addEventListener('click', () => save({ reset: true }));
+}
+
+async function renderVendorCommission() {
+  const data = await api('/api/super/commission/vendor');
+  const policy = data.commission || {};
+  const modes = data.modes || [];
+  const vendors = data.vendors || [];
+  const rows = vendors.length
+    ? vendors
+        .map(
+          (vendor) => `<tr>
+            <td><input type="checkbox" class="vendor-commission-pick" value="${escapeHtml(vendor.id)}" aria-label="Select ${escapeHtml(
+              vendor.businessName
+            )}" /></td>
+            <td><div class="primary-cell">${escapeHtml(vendor.businessName)}</div><div class="sub-cell">${escapeHtml(
+              vendor.categoryLabel
+            )} · ${escapeHtml(vendor.status)}</div></td>
+            <td><span class="badge ${vendor.override ? 'violet' : 'dark'}">${vendor.override ? 'Custom' : 'Platform'}</span></td>
+            <td class="small">${escapeHtml(vendorCommissionSummary(vendor.effective || policy))}</td>
+            <td class="right"><button class="btn btn-xs btn-soft" type="button" data-vendor-commission="${escapeHtml(
+              vendor.id
+            )}">Edit</button></td>
+          </tr>`
+        )
+        .join('')
+    : '<tr class="empty-row"><td colspan="5">No vendors yet. Approved vendors appear here.</td></tr>';
+
+  root.innerHTML = `${pageHeader('vendor-commission')}
+    <form class="card card-pad" id="vendor-commission-form">
+      <div class="page-head" style="margin-bottom:14px"><div><h3>Platform vendor commission</h3><p>This applies to every vendor without a custom policy. Choose how Little Munchkins charges vendors.</p></div></div>
+      ${vendorPolicyFields('vendor-commission-platform', policy, modes)}
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Save platform policy</button></div>
+    </form>
+    <div class="card mt-16">
+      <div class="card-head"><div><h3>Vendor overrides</h3><p>Set a custom deal for one vendor, or select several and apply the same policy.</p></div>
+        <button class="btn btn-soft btn-sm" type="button" id="vendor-commission-select-all">Select all</button></div>
+      <form id="vendor-commission-bulk" class="card card-pad" style="margin-bottom:12px">
+        <div class="card-head" style="margin-bottom:10px"><div><h4 style="margin:0">Apply to selected vendors</h4><p class="small muted">Selected vendors receive exactly these terms.</p></div></div>
+        ${vendorPolicyFields('vendor-commission-bulk', policy, modes)}
+        <div class="form-actions"><button class="btn btn-soft" type="submit">Apply to selected</button>
+          <button class="btn btn-danger" type="button" id="vendor-commission-bulk-reset">Reset selected to platform policy</button></div>
+      </form>
+      <div class="table-wrap"><table class="table"><thead><tr><th></th><th>Vendor</th><th>Terms</th><th>Effective policy</th><th class="right">Edit</th></tr></thead>
+        <tbody>${rows}</tbody></table></div>
+    </div>`;
+
+  document.getElementById('vendor-commission-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    try {
+      const result = await api('/api/super/commission/vendor', {
+        method: 'PUT',
+        body: JSON.stringify(readVendorPolicy('vendor-commission-platform')),
+      });
+      toast(result.message, 'success');
+      await refreshCurrent();
+    } catch (error) {
+      reportError(error);
+    }
+  });
+
+  const selectedVendorIds = () =>
+    [...root.querySelectorAll('.vendor-commission-pick:checked')].map((box) => box.value);
+
+  document.getElementById('vendor-commission-select-all')?.addEventListener('click', (event) => {
+    const boxes = [...root.querySelectorAll('.vendor-commission-pick')];
+    const allOn = boxes.length > 0 && boxes.every((box) => box.checked);
+    boxes.forEach((box) => {
+      box.checked = !allOn;
+    });
+    event.currentTarget.textContent = allOn ? 'Select all' : 'Clear all';
+  });
+
+  document.getElementById('vendor-commission-bulk')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const vendorIds = selectedVendorIds();
+    if (!vendorIds.length) {
+      toast('Select at least one vendor.', 'error');
+      return;
+    }
+    try {
+      const result = await api('/api/super/commission/vendor/bulk', {
+        method: 'POST',
+        body: JSON.stringify({ vendorIds, ...readVendorPolicy('vendor-commission-bulk') }),
+      });
+      toast(result.message, 'success');
+      await refreshCurrent();
+    } catch (error) {
+      reportError(error);
+    }
+  });
+
+  document.getElementById('vendor-commission-bulk-reset')?.addEventListener('click', async () => {
+    const vendorIds = selectedVendorIds();
+    if (!vendorIds.length) {
+      toast('Select at least one vendor.', 'error');
+      return;
+    }
+    try {
+      const result = await api('/api/super/commission/vendor/bulk', {
+        method: 'POST',
+        body: JSON.stringify({ vendorIds, reset: true }),
+      });
+      toast(result.message, 'success');
+      await refreshCurrent();
+    } catch (error) {
+      reportError(error);
+    }
+  });
+
+  root.querySelectorAll('[data-vendor-commission]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const vendor = vendors.find((row) => row.id === button.dataset.vendorCommission);
+      if (vendor) openVendorCommissionPolicy(vendor, modes);
+    });
+  });
 }
 
 async function openCommercialSettings() {
@@ -4342,7 +4724,7 @@ async function renderFinance(params) {
       </table></div>
     </div>
     <div class="notice mt-16">
-      Vendor ${(Number(commission.vendor?.percentage || 0) * 100).toFixed(2)}% ·
+      Vendor ${escapeHtml(vendorCommissionSummary(commission.vendor))} ·
       hold ${number(commission.vendor?.holdDays)} days ·
       partner ${(Number(commission.partner?.percentage || 0) * 100).toFixed(2)}% +
       ${money(commission.partner?.fixedPerReferral)}/referral · GSTIN ${escapeHtml(tax.gstNumber || 'not set')}
@@ -5710,7 +6092,8 @@ function providerCard(provider) {
       <h3 style="margin:0">${escapeHtml(provider.name)}</h3>
       ${provider.active ? '<span class="badge green">Active</span>' : ''}
       ${provider.enabled ? '<span class="badge blue">Enabled</span>' : '<span class="badge dark">Disabled</span>'}
-      <span class="badge ${provider.configured ? 'green' : 'gold'}">${provider.configured ? 'Configured' : 'Keys missing'}</span>
+      <span class="badge violet">${provider.transport === 'smtp' ? 'SMTP' : provider.transport === 'http' ? 'API' : 'Server'}</span>
+      <span class="badge ${provider.configured ? 'green' : 'gold'}">${provider.environmentConfigured && !Object.values(provider.credentials || {}).some(Boolean) ? 'Env key' : provider.configured ? 'Configured' : 'Keys missing'}</span>
     </div>
     <p class="small muted" style="margin:0">${escapeHtml(provider.description)}</p>
     <div>${phase4TestLine(provider.lastTest)}</div>
@@ -5734,7 +6117,8 @@ function openProviderEditor(provider) {
   const configFields = (provider.configFields || [])
     .map(
       (field) => `<div class="field"><label for="pr-cfg-${escapeHtml(field.key)}">${escapeHtml(field.label)}</label>
-        <input class="input" id="pr-cfg-${escapeHtml(field.key)}" name="cfg-${escapeHtml(field.key)}" value="${escapeHtml(provider.config[field.key] || '')}" placeholder="${escapeHtml(field.placeholder || '')}" /></div>`
+        <input class="input" id="pr-cfg-${escapeHtml(field.key)}" name="cfg-${escapeHtml(field.key)}" value="${escapeHtml(provider.config[field.key] || '')}" placeholder="${escapeHtml(field.placeholder || '')}" />
+        ${field.hint ? `<span class="hint">${escapeHtml(field.hint)}</span>` : ''}</div>`
     )
     .join('');
   const wrap = openModal({
@@ -5785,6 +6169,7 @@ async function renderProviders() {
       <div class="card kpi gold"><div class="kpi-label">Configured</div><div class="kpi-value">${number(providers.filter((provider) => provider.configured).length)}</div><div class="kpi-sub">of ${number(providers.length)} providers</div><span class="kpi-icon">🔑</span></div>
       <div class="card kpi violet"><div class="kpi-label">Updated</div><div class="kpi-value" style="font-size:1.15rem">${escapeHtml(timeAgo(data.updatedAt))}</div><div class="kpi-sub">${escapeHtml(data.updatedBy || '—')}</div><span class="kpi-icon">🕒</span></div>
     </div>
+    <div class="alert blue mb-16">Email can run through an API provider (Resend, Brevo, SendGrid, Mailgun, Postmark) or SMTP (Zoho, Microsoft 365, Google Workspace, Amazon SES or any custom relay). Configure one, save, then use <strong>Make active</strong>. If no provider is active, the server falls back to the Resend environment variables.</div>
     <p class="field-label mb-8">Email providers</p>
     <div class="grid grid-2 mb-16">${email.map(providerCard).join('')}</div>
     <p class="field-label mb-8">SMS providers</p>
@@ -5830,7 +6215,64 @@ const CONTENT_PAGE_META = {
   contact: { label: 'Contact page', icon: '✉' },
   privacy: { label: 'Privacy policy', icon: '🔒' },
   terms: { label: 'Terms of service', icon: '📄' },
+  'vendor-policy': { label: 'Vendor policy', icon: '🏷' },
+  'shipping-policy': { label: 'Shipping policy', icon: '📦' },
 };
+const CONTENT_PUBLIC_HREFS = { privacy: '/privacy', terms: '/terms', contact: '/contact' };
+const CONTENT_PLACEMENTS = [
+  { value: 'none', label: 'Hidden' },
+  { value: 'footer', label: 'Footer' },
+  { value: 'header', label: 'Header' },
+  { value: 'both', label: 'Header + footer' },
+];
+const CONTENT_BUILT_INS = new Set(Object.keys(CONTENT_PAGE_META));
+
+function contentMetaFor(page, value) {
+  return CONTENT_PAGE_META[page] || {
+    label: (value && (value.label || value.navLabel || value.heading)) || page || 'New page',
+    icon: '📄',
+  };
+}
+
+function contentPublicHref(page, value) {
+  if (page === 'landing') return '/';
+  return CONTENT_PUBLIC_HREFS[page] || `/p/${(value && value.slug) || page}`;
+}
+
+function contentMetaFields(page, data, { isNew = false } = {}) {
+  const model = data || {};
+  const fixed = !isNew && CONTENT_BUILT_INS.has(page);
+  const placement = model.placement || (page === 'landing' ? 'none' : 'footer');
+  const status = model.status || 'published';
+  const slugField = isNew
+    ? contentField('slug', 'URL slug', model.slug || '', { max: 80, placeholder: 'refund-policy' })
+    : fixed
+      ? `<div class="field"><label>Public URL</label><input class="input" value="${escapeHtml(contentPublicHref(page, model))}" readonly /></div>`
+      : contentField('slug', 'URL slug', model.slug || page, { max: 80, placeholder: 'refund-policy' });
+  const placementOptions = page === 'landing'
+    ? '<option value="none" selected>Not in navigation</option>'
+    : CONTENT_PLACEMENTS.map(
+        (row) => `<option value="${row.value}" ${placement === row.value ? 'selected' : ''}>${row.label}</option>`
+      ).join('');
+  return `<div class="inline-fields">
+      ${contentField('label', 'Navigation label', model.label || model.navLabel || '', { max: 80 })}
+      ${slugField}
+      <div class="field"><label for="content-placement">Where it appears</label>
+        <select class="select" id="content-placement" name="placement">${placementOptions}</select></div>
+      <div class="field"><label for="content-status">Status</label>
+        <select class="select" id="content-status" name="status">
+          <option value="published" ${status !== 'draft' ? 'selected' : ''}>Published</option>
+          <option value="draft" ${status === 'draft' ? 'selected' : ''}>Draft</option>
+        </select></div>
+      <div class="field"><label for="content-order">Sort order</label>
+        <input class="input" id="content-order" name="order" type="number" min="0" max="999" value="${Number(model.order) || 100}" /></div>
+    </div>
+    <div class="inline-fields">
+      ${contentField('seoTitle', 'SEO title', model.seoTitle || '', { max: 160 })}
+      ${contentField('seoDescription', 'SEO description', model.seoDescription || '', { multiline: true })}
+    </div>
+    <p class="hint">Placement controls the public header/footer. Draft pages return 404 on the public site and stay visible here.</p>`;
+}
 
 function contentField(name, label, value, { multiline = false, placeholder = '', max = '' } = {}) {
   return `<div class="field"><label for="content-${name}">${escapeHtml(label)}</label>
@@ -5858,9 +6300,10 @@ function parseContentJson(form, name, label) {
   }
 }
 
-function contentEditorBody(page, data) {
+function contentEditorBody(page, data, options = {}) {
   if (page === 'landing') {
     return `<form id="content-form" class="stack-12">
+      ${contentMetaFields(page, data, options)}
       ${contentField('heroEyebrow', 'Hero eyebrow', data.heroEyebrow, { max: 160 })}
       ${contentField('heroTitle', 'Hero title', data.heroTitle, { max: 200 })}
       ${contentField('heroSubtitle', 'Hero subtitle', data.heroSubtitle, { multiline: true })}
@@ -5881,6 +6324,7 @@ function contentEditorBody(page, data) {
   }
   if (page === 'contact') {
     return `<form id="content-form" class="stack-12">
+      ${contentMetaFields(page, data, options)}
       ${contentField('heading', 'Heading', data.heading, { max: 160 })}
       ${contentField('intro', 'Intro', data.intro, { multiline: true })}
       <div class="inline-fields">
@@ -5894,22 +6338,23 @@ function contentEditorBody(page, data) {
     </form>`;
   }
   return `<form id="content-form" class="stack-12">
-    ${contentField('heading', 'Heading', data.heading, { max: 160 })}
+    ${contentMetaFields(page, data, options)}
+    ${contentField('heading', 'Heading', data.heading || '', { max: 160 })}
     ${contentField('updatedAt', 'Last updated label', data.updatedAt, { max: 60 })}
     ${contentField('intro', 'Intro', data.intro, { multiline: true })}
     ${contentJsonField('sections', 'Sections (JSON)', data.sections, 'Each row: { "heading": "...", "body": "..." }')}
   </form>`;
 }
 
-function openContentEditor(page, data) {
-  const meta = CONTENT_PAGE_META[page];
+function openContentEditor(page, data, { isNew = false } = {}) {
+  const meta = isNew ? { label: 'New page', icon: '📄' } : contentMetaFor(page, data);
   const wrap = openModal({
-    title: `Edit ${meta.label}`,
+    title: isNew ? 'Create a content page' : `Edit ${meta.label}`,
     subtitle: 'Changes publish to the live site within 60 seconds.',
     wide: true,
-    body: contentEditorBody(page, data),
+    body: contentEditorBody(page, data || {}, { isNew }),
     footer: `<button class="btn btn-ghost" type="button" data-close>Cancel</button>
-      <button class="btn btn-primary" type="button" id="content-save">Save &amp; publish</button>`,
+      <button class="btn btn-primary" type="button" id="content-save">${isNew ? 'Create page' : 'Save &amp; publish'}</button>`,
   });
   wrap.querySelector('#content-save')?.addEventListener('click', () => {
     const form = wrap.querySelector('#content-form');
@@ -5920,10 +6365,14 @@ function openContentEditor(page, data) {
         body.testimonials = parseContentJson(form, 'testimonials', 'Testimonials');
         body.faqs = parseContentJson(form, 'faqs', 'FAQs');
       }
-      if (page === 'privacy' || page === 'terms') body.sections = parseContentJson(form, 'sections', 'Sections');
-      await api(`/api/super/content/${encodeURIComponent(page)}`, { method: 'PUT', body: JSON.stringify(body) });
+      if (form.querySelector('[name="sections"]')) {
+        body.sections = parseContentJson(form, 'sections', 'Sections');
+      }
+      const result = isNew
+        ? await api('/api/super/content', { method: 'POST', body: JSON.stringify(body) })
+        : await api(`/api/super/content/${encodeURIComponent(page)}`, { method: 'PUT', body: JSON.stringify(body) });
       closeOverlay();
-      toast(`${meta.label} published.`, 'success');
+      toast(isNew ? `${result.page?.label || 'Page'} created.` : `${meta.label} published.`, 'success');
       await refreshCurrent();
     });
   });
@@ -5932,37 +6381,54 @@ function openContentEditor(page, data) {
 async function renderContent() {
   const data = await api('/api/super/content');
   const pages = data.pages || {};
-  const rows = Object.keys(CONTENT_PAGE_META)
-    .filter((page) => pages[page])
+  const pageKeys = Object.keys(pages).sort((a, b) => {
+    const left = Number(pages[a].order) || 100;
+    const right = Number(pages[b].order) || 100;
+    return left - right || a.localeCompare(b);
+  });
+  const published = pageKeys.filter((page) => pages[page].status !== 'draft').length;
+  const rows = pageKeys
     .map((page) => {
       const value = pages[page];
-      const cards = [
-        `<article class="card card-pad stack-8">
-          <div class="flex" style="justify-content:space-between;align-items:center">
-            <h3 style="margin:0">${CONTENT_PAGE_META[page].icon} ${escapeHtml(CONTENT_PAGE_META[page].label)}</h3>
-            <span class="badge dark">${escapeHtml(page)}</span>
-          </div>
-          <p class="small muted" style="margin:0">${escapeHtml(value.heading || value.heroTitle || '—')}</p>
-          <p class="small" style="margin:0">${escapeHtml(value.intro || value.heroSubtitle || '').slice(0, 170)}</p>
-          <div class="small muted">${value.sections ? `${value.sections.length} sections` : value.faqs ? `${value.faqs.length} FAQs · ${value.testimonials.length} testimonials` : `${Object.keys(value).length} fields`}</div>
-          <div class="flex flex-wrap" style="gap:6px">
-            <button class="btn btn-sm btn-primary" type="button" data-content-edit="${page}">Edit</button>
-            <button class="btn btn-sm btn-ghost" type="button" data-content-reset="${page}">Reset</button>
-            <a class="btn btn-sm btn-link" href="/${page === 'landing' ? '' : page}.html" target="_blank" rel="noopener">View ↗</a>
-          </div>
-        </article>`,
-      ];
-      return cards.join('');
+      const meta = contentMetaFor(page, value);
+      const placement = CONTENT_PLACEMENTS.find((row) => row.value === value.placement) || { label: 'Hidden' };
+      const status = value.status === 'draft' ? '<span class="badge gold">Draft</span>' : '<span class="badge green">Published</span>';
+      const reset = CONTENT_BUILT_INS.has(page)
+        ? `<button class="btn btn-sm btn-ghost" type="button" data-content-reset="${escapeHtml(page)}">Reset</button>`
+        : '';
+      const remove = CONTENT_BUILT_INS.has(page)
+        ? ''
+        : `<button class="btn btn-sm btn-danger" type="button" data-content-delete="${escapeHtml(page)}">Delete</button>`;
+      return `<article class="card card-pad stack-8">
+        <div class="flex" style="justify-content:space-between;align-items:center">
+          <h3 style="margin:0">${meta.icon} ${escapeHtml(meta.label)}</h3>
+          <span class="badge dark">${escapeHtml(value.slug || page)}</span>
+        </div>
+        <div class="flex flex-wrap gap-8">${status}<span class="badge blue">${escapeHtml(placement.label)}</span></div>
+        <p class="small muted" style="margin:0">${escapeHtml(value.heading || value.heroTitle || '—')}</p>
+        <p class="small" style="margin:0">${escapeHtml(value.intro || value.heroSubtitle || '').slice(0, 170)}</p>
+        <div class="small muted">${Array.isArray(value.sections) ? `${value.sections.length} sections` : value.faqs ? `${value.faqs.length} FAQs · ${(value.testimonials || []).length} testimonials` : `${Object.keys(value).length} fields`}</div>
+        <div class="flex flex-wrap" style="gap:6px">
+          <button class="btn btn-sm btn-primary" type="button" data-content-edit="${escapeHtml(page)}">Edit</button>
+          ${reset}
+          ${remove}
+          <a class="btn btn-sm btn-link" href="${escapeHtml(contentPublicHref(page, value))}" target="_blank" rel="noopener">View ↗</a>
+        </div>
+      </article>`;
     })
     .join('');
-  root.innerHTML = `${pageHeader('content')}
+  root.innerHTML = `${pageHeader(
+    'content',
+    '<button class="btn btn-primary" type="button" id="content-add">+ New page</button>'
+  )}
     <div class="grid grid-3 mb-16">
-      <div class="card kpi"><div class="kpi-label">Pages</div><div class="kpi-value">${number(Object.keys(pages).length)}</div><div class="kpi-sub">Editable without deploy</div><span class="kpi-icon">📝</span></div>
+      <div class="card kpi"><div class="kpi-label">Pages</div><div class="kpi-value">${number(pageKeys.length)}</div><div class="kpi-sub">${number(published)} published · ${number(pageKeys.length - published)} draft</div><span class="kpi-icon">📝</span></div>
       <div class="card kpi teal"><div class="kpi-label">Last published</div><div class="kpi-value" style="font-size:1.15rem">${escapeHtml(timeAgo(data.updatedAt))}</div><div class="kpi-sub">${escapeHtml(data.updatedBy || 'Seed content')}</div><span class="kpi-icon">🚀</span></div>
-      <div class="card kpi violet"><div class="kpi-label">Public API</div><div class="kpi-value" style="font-size:1.15rem">/api/content</div><div class="kpi-sub">Cached 60 seconds</div><span class="kpi-icon">🔌</span></div>
+      <div class="card kpi violet"><div class="kpi-label">Public API</div><div class="kpi-value" style="font-size:1.15rem">/api/content</div><div class="kpi-sub">Header/footer links included</div><span class="kpi-icon">🔌</span></div>
     </div>
-    <div class="alert blue mb-16">Saving here updates the public landing, contact, privacy, and terms pages. Reset restores the shipped copy for that page only.</div>
+    <div class="alert blue mb-16">Create policy pages, choose whether each link appears in the public header, footer, both or nowhere, and publish or keep a draft. Built-in pages can be hidden; extra pages can also be deleted.</div>
     <div class="grid grid-2">${rows}</div>`;
+  root.querySelector('#content-add')?.addEventListener('click', () => openContentEditor('', {}, { isNew: true }));
   root.querySelectorAll('[data-content-edit]').forEach((button) => {
     const page = button.dataset.contentEdit;
     button.addEventListener('click', () => pages[page] && openContentEditor(page, pages[page]));
@@ -5971,7 +6437,7 @@ async function renderContent() {
     button.addEventListener('click', async () => {
       const page = button.dataset.contentReset;
       const confirmed = await askConfirm({
-        title: `Reset ${CONTENT_PAGE_META[page].label}?`,
+        title: `Reset ${contentMetaFor(page, pages[page]).label}?`,
         message: 'The shipped copy will replace your edits on the live site. This cannot be undone.',
         confirmLabel: 'Reset content',
         danger: true,
@@ -5980,6 +6446,25 @@ async function renderContent() {
       try {
         await api(`/api/super/content/${encodeURIComponent(page)}/reset`, { method: 'POST', body: '{}' });
         toast('Content reset.', 'success');
+        await refreshCurrent();
+      } catch (error) {
+        reportError(error);
+      }
+    });
+  });
+  root.querySelectorAll('[data-content-delete]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const page = button.dataset.contentDelete;
+      const confirmed = await askConfirm({
+        title: `Delete ${contentMetaFor(page, pages[page]).label}?`,
+        message: 'The page will stop resolving on the public site. This cannot be undone.',
+        confirmLabel: 'Delete page',
+        danger: true,
+      });
+      if (!confirmed) return;
+      try {
+        await api(`/api/super/content/${encodeURIComponent(page)}`, { method: 'DELETE' });
+        toast('Content page deleted.', 'success');
         await refreshCurrent();
       } catch (error) {
         reportError(error);
@@ -6521,6 +7006,11 @@ async function renderAiThemes(params) {
         '🎨'
       );
   root.innerHTML = `${pageHeader('ai-themes')}
+    <div class="alert blue mb-16">
+      AI Elements includes nine parent-facing capabilities. Only <strong>AI Themes</strong> needs review here;
+      invitation packs, cutouts, menus, backgrounds, songs and statuses are generated instantly and stored in
+      <span class="mono">aiElements</span>. Plan access is controlled under <strong>Plans &amp; pricing</strong>.
+    </div>
     ${aiSettingsPanel(ai, providerRows)}
     <div class="alert ${ai.enabled ? 'blue' : 'gold'} mb-16">
       Active provider <strong>${escapeHtml(activeLabel || '—')}</strong> · ${escapeHtml(mode)}
@@ -6949,6 +7439,27 @@ function openSupportTicket(ticket) {
         ${ticket.tenantSlug ? `<span class="badge blue">${escapeHtml(ticket.tenantSlug)}</span>` : ''}
       </div>
       <div class="small muted">Received ${dateTimeLabel(ticket.createdAt)} · last activity ${timeAgo(ticket.updatedAt)} · source ${escapeHtml(ticket.source)}</div>
+      ${
+        ticket.planRequest
+          ? `<div class="card card-pad stack-8" style="border-color:#d9c9f2;background:#faf7ff">
+              <div class="flex flex-wrap" style="gap:6px;align-items:center">
+                <span class="badge violet">Plan request</span>
+                <strong>${escapeHtml(ticket.planRequest.planName || ticket.planRequest.planId)}</strong>
+              </div>
+              <div class="small muted">
+                ${ticket.planRequest.requestType === 'extend' ? 'Expiry extension' : 'Plan change'} · ${
+                  ticket.planRequest.requestType === 'extend'
+                    ? `${number(ticket.planRequest.periods)} period(s) · ${number(ticket.planRequest.days)} days`
+                    : `move from ${escapeHtml(ticket.planRequest.currentPlanName || ticket.planRequest.currentPlanId || 'current plan')}`
+                } · ${money(ticket.planRequest.planPrice)} per period
+              </div>
+              <div class="small">Current expiry: ${dateTimeLabel(ticket.planRequest.currentExpiry)}</div>
+              <div><button class="btn btn-sm btn-soft" type="button" data-open-plan-tenant="${escapeHtml(
+                ticket.tenantSlug
+              )}">Open tenant to apply</button></div>
+            </div>`
+          : ''
+      }
       <div class="card card-pad" style="white-space:pre-wrap">${escapeHtml(ticket.message)}</div>
       <form id="ticket-meta" class="inline-3">
         <div class="field"><label for="ticket-status">Status</label><select class="select" id="ticket-status" name="status">${['new', 'open', 'waiting', 'resolved', 'closed'].map((value) => `<option value="${value}" ${ticket.status === value ? 'selected' : ''}>${value}</option>`).join('')}</select></div>
@@ -6967,6 +7478,12 @@ function openSupportTicket(ticket) {
         <button class="btn btn-primary btn-sm" type="submit">Send reply</button>
       </form>
     </div>`,
+  });
+  wrap.querySelector('[data-open-plan-tenant]')?.addEventListener('click', (event) => {
+    const slug = event.currentTarget.dataset.openPlanTenant;
+    if (!slug) return;
+    closeOverlay();
+    window.location.hash = `#tenants?q=${encodeURIComponent(slug)}`;
   });
   wrap.querySelector('#ticket-meta')?.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -8434,6 +8951,7 @@ Object.assign(renderers, {
   groups: renderGroups,
   themes: renderThemes,
   plans: renderPlans,
+  'vendor-commission': renderVendorCommission,
   marketplace: renderMarketplace,
   'product-storage': renderProductStorage,
   shipping: renderShipping,

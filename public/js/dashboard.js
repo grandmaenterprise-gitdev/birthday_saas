@@ -3,7 +3,7 @@
 // session, so the page never names a slug; the legacy password form is still
 // used on a slug-scoped page when a one-time link has expired.
 import { api, ApiError, getAdminKey, setAdminKey, clearAdminKey } from './api.js';
-import { TENANT_SLUG } from './config.js';
+import { COUNTRIES, TENANT_SLUG } from './config.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -31,17 +31,34 @@ const state = {
     busy: false,
     orderId: '',
   },
+  elements: {
+    loaded: false,
+    loadedFor: '',
+    data: null,
+    activeId: '',
+    busy: false,
+    result: null,
+    copyBlocks: {},
+    cutout: {
+      image: null,
+      name: '',
+      output: false,
+    },
+  },
   media: {
     loaded: false,
     loadedFor: '',
     view: null,
     busy: false,
     dirtyFolder: false,
+    dirtyVideoFolder: false,
     dirtyIntro: false,
-    // The folder/video pair the server last previewed successfully. Save stays
+    // The folder pair the server last previewed successfully. Save stays
     // disabled until the fields still match this.
-    confirmed: { folder: '', intro: '', preview: null },
+    confirmed: { folder: '', videoFolder: '', intro: '', preview: null },
+    lastDialogError: '',
   },
+  guestCountryTouched: false,
 };
 
 function esc(value) {
@@ -92,6 +109,49 @@ function errorMessage(err, fallback) {
   if (err instanceof ApiError) return err.message;
   if (err && err.message) return err.message;
   return fallback || 'Something went wrong. Please try again.';
+}
+
+/**
+ * Turns server/API wording into something a host can act on. Error codes,
+ * stack-style text and internal names never reach the page.
+ */
+function friendlyError(err, fallback, context = '') {
+  const raw = String(errorMessage(err, fallback) || '');
+  if (/HTTP\s*\d+|request failed|status code|internal server|stack trace|ECONN|ENOTFOUND/i.test(raw)) {
+    return fallback || 'Something went wrong on our side. Please try again in a moment.';
+  }
+  if (/video|play/i.test(`${context} ${raw}`)) {
+    return 'We could not play that video. In Google Drive, share the video file with “Anyone with the link” as Viewer, then try again.';
+  }
+  if (/folder|drive|permission|forbidden|not found|access|unauthori[sz]ed|401|403|404/i.test(`${context} ${raw}`)) {
+    return 'We could not open that folder. In Google Drive, right-click the folder → Share → General access → “Anyone with the link” → Viewer. Then paste the copied link and try again.';
+  }
+  if (/network|cannot reach|timed out|too long|offline|fetch/i.test(raw)) {
+    return 'The connection took too long. Please check your internet and try again.';
+  }
+  return raw || fallback || 'Something went wrong. Please try again.';
+}
+
+function showMediaDialog(message, title) {
+  const box = $('media-dialog');
+  if (!box) {
+    toast(message, 'error');
+    return;
+  }
+  setText($('media-dialog-title'), title || 'We could not open that folder');
+  setText(
+    $('media-dialog-message'),
+    message ||
+      'In Google Drive, share the folder with “Anyone with the link” as Viewer, then paste the link again.'
+  );
+  box.hidden = false;
+  const close = $('media-dialog-close');
+  if (close) close.focus();
+}
+
+function closeMediaDialog() {
+  const box = $('media-dialog');
+  if (box) box.hidden = true;
 }
 
 /* ---------------------------------- dates --------------------------------- */
@@ -253,9 +313,12 @@ async function loadTenant() {
     view: null,
     busy: false,
     dirtyFolder: false,
+    dirtyVideoFolder: false,
     dirtyIntro: false,
-    confirmed: { folder: '', intro: '', preview: null },
+    confirmed: { folder: '', videoFolder: '', intro: '', preview: null },
+    lastDialogError: '',
   };
+  state.guestCountryTouched = false;
   const data = await api.dashboard.getTenant();
   applyPayload(data);
   showApp();
@@ -269,6 +332,14 @@ function applyPayload(data) {
   state.data = data || {};
   const tenant = state.data.tenant || {};
   state.tenant = tenant;
+  if (state.elements.loadedFor && state.elements.loadedFor !== tenant.slug) {
+    state.elements.activeId = '';
+    state.elements.result = null;
+    state.elements.copyBlocks = {};
+    state.elements.cutout = { image: null, name: '', output: false };
+    const workspace = $('ai-element-workspace');
+    if (workspace) workspace.hidden = true;
+  }
   const details = tenant.details || {};
   const media = state.data.media || null;
   const siteUrl = tenant.url || siteUrlForSlug();
@@ -294,9 +365,11 @@ function applyPayload(data) {
   renderGlobalThemes();
   renderTheme(tenant.theme);
   loadAiTheme().catch(() => {});
+  loadAiElements().catch(() => {});
   loadDomain().catch(() => {});
   if (media) state.media.view = media;
   syncMediaButtons();
+  fillGuestCountries();
   renderGuests(state.data.guests || {});
   renderPlan(tenant, siteUrl);
 
@@ -425,23 +498,31 @@ function setMediaStatus(message, tone) {
 
 function syncMediaButtons() {
   const folder = $('drive-url');
+  const videoFolder = $('drive-video-url');
   const intro = $('media-intro-video');
   const testButton = $('media-test');
   const saveButton = $('drive-submit');
   const removeButton = $('media-remove');
   if (!folder) return;
 
-  const folderId = mediaFolderId(folder.value);
-  const rawIntro = String((intro && intro.value) || '').trim();
-  const introId = rawIntro ? mediaFileId(rawIntro) : '';
-  const introValid = !rawIntro || Boolean(introId);
+  const photoRaw = String(folder.value || '').trim();
+  const videoRaw = String((videoFolder && videoFolder.value) || '').trim();
+  const folderId = mediaFolderId(photoRaw);
+  const videoFolderId = mediaFolderId(videoRaw);
+  const introRaw = String((intro && intro.value) || '').trim();
+  const introId = introRaw ? mediaFileId(introRaw) : '';
+  const linksValid = (!photoRaw || Boolean(folderId)) && (!videoRaw || Boolean(videoFolderId)) && (!introRaw || Boolean(introId));
+  const hasFolder = Boolean(folderId || videoFolderId);
   const confirmed = state.media.confirmed;
   const matches = Boolean(
-    confirmed.folder && folderId && folderId === confirmed.folder && introId === confirmed.intro
+    hasFolder &&
+      confirmed.folder === folderId &&
+      confirmed.videoFolder === videoFolderId &&
+      confirmed.intro === introId
   );
   const busy = state.media.busy === true;
 
-  if (testButton) testButton.disabled = busy || !folderId || !introValid;
+  if (testButton) testButton.disabled = busy || !hasFolder || !linksValid;
   if (saveButton) saveButton.disabled = busy || !matches;
   if (removeButton) removeButton.disabled = busy || !(state.media.view && state.media.view.configured);
 }
@@ -480,7 +561,9 @@ function renderMediaPreview(preview) {
 
   const photoCount = Number(preview.photoCount) || 0;
   const videoCount = Number(preview.videoCount) || 0;
-  const warning = String(preview.error || '').trim();
+  const warning = String(preview.error || '').trim()
+    ? friendlyError({ message: preview.error }, 'We could not open that folder.', 'drive folder')
+    : '';
   const noteBits = [];
   if (!images.length) noteBits.push('No thumbnails to show yet.');
   else {
@@ -521,22 +604,47 @@ function renderMedia(media, preview) {
   state.media.loadedFor = state.tenant && state.tenant.slug ? state.tenant.slug : '';
 
   const folderInput = $('drive-url');
+  const videoFolderInput = $('drive-video-url');
   const introInput = $('media-intro-video');
-  if (folderInput && !state.media.dirtyFolder) folderInput.value = view.driveFolder || '';
+  const photoFolder = view.photoFolder || view.driveFolder || '';
+  const videoFolder = view.videoFolder || '';
+  if (folderInput && !state.media.dirtyFolder) folderInput.value = photoFolder;
+  if (videoFolderInput && !state.media.dirtyVideoFolder) videoFolderInput.value = videoFolder;
   if (introInput && !state.media.dirtyIntro) introInput.value = view.introVideo || '';
 
   const current = $('drive-current');
-  if (current) current.hidden = !view.configured;
-  const folderTitle = (preview && preview.folderTitle) || 'Linked folder';
+  if (current) current.hidden = !photoFolder;
+  const folderTitle = (preview && preview.photoFolderTitle) || 'Photo folder';
   setText($('drive-title'), folderTitle);
-  setText($('drive-folder'), view.driveFolderId ? `Folder ID: ${view.driveFolderId}` : '');
+  setText(
+    $('drive-folder'),
+    view.photoFolderId || view.driveFolderId ? `Folder ID: ${view.photoFolderId || view.driveFolderId}` : ''
+  );
   const open = $('drive-open');
   if (open) {
-    open.href = view.driveFolder || '#';
-    open.hidden = !view.driveFolder;
+    open.href = photoFolder || '#';
+    open.hidden = !photoFolder;
+  }
+
+  const videoCurrent = $('drive-video-current');
+  if (videoCurrent) videoCurrent.hidden = !videoFolder;
+  setText($('drive-video-folder'), view.videoFolderId ? `Folder ID: ${view.videoFolderId}` : '');
+  const videoOpen = $('drive-video-open');
+  if (videoOpen) {
+    videoOpen.href = videoFolder || '#';
+    videoOpen.hidden = !videoFolder;
   }
 
   renderMediaPreview(preview || null);
+  const previewError = preview && preview.error
+    ? friendlyError({ message: preview.error }, 'We could not open that folder.', 'drive folder')
+    : '';
+  if (previewError && state.media.lastDialogError !== previewError) {
+    state.media.lastDialogError = previewError;
+    showMediaDialog(previewError, 'We could not open your Drive folder');
+  } else if (!previewError) {
+    state.media.lastDialogError = '';
+  }
 
   if (!state.media.busy) {
     if (view.legacy) {
@@ -557,6 +665,7 @@ function applyMediaPreviewResult(preview) {
   const usable = Boolean(preview && (Number(preview.photoCount) || 0) + (Number(preview.videoCount) || 0) > 0);
   state.media.confirmed = {
     folder: usable ? mediaFolderId($('drive-url') && $('drive-url').value) : '',
+    videoFolder: usable ? mediaFolderId($('drive-video-url') && $('drive-video-url').value) : '',
     intro: usable ? mediaFileId($('media-intro-video') && $('media-intro-video').value) : '',
     preview: preview || null,
   };
@@ -576,8 +685,9 @@ async function loadMedia() {
     renderMedia(result.media, result.preview);
   } catch (err) {
     if (handleAuthError(err)) return;
-    const message = errorMessage(err, "We couldn't load your media settings.");
+    const message = friendlyError(err, 'We could not load your media settings.', 'drive folder');
     setMediaStatus(message, 'error');
+    showMediaDialog(message, 'We could not check your media');
     // Let reopening the tab retry, but leave the fields usable meanwhile.
     state.media.loaded = false;
     syncMediaButtons();
@@ -586,35 +696,57 @@ async function loadMedia() {
 
 async function testMediaFolder() {
   const folderInput = $('drive-url');
+  const videoFolderInput = $('drive-video-url');
   const introInput = $('media-intro-video');
   const testButton = $('media-test');
   if (!folderInput) return;
 
   const folder = String(folderInput.value || '').trim();
+  const videoFolder = String((videoFolderInput && videoFolderInput.value) || '').trim();
   const intro = String((introInput && introInput.value) || '').trim();
   setMediaFieldError('', '');
 
-  if (!mediaFolderId(folder)) {
-    setMediaFieldError('Paste a Google Drive folder link (drive.google.com/drive/folders/…).');
+  if (!mediaFolderId(folder) && !mediaFolderId(videoFolder)) {
+    const message = 'Paste at least one Google Drive folder link (drive.google.com/drive/folders/…).';
+    setMediaFieldError(message);
+    showMediaDialog(message, 'Add a folder link first');
+    syncMediaButtons();
+    return;
+  }
+  if (folder && !mediaFolderId(folder)) {
+    const message = 'That photo folder link does not look right. In Google Drive, open the folder → Share → Copy link.';
+    setMediaFieldError(message);
+    showMediaDialog(message);
+    syncMediaButtons();
+    return;
+  }
+  if (videoFolder && !mediaFolderId(videoFolder)) {
+    const message = 'That video folder link does not look right. In Google Drive, open the folder → Share → Copy link.';
+    setMediaFieldError('', message);
+    showMediaDialog(message);
     syncMediaButtons();
     return;
   }
   if (intro && !mediaFileId(intro)) {
-    setMediaFieldError('', "That doesn't look like a Google Drive video link.");
+    const message = 'That intro video link does not look like a Google Drive video. Open the video → Share → Copy link.';
+    setMediaFieldError('', message);
+    showMediaDialog(message, 'Check the intro video link');
     syncMediaButtons();
     return;
   }
 
   state.media.busy = true;
-  setBusy(testButton, true, 'Testing…');
+  setBusy(testButton, true, 'Checking…');
   syncMediaButtons();
   setMediaStatus('Asking Google Drive for the folder contents…', '');
 
   try {
-    const result = await api.dashboard.testMedia({ driveFolder: folder, introVideo: intro });
+    const result = await api.dashboard.testMedia({ photoFolder: folder, videoFolder, introVideo: intro });
     applyMediaPreviewResult(result.preview);
     if (result.warning) {
-      setMediaStatus(result.warning, 'error');
+      const message = friendlyError({ message: result.warning }, 'That folder is not ready yet.', 'drive folder');
+      setMediaStatus(message, 'error');
+      showMediaDialog(message);
     } else {
       setMediaStatus('Looks good — Save Changes is now available.', 'ok');
     }
@@ -622,11 +754,13 @@ async function testMediaFolder() {
     // Keep Save locked: a failed test must never let half-checked links through.
     // Hide the previous folder's preview too, so the error cannot sit next to
     // counts that belong to a different link.
-    state.media.confirmed = { folder: '', intro: '', preview: null };
+    state.media.confirmed = { folder: '', videoFolder: '', intro: '', preview: null };
     renderMediaPreview(null);
     if (!handleAuthError(err)) {
-      setMediaFieldError(errorMessage(err, 'We could not open that folder.'), '');
-      setMediaStatus(errorMessage(err, 'We could not open that folder.'), 'error');
+      const message = friendlyError(err, 'We could not open that folder.', 'drive folder');
+      setMediaFieldError(message, '');
+      setMediaStatus(message, 'error');
+      showMediaDialog(message);
     }
   } finally {
     state.media.busy = false;
@@ -637,9 +771,10 @@ async function testMediaFolder() {
 
 async function saveMedia() {
   const folder = String(($('drive-url') || {}).value || '').trim();
+  const videoFolder = String(($('drive-video-url') || {}).value || '').trim();
   const intro = String(($('media-intro-video') || {}).value || '').trim();
   const saveButton = $('drive-submit');
-  if (!folder) return;
+  if (!folder && !videoFolder) return;
 
   setMediaFieldError('', '');
   state.media.busy = true;
@@ -648,9 +783,15 @@ async function saveMedia() {
   setMediaStatus('Saving your media…', '');
 
   try {
-    const result = await api.dashboard.saveMedia({ driveFolder: folder, introVideo: intro });
-    state.media.confirmed = { folder: mediaFolderId(folder), intro: mediaFileId(intro), preview: result.preview || null };
+    const result = await api.dashboard.saveMedia({ photoFolder: folder, videoFolder, introVideo: intro });
+    state.media.confirmed = {
+      folder: mediaFolderId(folder),
+      videoFolder: mediaFolderId(videoFolder),
+      intro: mediaFileId(intro),
+      preview: result.preview || null,
+    };
     state.media.dirtyFolder = false;
+    state.media.dirtyVideoFolder = false;
     state.media.dirtyIntro = false;
     renderMedia(result.media, result.preview);
     setMediaStatus(
@@ -660,9 +801,10 @@ async function saveMedia() {
     toast('Media saved');
   } catch (err) {
     if (!handleAuthError(err)) {
-      const message = errorMessage(err, 'We could not save that folder.');
+      const message = friendlyError(err, 'We could not save that folder.', 'drive folder');
       setMediaFieldError(message, '');
       setMediaStatus(message, 'error');
+      showMediaDialog(message, 'We could not save your media');
     }
   } finally {
     state.media.busy = false;
@@ -687,12 +829,15 @@ async function removeMedia() {
 
   try {
     const result = await api.dashboard.removeMedia();
-    state.media.confirmed = { folder: '', intro: '', preview: null };
+    state.media.confirmed = { folder: '', videoFolder: '', intro: '', preview: null };
     state.media.dirtyFolder = false;
+    state.media.dirtyVideoFolder = false;
     state.media.dirtyIntro = false;
     const folderInput = $('drive-url');
+    const videoFolderInput = $('drive-video-url');
     const introInput = $('media-intro-video');
     if (folderInput) folderInput.value = '';
+    if (videoFolderInput) videoFolderInput.value = '';
     if (introInput) introInput.value = '';
     renderMedia(result.media, null);
     setMediaFieldError('', '');
@@ -701,8 +846,9 @@ async function removeMedia() {
     syncMediaButtons();
   } catch (err) {
     if (!handleAuthError(err)) {
-      const message = errorMessage(err, 'We could not remove the media.');
+      const message = friendlyError(err, 'We could not remove the media.', 'drive folder');
       setMediaStatus(message, 'error');
+      showMediaDialog(message);
     }
   } finally {
     state.media.busy = false;
@@ -950,7 +1096,953 @@ async function confirmAiTheme() {
 }
 
 
+/* ------------------------------- ai elements ------------------------------- */
+
+const AI_ELEMENT_PROMPTS = {
+  invitation: 'Describe the party vibe, the child and anything guests should know. We will shape it for each channel.',
+  cutout: 'Describe the photo and the look you want. The cutout tools work in your browser below.',
+  introVideo: 'Describe the story you want the teaser to tell, plus anything that must appear on screen.',
+  menu: 'Tell us about the food style, allergies, must-have dishes or budget worries.',
+  special: 'Describe the kind of moment you want guests to remember.',
+  theme: 'Describe the world, colours and characters you want for the invitation.',
+  background: 'Describe the backdrop mood, colours and whether it should feel light, dark or dreamy.',
+  song: 'Tell us what the song should say about the birthday child.',
+  status: 'Describe the moment you want to share and the tone of the post.',
+};
+
+function aiElementById(id) {
+  const data = state.elements.data;
+  const rows = data && Array.isArray(data.elements) ? data.elements : [];
+  return rows.find((row) => row.id === id) || null;
+}
+
+function aiElementsCount() {
+  const rows = state.elements.data && Array.isArray(state.elements.data.elements) ? state.elements.data.elements : [];
+  return rows.filter((row) => row.included).length;
+}
+
+async function loadAiElements(force = false) {
+  const grid = $('ai-elements-grid');
+  if (!grid) return;
+  const slug = (state.tenant && state.tenant.slug) || '';
+  if (!force && state.elements.loaded && state.elements.loadedFor === slug) return;
+  try {
+    const data = await api.dashboard.getAiElements();
+    state.elements.loaded = true;
+    state.elements.loadedFor = slug;
+    state.elements.data = data;
+    renderAiElements(data);
+  } catch (err) {
+    if (handleAuthError(err)) return;
+    grid.innerHTML = '<p class="muted small" style="margin:0">AI Elements could not be loaded right now.</p>';
+    setText($('ai-elements-note'), errorMessage(err, 'AI Elements could not be loaded right now.'));
+  }
+}
+
+function renderAiElements(data) {
+  state.elements.data = data;
+  const grid = $('ai-elements-grid');
+  const plan = data.plan;
+  const hints = [];
+  if (plan) hints.push(`${plan.name} plan`);
+  if (data.mock) hints.push('demo mode until an AI key is configured');
+  if (data.enabled === false) hints.push('AI is switched off by the platform');
+  setText($('ai-elements-plan'), plan ? `${plan.name} · ${aiElementsCount()} of 9 included` : 'No plan selected');
+  setText($('ai-elements-note'), hints.join(' · '));
+  if (!grid) return;
+
+  const rows = Array.isArray(data.elements) ? data.elements : [];
+  grid.innerHTML = rows
+    .map((element) => {
+      const active = state.elements.activeId === element.id;
+      const badge = element.included
+        ? element.remaining > 0
+          ? 'Included'
+          : 'Daily limit reached'
+        : element.includedIn
+          ? `In ${element.includedIn.name}`
+          : 'Not in plan';
+      const badgeClass = element.included ? (element.remaining > 0 ? '' : ' is-used') : ' is-locked';
+      const lock = element.included ? '' : ' is-locked';
+      return `<button class="ai-element-card${lock}${active ? ' is-active' : ''}" type="button" role="listitem" data-ai-element="${esc(
+        element.id
+      )}" aria-pressed="${active ? 'true' : 'false'}">
+        <span class="ai-element-icon" aria-hidden="true">${esc(element.icon)}</span>
+        <span>
+          <strong>${esc(element.name)}</strong>
+          <small>${esc(element.tagline)}</small>
+          <span class="ai-element-badge${badgeClass}">${esc(badge)}</span>
+        </span>
+      </button>`;
+    })
+    .join('');
+}
+
+function elementStatus(message) {
+  setText($('ai-element-status'), message || '');
+}
+
+function readElementOptions() {
+  const options = {};
+  document.querySelectorAll('#ai-element-fields [data-ai-field]').forEach((input) => {
+    const name = input.dataset.aiField;
+    if (!name) return;
+    const value = String(input.value === undefined ? '' : input.value).trim();
+    if (value) options[name] = value;
+  });
+  return options;
+}
+
+async function generateAiElement(event) {
+  if (event) event.preventDefault();
+  const id = state.elements.activeId;
+  const element = aiElementById(id);
+  if (!element || state.elements.busy) return;
+  const button = $('ai-element-generate');
+  const prompt = $('ai-element-prompt');
+  const text = String((prompt && prompt.value) || '').trim();
+  setText($('ai-element-error'), '');
+  elementStatus('');
+  if (!element.included) return;
+
+  state.elements.busy = true;
+  setBusy(button, true, 'Creating…');
+  try {
+    const result = await api.dashboard.generateAiElement(id, {
+      prompt: text,
+      options: readElementOptions(),
+    });
+    renderAiElementResult(id, result);
+    const current = aiElementById(id);
+    if (current) {
+      current.latest = { id: result.id, createdAt: result.createdAt, title: result.title };
+      current.usedToday = Number(current.usedToday || 0) + 1;
+      current.remaining = Number(result.remaining || 0);
+    }
+    renderAiElements(state.elements.data);
+    elementStatus(result.mock ? 'Demo output generated. Connect an AI key for live results.' : 'Generated.');
+    toast(`${element.name} ready.`);
+  } catch (err) {
+    if (!handleAuthError(err)) setText($('ai-element-error'), errorMessage(err, `Could not create ${element.name}.`));
+  } finally {
+    state.elements.busy = false;
+    setBusy(button, false);
+    const current = aiElementById(id);
+    if (button && current) button.disabled = Number(current.remaining || 0) <= 0;
+  }
+}
+
+function copyBlock(title, text) {
+  if (!text) return '';
+  const key = `c${Object.keys(state.elements.copyBlocks).length + 1}`;
+  state.elements.copyBlocks[key] = String(text);
+  return `<div class="ai-result-block">
+    <h5>${esc(title)} <button class="btn btn-quiet" type="button" data-ai-copy="${esc(key)}" style="padding:0.1rem 0.4rem;font-size:0.68rem">Copy</button></h5>
+    <p>${esc(text)}</p>
+  </div>`;
+}
+
+function listBlock(title, items) {
+  const rows = Array.isArray(items) ? items.filter(Boolean) : [];
+  if (!rows.length) return '';
+  return `<div class="ai-result-block"><h5>${esc(title)}</h5><ul>${rows
+    .map((item) => `<li>${esc(item)}</li>`)
+    .join('')}</ul></div>`;
+}
+
+function chipsBlock(title, items) {
+  const rows = Array.isArray(items) ? items.filter(Boolean) : [];
+  if (!rows.length) return '';
+  return `<div class="ai-result-block"><h5>${esc(title)}</h5><div class="ai-chip-row">${rows
+    .map((item) => `<span class="ai-chip">${esc(item)}</span>`)
+    .join('')}</div></div>`;
+}
+
+function renderAiElementResult(elementId, response) {
+  const element = aiElementById(elementId);
+  const content = response && response.content && typeof response.content === 'object' ? response.content : {};
+  state.elements.result = { elementId, response, content };
+  state.elements.copyBlocks = {};
+  const box = $('ai-element-result');
+  if (!box) return;
+
+  const text = resultText(elementId, content);
+  state.elements.copyBlocks.all = text;
+  const title = response.title || (element && element.outputLabel) || 'AI Element';
+  const source = response.mock ? 'Demo output' : response.providerLabel || response.provider || 'AI';
+  let body = '';
+  let extraAction = '';
+
+  if (elementId === 'invitation') {
+    body = [
+      copyBlock('Headline', content.headline),
+      copyBlock('WhatsApp message', content.whatsapp),
+      copyBlock('Instagram caption', content.instagram),
+      copyBlock('Facebook post', content.facebook),
+      chipsBlock('Hashtags', content.hashtags),
+      copyBlock('Visual direction', content.designNotes),
+      copyBlock('Image prompt', content.imagePrompt),
+    ].join('');
+    extraAction = content.whatsapp
+      ? `<button class="btn btn-quiet" type="button" data-ai-download-invite>Download invite card</button><a class="btn btn-quiet" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(
+          content.whatsapp
+        )}">Share on WhatsApp</a>`
+      : '';
+  } else if (elementId === 'cutout') {
+    body = [
+      copyBlock('Art direction', content.artDirection),
+      listBlock('Pose ideas', content.poses),
+      listBlock('Backdrop ideas', content.backgrounds),
+      chipsBlock('Export sizes', content.exportSizes),
+      listBlock('Cutout tips', content.tips),
+    ].join('');
+  } else if (elementId === 'introVideo') {
+    const scenes = (content.scenes || [])
+      .map(
+        (scene) => `<div class="ai-scene">
+          <div class="ai-scene-time">${esc(scene.time || 'Scene')}</div>
+          <div>
+            <strong>${esc(scene.title || '')}</strong>
+            ${scene.visual ? `<p>${esc(scene.visual)}</p>` : ''}
+            ${scene.voiceover ? `<p><em>Voiceover: ${esc(scene.voiceover)}</em></p>` : ''}
+          </div>
+        </div>`
+      )
+      .join('');
+    body = `<div class="ai-result-grid">
+      ${copyBlock('Logline', content.logline)}
+      ${copyBlock('Music mood', content.musicMood)}
+      ${copyBlock('Format', content.aspectRatio)}
+    </div>
+    <div class="ai-result-block"><h5>Scenes</h5>${scenes || '<p class="muted small">No scenes returned.</p>'}</div>
+    ${copyBlock('Caption', content.caption)}`;
+  } else if (elementId === 'menu') {
+    body = `<div class="ai-result-grid">
+      ${listBlock('Snacks', content.snacks)}
+      ${listBlock('Mains', content.mains)}
+      ${listBlock('Desserts', content.desserts)}
+      ${listBlock('Drinks', content.drinks)}
+    </div>
+    ${listBlock('Serving notes', content.notes)}
+    ${copyBlock('Budget tip', content.budgetTip)}`;
+  } else if (elementId === 'special') {
+    body = [
+      copyBlock('The idea', content.idea),
+      listBlock('How it works', content.howItWorks),
+      `<div class="ai-result-grid">${copyBlock('Timing', content.timing)}${copyBlock(
+        'Budget',
+        content.budget
+      )}</div>`,
+      copyBlock('Wow factor', content.wowFactor),
+    ].join('');
+  } else if (elementId === 'background') {
+    const colors = content.colors || {};
+    body = `<div class="ai-background-preview" id="ai-background-preview"></div>
+      <p class="ai-background-caption">${esc(content.description || '')}</p>
+      <div class="ai-chip-row">
+        ${['primary', 'secondary', 'background', 'text']
+          .filter((key) => colors[key])
+          .map(
+            (key) =>
+              `<span class="ai-chip"><span style="display:inline-block;width:0.65rem;height:0.65rem;border-radius:50%;background:${esc(
+                colors[key]
+              )};margin-right:0.25rem"></span>${esc(key)} ${esc(colors[key])}</span>`
+          )
+          .join('')}
+      </div>
+      ${copyBlock('CSS', content.css)}`;
+  } else if (elementId === 'song') {
+    const verses = (content.lyrics || [])
+      .map((verse) => `<div class="ai-result-block"><h5>${esc(verse.section || 'Verse')}</h5><p>${esc(
+        (verse.lines || []).join('\n')
+      )}</p></div>`)
+      .join('');
+    body = `<div class="ai-result-grid">${copyBlock('Style', content.style)}${copyBlock(
+      'Tempo',
+      `${content.tempo} BPM`
+    )}</div>${verses}${copyBlock('Sing-along line', content.singAlong)}`;
+    extraAction = '<button class="btn btn-quiet" type="button" data-ai-play-tune>▶ Play melody</button><button class="btn btn-quiet" type="button" data-ai-download-song>Download .wav</button>';
+  } else if (elementId === 'status') {
+    body = [
+      copyBlock('WhatsApp status', content.status),
+      copyBlock('Story caption', content.caption),
+      chipsBlock('Hashtags', content.hashtags),
+      copyBlock('Image idea', content.imageIdea),
+      copyBlock('Best time to post', content.bestTime),
+    ].join('');
+    extraAction = content.status
+      ? `<a class="btn btn-quiet" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(
+          content.status
+        )}">Share on WhatsApp</a>`
+      : '';
+  }
+
+  box.innerHTML = `<div class="ai-result-head">
+    <div>
+      <h4>${esc(title)}</h4>
+      <p>${esc(source)}${response.createdAt ? ` · ${esc(formatDate(response.createdAt) || '')}` : ''}</p>
+    </div>
+    <div class="ai-result-actions">
+      ${extraAction}
+      <button class="btn btn-quiet" type="button" data-ai-copy="all">Copy all</button>
+      <button class="btn btn-quiet" type="button" data-ai-download>Download .txt</button>
+    </div>
+  </div>${body}`;
+  box.hidden = false;
+
+  const preview = $('ai-background-preview');
+  if (preview && content.css) {
+    try {
+      preview.style.cssText = content.css;
+    } catch {
+      preview.style.background = '#fff7fb';
+    }
+  }
+}
+
+function resultText(elementId, content) {
+  const lines = [];
+  const add = (label, value) => {
+    if (Array.isArray(value)) {
+      if (value.length) lines.push(`${label}:\n- ${value.join('\n- ')}`);
+    } else if (value) {
+      lines.push(`${label}:\n${value}`);
+    }
+  };
+  if (elementId === 'invitation') {
+    add('Headline', content.headline);
+    add('WhatsApp', content.whatsapp);
+    add('Instagram', content.instagram);
+    add('Facebook', content.facebook);
+    add('Hashtags', content.hashtags);
+    add('Design notes', content.designNotes);
+    add('Image prompt', content.imagePrompt);
+  } else if (elementId === 'cutout') {
+    add('Subject', content.subject);
+    add('Art direction', content.artDirection);
+    add('Poses', content.poses);
+    add('Backgrounds', content.backgrounds);
+    add('Export sizes', content.exportSizes);
+    add('Tips', content.tips);
+  } else if (elementId === 'introVideo') {
+    add('Title', content.title);
+    add('Logline', content.logline);
+    add('Music', content.musicMood);
+    add('Aspect ratio', content.aspectRatio);
+    (content.scenes || []).forEach((scene) => {
+      lines.push(`${scene.time || 'Scene'} — ${scene.title || ''}\nVisual: ${scene.visual || ''}\nVoiceover: ${scene.voiceover || ''}`);
+    });
+    add('Caption', content.caption);
+  } else if (elementId === 'menu') {
+    add('Menu', content.menuName);
+    add('Theme', content.theme);
+    add('Snacks', content.snacks);
+    add('Mains', content.mains);
+    add('Desserts', content.desserts);
+    add('Drinks', content.drinks);
+    add('Notes', content.notes);
+    add('Budget tip', content.budgetTip);
+  } else if (elementId === 'special') {
+    add('Title', content.title);
+    add('Idea', content.idea);
+    add('How it works', content.howItWorks);
+    add('Timing', content.timing);
+    add('Budget', content.budget);
+    add('Wow factor', content.wowFactor);
+  } else if (elementId === 'background') {
+    add('Name', content.name);
+    add('Description', content.description);
+    add('Pattern', content.pattern);
+    add('CSS', content.css);
+  } else if (elementId === 'song') {
+    add('Title', content.title);
+    add('Style', content.style);
+    add('Tempo', `${content.tempo} BPM`);
+    (content.lyrics || []).forEach((verse) => {
+      lines.push(`${verse.section || 'Verse'}:\n${(verse.lines || []).join('\n')}`);
+    });
+    add('Sing-along', content.singAlong);
+  } else if (elementId === 'status') {
+    add('Status', content.status);
+    add('Caption', content.caption);
+    add('Hashtags', content.hashtags);
+    add('Image idea', content.imageIdea);
+    add('Best time', content.bestTime);
+  }
+  return lines.join('\n\n');
+}
+
+function resetElementResult() {
+  state.elements.result = null;
+  state.elements.copyBlocks = {};
+  const result = $('ai-element-result');
+  if (result) {
+    result.hidden = true;
+    result.innerHTML = '';
+  }
+}
+
+function openAiElement(elementId) {
+  const element = aiElementById(elementId);
+  if (!element) return;
+  state.elements.activeId = elementId;
+  state.elements.result = null;
+  state.elements.copyBlocks = {};
+  renderAiElements(state.elements.data);
+
+  const workspace = $('ai-element-workspace');
+  if (workspace) workspace.hidden = false;
+  setText($('ai-element-icon'), element.icon || '✨');
+  setText($('ai-element-title'), element.name);
+  setText($('ai-element-subtitle'), element.description);
+  setText($('ai-element-error'), '');
+  elementStatus('');
+
+  const locked = $('ai-element-locked');
+  const form = $('ai-element-form');
+  const cutout = $('ai-cutout-panel');
+  const result = $('ai-element-result');
+  if (result) result.hidden = true;
+  if (cutout) cutout.hidden = true;
+
+  if (!element.included) {
+    if (locked) locked.hidden = false;
+    if (form) form.hidden = true;
+    setText($('ai-element-locked-title'), `${element.name} is not included in your plan.`);
+    setText(
+      $('ai-element-locked-copy'),
+      element.includedIn
+        ? `Upgrade to ${element.includedIn.name} to unlock it. Everything else on this page stays available.`
+        : 'This element is not available on your current plan.'
+    );
+    const upgrade = $('ai-element-upgrade');
+    if (upgrade) upgrade.hidden = false;
+    return;
+  }
+
+  if (locked) locked.hidden = true;
+  if (elementId === 'theme') {
+    if (form) form.hidden = true;
+    const themeResult = $('ai-element-result');
+    if (themeResult) {
+      themeResult.hidden = false;
+      const planName = (state.elements.data.plan && state.elements.data.plan.name) || 'current';
+      themeResult.innerHTML = `<div class="ai-upgrade-box" style="border-color:#e9b9cb;background:#fff7fb">
+        <strong>AI Themes is part of your ${esc(planName)} plan.</strong>
+        <p>The theme studio asks for one prompt, generates a reviewed theme and keeps your payment history attached.</p>
+        <button class="btn btn-primary" type="button" data-ai-open-theme>Open AI theme studio</button>
+      </div>`;
+    }
+    return;
+  }
+
+  if (form) form.hidden = false;
+  const generateButton = $('ai-element-generate');
+  if (generateButton) generateButton.disabled = Number(element.remaining || 0) <= 0;
+  if (Number(element.remaining || 0) <= 0) {
+    elementStatus('Daily limit reached for this element. Please try again tomorrow.');
+  }
+  const prompt = $('ai-element-prompt');
+  if (prompt) {
+    prompt.value = '';
+    prompt.placeholder = AI_ELEMENT_PROMPTS[elementId] || 'Tell the AI what you want to create…';
+  }
+  setText($('ai-element-prompt-label'), `${element.name} details`);
+  const themeOpen = $('ai-element-theme-open');
+  if (themeOpen) themeOpen.hidden = true;
+  renderElementFields(element);
+  if (elementId === 'cutout' && cutout) cutout.hidden = false;
+  if (workspace && workspace.scrollIntoView) workspace.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function closeAiElement() {
+  state.elements.activeId = '';
+  state.elements.result = null;
+  const workspace = $('ai-element-workspace');
+  if (workspace) workspace.hidden = true;
+  renderAiElements(state.elements.data || { elements: [] });
+}
+
+function renderElementFields(element) {
+  const wrap = $('ai-element-fields');
+  if (!wrap) return;
+  const fields = Array.isArray(element.fields) ? element.fields : [];
+  if (!fields.length) {
+    wrap.innerHTML = '';
+    return;
+  }
+  wrap.innerHTML = fields
+    .map((field) => {
+      const id = `ai-field-${String(field.name || '').replace(/[^a-z0-9_-]/gi, '')}`;
+      if (field.type === 'select') {
+        const options = Array.isArray(field.options) ? field.options : [];
+        return `<label class="field" for="${esc(id)}">
+          <span>${esc(field.label || field.name)}</span>
+          <select id="${esc(id)}" data-ai-field="${esc(field.name)}">
+            ${options
+              .map(
+                (option) =>
+                  `<option value="${esc(option)}" ${
+                    String(option) === String(field.defaultValue) ? 'selected' : ''
+                  }>${esc(option)}</option>`
+              )
+              .join('')}
+          </select>
+        </label>`;
+      }
+      if (field.type === 'number') {
+        return `<label class="field" for="${esc(id)}">
+          <span>${esc(field.label || field.name)}</span>
+          <input id="${esc(id)}" data-ai-field="${esc(field.name)}" type="number"
+            ${field.min !== undefined ? `min="${Number(field.min)}"` : ''}
+            ${field.max !== undefined ? `max="${Number(field.max)}"` : ''}
+            value="${Number(field.defaultValue) || 0}" />
+        </label>`;
+      }
+      return `<label class="field" for="${esc(id)}">
+        <span>${esc(field.label || field.name)}</span>
+        <input id="${esc(id)}" data-ai-field="${esc(field.name)}" type="text"
+          maxlength="${Number(field.maxlength) || 80}"
+          ${field.placeholder ? `placeholder="${esc(field.placeholder)}"` : ''} />
+      </label>`;
+    })
+    .join('');
+}
+
+
+async function copyTextToClipboard(text, successMessage) {
+  const value = String(text || '');
+  try {
+    await navigator.clipboard.writeText(value);
+    toast(successMessage || 'Copied.');
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = value;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    try {
+      document.execCommand('copy');
+      toast(successMessage || 'Copied.');
+    } catch {
+      toast('Could not copy on this browser.', 'error');
+    }
+    area.remove();
+  }
+}
+
+function downloadTextFile(name, text) {
+  const blob = new Blob([String(text || '')], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = name;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function noteFrequency(note) {
+  const match = /^([A-G])([#b]?)([0-4])$/i.exec(String(note || ''));
+  if (!match) return 0;
+  const semitones = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  let value = semitones[match[1].toUpperCase()];
+  if (value === undefined) return 0;
+  if (match[2] === '#') value += 1;
+  if (match[2] === 'b') value -= 1;
+  const midi = 12 * (Number(match[3]) + 1) + value;
+  return 440 * 2 ** ((midi - 69) / 12);
+}
+
+function playTune(melody, tempo) {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) {
+    toast('This browser cannot play the melody preview.', 'error');
+    return;
+  }
+  const notes = (Array.isArray(melody) ? melody : []).map(noteFrequency).filter(Boolean).slice(0, 24);
+  if (!notes.length) return;
+  const ctx = new AudioContextClass();
+  const beat = 60 / Math.max(55, Math.min(180, Number(tempo) || 100));
+  const now = ctx.currentTime + 0.05;
+  notes.forEach((frequency, index) => {
+    const oscillator = ctx.createOscillator();
+    const gain = ctx.createGain();
+    oscillator.type = index % 4 === 0 ? 'triangle' : 'sine';
+    oscillator.frequency.value = frequency;
+    const start = now + index * beat;
+    const end = start + beat * 0.82;
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(0.12, start + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, end);
+    oscillator.connect(gain).connect(ctx.destination);
+    oscillator.start(start);
+    oscillator.stop(end + 0.02);
+  });
+  setTimeout(() => ctx.close().catch(() => {}), (notes.length * beat + 1) * 1000);
+}
+
+function openAiThemeStudioFromElement() {
+  const box = $('ai-theme-box');
+  const reveal = () => {
+    if (box && !box.hidden) {
+      box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const prompt = $('ai-theme-prompt');
+      if (prompt) prompt.focus({ preventScroll: true });
+      return true;
+    }
+    return false;
+  };
+  if (reveal()) return;
+  loadAiTheme()
+    .catch(() => {})
+    .then(() => {
+      if (!reveal()) toast('AI Themes is not included in this plan.', 'error');
+    });
+}
+
+function loadCutoutFile(file) {
+  if (!file) return;
+  if (!/^image\//i.test(file.type || '')) {
+    setText($('ai-cutout-status'), 'Choose a PNG, JPEG or WebP photo.');
+    return;
+  }
+  if (file.size > 18 * 1024 * 1024) {
+    setText($('ai-cutout-status'), 'That image is too large. Please use a file under 18 MB.');
+    return;
+  }
+  const image = new Image();
+  const url = URL.createObjectURL(file);
+  image.onload = () => {
+    state.elements.cutout.image = image;
+    state.elements.cutout.name = file.name || 'birthday-cutout';
+    state.elements.cutout.output = false;
+    const canvas = $('ai-cutout-canvas');
+    const empty = $('ai-cutout-empty');
+    if (canvas) {
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      canvas.hidden = false;
+    }
+    if (empty) empty.hidden = true;
+    drawCutoutSource();
+    const download = $('ai-cutout-download');
+    if (download) download.hidden = true;
+    setText($('ai-cutout-status'), 'Photo loaded. Adjust the tolerance and remove the background.');
+    URL.revokeObjectURL(url);
+  };
+  image.onerror = () => {
+    URL.revokeObjectURL(url);
+    setText($('ai-cutout-status'), 'That photo could not be opened. Try a different file.');
+  };
+  image.src = url;
+}
+
+function drawCutoutSource() {
+  const image = state.elements.cutout.image;
+  const canvas = $('ai-cutout-canvas');
+  if (!image || !canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(image, 0, 0);
+}
+
+function removeCutoutBackground() {
+  const canvas = $('ai-cutout-canvas');
+  const image = state.elements.cutout.image;
+  if (!canvas || !image) {
+    setText($('ai-cutout-status'), 'Choose a photo first.');
+    return;
+  }
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return;
+  const maxSide = 1800;
+  const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  let data;
+  try {
+    data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  } catch {
+    setText($('ai-cutout-status'), 'This image is protected. Save it locally and try again.');
+    return;
+  }
+  const pixels = data.data;
+  const width = data.width;
+  const height = data.height;
+  let red = 0;
+  let green = 0;
+  let blue = 0;
+  let samples = 0;
+  const sample = (x, y) => {
+    const index = (y * width + x) * 4;
+    if (pixels[index + 3] < 20) return;
+    red += pixels[index];
+    green += pixels[index + 1];
+    blue += pixels[index + 2];
+    samples += 1;
+  };
+  const step = Math.max(1, Math.round(Math.min(width, height) / 80));
+  for (let x = 0; x < width; x += step) {
+    for (let y = 0; y < 4; y += 1) {
+      sample(x, y);
+      sample(x, height - 1 - y);
+    }
+  }
+  for (let y = 0; y < height; y += step) {
+    for (let x = 0; x < 4; x += 1) {
+      sample(x, y);
+      sample(width - 1 - x, y);
+    }
+  }
+  if (!samples) {
+    setText($('ai-cutout-status'), 'The image looks empty. Try another photo.');
+    return;
+  }
+  const bg = { r: red / samples, g: green / samples, b: blue / samples };
+  const tolerance = Number(($('ai-cutout-tolerance') || {}).value) || 42;
+  const threshold = Math.max(18, (tolerance / 100) * 230);
+  const soft = threshold * 0.7;
+  for (let index = 0; index < pixels.length; index += 4) {
+    const distance = Math.hypot(pixels[index] - bg.r, pixels[index + 1] - bg.g, pixels[index + 2] - bg.b);
+    if (distance <= soft) {
+      pixels[index + 3] = 0;
+    } else if (distance < threshold) {
+      pixels[index + 3] = Math.round(((distance - soft) / (threshold - soft)) * 255);
+    }
+  }
+  ctx.putImageData(data, 0, 0);
+  state.elements.cutout.output = true;
+  const download = $('ai-cutout-download');
+  if (download) download.hidden = false;
+  setText($('ai-cutout-status'), 'Background removed. Check the edges, then download the transparent PNG.');
+}
+
+function downloadCutout() {
+  const canvas = $('ai-cutout-canvas');
+  if (!canvas || !state.elements.cutout.output) {
+    setText($('ai-cutout-status'), 'Remove the background first.');
+    return;
+  }
+  const raw = String(state.elements.cutout.name || 'birthday-cutout').replace(/\.[a-z0-9]+$/i, '');
+  const anchor = document.createElement('a');
+  anchor.href = canvas.toDataURL('image/png');
+  anchor.download = `${raw || 'birthday-cutout'}-cutout.png`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  toast('Cutout PNG downloaded.');
+}
+
 /* ----------------------------- custom domain ----------------------------- */
+
+function safeCanvasHex(value, fallback) {
+  const raw = String(value || '');
+  return /^#[0-9a-f]{6}$/i.test(raw) ? raw : fallback;
+}
+
+function wrapCanvasText(ctx, text, maxWidth) {
+  const words = String(text || '').split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = '';
+  words.forEach((word) => {
+    const next = line ? `${line} ${word}` : word;
+    if (ctx.measureText(next).width > maxWidth && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = next;
+    }
+  });
+  if (line) lines.push(line);
+  return lines;
+}
+
+function downloadInvitationCard(content) {
+  const colors = content && content.colors ? content.colors : {};
+  const primary = safeCanvasHex(colors.primary, '#ff6b9d');
+  const secondary = safeCanvasHex(colors.secondary, '#7a5af8');
+  const details = (state.data && state.data.tenant && state.data.tenant.details) || {};
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080;
+  canvas.height = 1350;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    toast('This browser cannot render the invitation card.', 'error');
+    return;
+  }
+
+  const gradient = ctx.createLinearGradient(0, 0, 1080, 1350);
+  gradient.addColorStop(0, primary);
+  gradient.addColorStop(0.58, secondary);
+  gradient.addColorStop(1, '#2a1a30');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const seed = String(content.headline || details.childName || 'birthday')
+    .split('')
+    .reduce((sum, char) => sum + char.charCodeAt(0), 0);
+  for (let index = 0; index < 70; index += 1) {
+    const x = (seed * (index + 3) * 37) % 1080;
+    const y = (seed * (index + 7) * 61) % 1350;
+    const radius = 3 + ((seed + index * 13) % 8);
+    ctx.globalAlpha = 0.12 + ((index % 5) * 0.04);
+    ctx.fillStyle = index % 2 ? '#ffffff' : '#ffe8a3';
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  const cardX = 100;
+  const cardY = 150;
+  const cardW = 880;
+  const cardH = 1050;
+  ctx.save();
+  ctx.shadowColor = 'rgba(20, 8, 25, 0.32)';
+  ctx.shadowBlur = 36;
+  ctx.shadowOffsetY = 18;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+  ctx.beginPath();
+  ctx.roundRect ? ctx.roundRect(cardX, cardY, cardW, cardH, 42) : ctx.rect(cardX, cardY, cardW, cardH);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = secondary;
+  ctx.font = '700 24px Poppins, Segoe UI, sans-serif';
+  ctx.fillText('YOU ARE INVITED', 540, cardY + 92);
+
+  ctx.fillStyle = '#2a1a30';
+  ctx.font = '800 58px Poppins, Segoe UI, sans-serif';
+  const headlineLines = wrapCanvasText(ctx, content.headline || `${details.childName || 'Our little star'} is celebrating`, 720).slice(0, 3);
+  headlineLines.forEach((line, index) => {
+    ctx.fillText(line, 540, cardY + 190 + index * 70);
+  });
+
+  const message = [content.whatsapp || content.instagram || ''].join(' ').replace(/\s+/g, ' ').trim();
+  if (message) {
+    ctx.fillStyle = '#5b4a63';
+    ctx.font = '400 27px Poppins, Segoe UI, sans-serif';
+    wrapCanvasText(ctx, message, 690)
+      .slice(0, 6)
+      .forEach((line, index) => {
+        ctx.fillText(line, 540, cardY + 435 + index * 40);
+      });
+  }
+
+  const dateValue = details.partyDate ? formatDate(details.partyDate) : '';
+  ctx.fillStyle = primary;
+  ctx.font = '700 30px Poppins, Segoe UI, sans-serif';
+  if (dateValue) ctx.fillText(dateValue, 540, cardY + 760);
+  ctx.fillStyle = '#2a1a30';
+  ctx.font = '600 28px Poppins, Segoe UI, sans-serif';
+  if (details.venueName) ctx.fillText(details.venueName, 540, cardY + 810);
+  ctx.fillStyle = '#6b5a75';
+  ctx.font = '400 23px Poppins, Segoe UI, sans-serif';
+  if (details.venueAddress) {
+    wrapCanvasText(ctx, details.venueAddress, 660)
+      .slice(0, 2)
+      .forEach((line, index) => ctx.fillText(line, 540, cardY + 855 + index * 30));
+  }
+
+  ctx.fillStyle = '#2a1a30';
+  ctx.font = '800 26px Poppins, Segoe UI, sans-serif';
+  const names = (details.kids || []).map((kid) => kid.name).filter(Boolean);
+  ctx.fillText(names.length ? names.join(' · ') : details.childName || '', 540, cardY + 955);
+
+  const anchor = document.createElement('a');
+  anchor.href = canvas.toDataURL('image/png');
+  anchor.download = `${String(details.childName || 'birthday').replace(/[^a-z0-9]+/gi, '-')}-invitation.png`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  toast('Invitation card downloaded.');
+}
+
+function writeWav(buffer) {
+  const channels = buffer.numberOfChannels;
+  const sampleRate = buffer.sampleRate;
+  const frames = buffer.length;
+  const bytes = 44 + frames * channels * 2;
+  const view = new DataView(new ArrayBuffer(bytes));
+  const writeString = (offset, text) => {
+    for (let index = 0; index < text.length; index += 1) view.setUint8(offset + index, text.charCodeAt(index));
+  };
+  writeString(0, 'RIFF');
+  view.setUint32(4, bytes - 8, true);
+  writeString(8, 'WAVE');
+  writeString(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, channels, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * channels * 2, true);
+  view.setUint16(32, channels * 2, true);
+  view.setUint16(34, 16, true);
+  writeString(36, 'data');
+  view.setUint32(40, frames * channels * 2, true);
+  let offset = 44;
+  for (let frame = 0; frame < frames; frame += 1) {
+    for (let channel = 0; channel < channels; channel += 1) {
+      const sample = Math.max(-1, Math.min(1, buffer.getChannelData(channel)[frame]));
+      view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+      offset += 2;
+    }
+  }
+  return new Blob([view], { type: 'audio/wav' });
+}
+
+async function downloadSongWav(content) {
+  const OfflineContext = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!OfflineContext) {
+    toast('This browser cannot render the song preview.', 'error');
+    return;
+  }
+  const notes = (content && Array.isArray(content.melody) ? content.melody : [])
+    .map(noteFrequency)
+    .filter(Boolean)
+    .slice(0, 24);
+  if (!notes.length) return;
+  const tempo = Math.max(55, Math.min(180, Number(content.tempo) || 100));
+  const beat = 60 / tempo;
+  const sampleRate = 22050;
+  const duration = notes.length * beat + 1;
+  const ctx = new OfflineContext(1, Math.ceil(sampleRate * duration), sampleRate);
+  notes.forEach((frequency, index) => {
+    const oscillator = ctx.createOscillator();
+    const gain = ctx.createGain();
+    oscillator.type = index % 4 === 0 ? 'triangle' : 'sine';
+    oscillator.frequency.value = frequency;
+    const start = index * beat;
+    const end = start + beat * 0.82;
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(0.14, start + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, end);
+    oscillator.connect(gain).connect(ctx.destination);
+    oscillator.start(start);
+    oscillator.stop(end + 0.02);
+  });
+  const rendered = await ctx.startRendering();
+  const blob = writeWav(rendered);
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `${String(content.title || 'birthday-song').replace(/[^a-z0-9]+/gi, '-')}.wav`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast('Song melody downloaded.');
+}
 
 function domainStatusLabel(status) {
   return (
@@ -1173,6 +2265,68 @@ function renderPlan(tenant, siteUrl) {
     link.href = siteUrl;
     link.textContent = siteUrl.replace(/^https?:\/\//, '');
   }
+
+  const plans = Array.isArray(state.data && state.data.plans) ? state.data.plans : [];
+  const select = $('plan-request-plan');
+  if (select) {
+    const options = plans.length
+      ? plans
+      : [{ id: plan.id || '', name: plan.name || 'Current plan', durationDays: 30 }];
+    select.innerHTML = options
+      .map((row) => {
+        const current = String(row.id || '') === String(plan.id || '');
+        const days = Number(row.durationDays) > 0 ? ` · ${Number(row.durationDays)} days` : '';
+        return `<option value="${esc(row.id || '')}" ${current ? 'selected' : ''}>${esc(
+          row.name || row.id || 'Plan'
+        )}${esc(days)}</option>`;
+      })
+      .join('');
+  }
+  syncPlanRequestFields();
+}
+
+function syncPlanRequestFields() {
+  const type = ($('plan-request-type') || {}).value || 'change';
+  const field = $('plan-request-periods-field');
+  if (field) field.hidden = type !== 'extend';
+}
+
+async function submitPlanRequest(event) {
+  event.preventDefault();
+  const button = $('plan-request-submit');
+  setText($('plan-request-error'), '');
+  setText($('plan-request-result'), '');
+  const requestType = ($('plan-request-type') || {}).value || 'change';
+  const planId = ($('plan-request-plan') || {}).value || '';
+  const periods = Number(($('plan-request-periods') || {}).value || 1);
+  const note = String(($('plan-request-note') || {}).value || '').trim();
+
+  if (!planId) {
+    setText($('plan-request-error'), 'Choose the plan you would like.');
+    return;
+  }
+
+  setBusy(button, true, 'Sending…');
+  try {
+    const result = await api.dashboard.requestPlan({
+      requestType,
+      planId,
+      periods: requestType === 'extend' ? periods : 1,
+      note,
+    });
+    setText(
+      $('plan-request-result'),
+      result.message ||
+        `Request sent${result.reference ? ` (reference ${result.reference})` : ''}. The team will contact you.`
+    );
+    toast('Plan request sent.');
+  } catch (err) {
+    if (!handleAuthError(err)) {
+      setText($('plan-request-error'), friendlyError(err, 'Could not send the plan request.'));
+    }
+  } finally {
+    setBusy(button, false);
+  }
 }
 
 /* ---------------------------------- guests --------------------------------- */
@@ -1296,11 +2450,49 @@ async function submitMedia(event) {
   await saveMedia();
 }
 
+function fillGuestCountries() {
+  const select = $('guest-cc');
+  if (!select) return;
+  if (!select.options.length) {
+    select.innerHTML = COUNTRIES.map(
+      (country) =>
+        `<option value="${esc(country.dial)}">${esc(`${country.flag} ${country.name} (${country.dial})`)}</option>`
+    ).join('');
+  }
+  select.value = '+91';
+}
+
+/** Best dial code for what the host typed: full international or a 10-digit local number. */
+function detectedDialCode(value) {
+  const raw = String(value || '').trim();
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return '+91';
+  if (/^\+/.test(raw) || digits.length > 10) {
+    const candidates = COUNTRIES.map((country) => country.dial.replace(/\D/g, '')).sort(
+      (a, b) => b.length - a.length
+    );
+    const match = candidates.find((code) => digits.startsWith(code) && digits.length - code.length >= 4);
+    if (match) return `+${match}`;
+  }
+  if (digits.length === 10 || (digits.length === 11 && digits.startsWith('0'))) return '+91';
+  return '';
+}
+
+function syncDetectedCountryCode() {
+  if (state.guestCountryTouched) return;
+  const select = $('guest-cc');
+  const phone = $('guest-phone');
+  if (!select || !phone) return;
+  const code = detectedDialCode(phone.value);
+  if (code) select.value = code;
+}
+
 async function addGuest(event) {
   event.preventDefault();
   const button = $('guest-submit');
   setText($('guest-error'), '');
   const phone = $('guest-phone').value.trim();
+  const countryCode = ($('guest-cc') || {}).value || '';
   const name = $('guest-name').value.trim();
   const status = $('guest-status').value;
 
@@ -1310,16 +2502,20 @@ async function addGuest(event) {
 
   setBusy(button, true, 'Adding');
   try {
-    const result = await api.dashboard.addGuest({ name, phone, status });
+    const result = await api.dashboard.addGuest({ name, phone, countryCode, status });
     const rows = guestRows().filter((row) => row.phone !== result.guest.phone);
     rows.push(result.guest);
     renderGuests({ ...(result.guests || {}), rows });
     $('guest-name').value = '';
     $('guest-phone').value = '';
     $('guest-status').value = 'pending';
+    state.guestCountryTouched = false;
+    fillGuestCountries();
     toast(result.created ? `${result.guest.name} added to the guest list.` : `${result.guest.name} updated.`);
   } catch (err) {
-    if (!handleAuthError(err)) setText($('guest-error'), errorMessage(err, 'Could not add that guest.'));
+    if (!handleAuthError(err)) {
+      setText($('guest-error'), friendlyError(err, 'Could not add that guest.', 'phone number'));
+    }
   } finally {
     setBusy(button, false);
   }
@@ -1462,6 +2658,7 @@ function setTab(tab, options) {
 
   // Fetch the folder preview only when the parent actually opens the tab.
   if (wanted === 'media' && state.data) loadMedia();
+  if (wanted === 'theme' && state.data) loadAiElements();
   if (wanted === 'domain' && state.data) loadDomain();
   if (wanted === 'partners' && state.data) loadPartners();
   if (wanted === 'shop' && state.data) loadMarketplace();
@@ -1563,6 +2760,7 @@ async function loadMarketplace() {
   };
   try {
     const data = await api.dashboard.getMarketplace({
+      purpose: 'return-gift',
       state: stateSelect ? stateSelect.value : '',
       pincode: pincodeInput ? pincodeInput.value.replace(/\D/g, '') : '',
     });
@@ -1589,7 +2787,9 @@ async function loadMarketplace() {
     const wishlist = new Set(data.wishlistProductIds || []);
     summary.innerHTML = `
       <span><strong>${Number(totals.vendors) || 0}</strong> vendor${Number(totals.vendors) === 1 ? '' : 's'}</span>
-      <span><strong>${Number(totals.products) || 0}</strong> live gift${Number(totals.products) === 1 ? '' : 's'}</span>
+      <span><strong>${Number(totals.products) || 0}</strong> return-gift option${
+        Number(totals.products) === 1 ? '' : 's'
+      }</span>
       <span>Delivery: <strong>${esc(host.childName ? `${host.childName}'s party` : 'birthday host')}</strong>${
         host.venueName ? ` · ${esc(host.venueName)}` : ''
       }</span>`;
@@ -1603,7 +2803,7 @@ async function loadMarketplace() {
                 <strong>${esc(vendor.businessName)}</strong>
                 <p class="card-lede" style="margin:4px 0 0">${esc(vendor.categoryLabel)} · ${Number(
                   vendor.productCount
-                )} live gift${Number(vendor.productCount) === 1 ? '' : 's'}</p>
+                )} return-gift option${Number(vendor.productCount) === 1 ? '' : 's'}</p>
               </div>
               <a class="btn btn-quiet btn-small" href="${esc(
                 data.storefrontUrl || '/gift-shop'
@@ -1618,8 +2818,8 @@ async function loadMarketplace() {
     const featured = Array.isArray(data.featured) ? data.featured : [];
     featuredBox.innerHTML = featured.length
       ? `<div style="display:flex;justify-content:space-between;gap:12px;align-items:end">
-           <div><h3 style="margin:6px 0 0">Marketplace picks</h3>
-           <p class="card-lede" style="margin:2px 0 0">Add a product to the invitation wishlist, or open the shop to buy it directly.</p></div>
+           <div><h3 style="margin:6px 0 0">Return-gift picks</h3>
+           <p class="card-lede" style="margin:2px 0 0">Bulk-friendly gifts for school packs and party giveaways, delivered to the host.</p></div>
            <a class="btn btn-quiet btn-small" href="${esc(data.storefrontUrl || '/gift-shop')}" target="_blank" rel="noopener">Browse all ↗</a>
          </div>
          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
@@ -1628,8 +2828,8 @@ async function loadMarketplace() {
       : '';
     empty.hidden = vendors.length > 0 || featured.length > 0;
     empty.textContent = stateSelect?.value || pincodeInput?.value
-      ? 'No gift can be delivered to that location yet. Try clearing the PIN or widening the state.'
-      : 'No vendor has published a gift for the shop yet. Check back soon.';
+      ? 'No return gift can be delivered to that location yet. Try clearing the PIN or widening the state.'
+      : 'No vendor has published a return gift yet. Check back soon.';
   } catch (err) {
     summary.innerHTML = '<span>The gift shop could not be loaded.</span>';
     vendorBox.innerHTML = '';
@@ -1680,6 +2880,14 @@ function wireEvents() {
       syncMediaButtons();
     });
   }
+  const videoFolderInput = $('drive-video-url');
+  if (videoFolderInput) {
+    videoFolderInput.addEventListener('input', () => {
+      state.media.dirtyVideoFolder = true;
+      setMediaFieldError('', '');
+      syncMediaButtons();
+    });
+  }
   const introInput = $('media-intro-video');
   if (introInput) {
     introInput.addEventListener('input', () => {
@@ -1688,7 +2896,21 @@ function wireEvents() {
       syncMediaButtons();
     });
   }
+  $('media-dialog-close')?.addEventListener('click', closeMediaDialog);
+  $('media-dialog')?.addEventListener('click', (event) => {
+    if (event.target === $('media-dialog')) closeMediaDialog();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && $('media-dialog') && !$('media-dialog').hidden) closeMediaDialog();
+  });
+
+  $('guest-phone')?.addEventListener('input', syncDetectedCountryCode);
+  $('guest-cc')?.addEventListener('change', () => {
+    state.guestCountryTouched = true;
+  });
   $('guest-form').addEventListener('submit', addGuest);
+  $('plan-request-form')?.addEventListener('submit', submitPlanRequest);
+  $('plan-request-type')?.addEventListener('change', syncPlanRequestFields);
   $('partners-refresh').addEventListener('click', loadPartners);
   $('partner-rows').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-revoke-partner]');
@@ -1722,6 +2944,51 @@ function wireEvents() {
   $('copy-link').addEventListener('click', copySiteLink);
   $('logout').addEventListener('click', () => logout('Signed out.'));
   $('admin-logout').addEventListener('click', () => logout('Signed out of this device.'));
+
+  $('ai-elements-grid')?.addEventListener('click', (event) => {
+    const card = event.target.closest('[data-ai-element]');
+    if (card) openAiElement(card.dataset.aiElement);
+  });
+  $('ai-element-close')?.addEventListener('click', closeAiElement);
+  $('ai-element-form')?.addEventListener('submit', generateAiElement);
+  $('ai-element-result')?.addEventListener('click', (event) => {
+    const copy = event.target.closest('[data-ai-copy]');
+    if (copy) {
+      const key = copy.dataset.aiCopy;
+      copyTextToClipboard(state.elements.copyBlocks[key] || '', 'Copied.');
+      return;
+    }
+    if (event.target.closest('[data-ai-download]')) {
+      const active = state.elements.activeId || 'ai-element';
+      downloadTextFile(`${active}-${new Date().toISOString().slice(0, 10)}.txt`, state.elements.copyBlocks.all || '');
+      return;
+    }
+    if (event.target.closest('[data-ai-download-invite]')) {
+      const result = state.elements.result;
+      if (result && result.content) downloadInvitationCard(result.content);
+      return;
+    }
+    if (event.target.closest('[data-ai-play-tune]')) {
+      const result = state.elements.result;
+      if (result && result.content) playTune(result.content.melody, result.content.tempo);
+      return;
+    }
+    if (event.target.closest('[data-ai-download-song]')) {
+      const result = state.elements.result;
+      if (result && result.content) {
+        downloadSongWav(result.content).catch(() => toast('Could not render the song file.', 'error'));
+      }
+      return;
+    }
+    if (event.target.closest('[data-ai-open-theme]')) openAiThemeStudioFromElement();
+  });
+  $('ai-element-theme-open')?.addEventListener('click', openAiThemeStudioFromElement);
+  $('ai-cutout-file')?.addEventListener('change', (event) => {
+    const file = event.target.files && event.target.files[0];
+    loadCutoutFile(file);
+  });
+  $('ai-cutout-run')?.addEventListener('click', removeCutoutBackground);
+  $('ai-cutout-download')?.addEventListener('click', downloadCutout);
 
   document.querySelectorAll('.tab-btn[data-tab]').forEach((button) => {
     button.addEventListener('click', () => setTab(button.dataset.tab));

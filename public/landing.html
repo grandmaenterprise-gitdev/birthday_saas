@@ -401,6 +401,10 @@
       color: var(--pink-deep);
     }
 
+    .primary-nav .nav-cms {
+      display: contents;
+    }
+
     .header-actions {
       display: flex;
       align-items: center;
@@ -1667,7 +1671,7 @@
 
     .footer-grid {
       display: grid;
-      grid-template-columns: 1.5fr 1fr 1fr;
+      grid-template-columns: 1.5fr 0.85fr 0.95fr 0.9fr;
       gap: 42px;
       padding-bottom: 38px;
     }
@@ -2818,6 +2822,7 @@
         <a href="#themes">Themes</a>
         <a href="#pricing">Pricing</a>
         <a href="#faq">FAQ</a>
+        <span class="nav-cms" data-cms-nav="header"></span>
         <a class="nav-login" href="/host">Log in</a>
       </nav>
 
@@ -3322,10 +3327,17 @@
             <li><a href="#how-it-works">About</a></li>
             <li><a href="/contact">Contact</a></li>
             <li><a class="footer-login" href="/host">Parent log in</a></li>
-            <li><a href="/terms">Terms</a></li>
-            <li><a href="/privacy">Privacy</a></li>
             <li><a href="/partner/start">Partner with us</a></li>
             <li><a href="/vendor/start">Become a vendor</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <p class="footer-heading">Policies</p>
+          <ul class="footer-links" data-cms-nav="footer">
+            <li><a href="/terms">Terms</a></li>
+            <li><a href="/privacy">Privacy</a></li>
+            <li><a href="/contact">Contact</a></li>
           </ul>
         </div>
       </div>

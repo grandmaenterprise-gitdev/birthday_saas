@@ -479,6 +479,14 @@ export const api = {
         admin: true,
         timeout: 60000,
       }),
+    getAiElements: () => request('/api/dashboard/ai-elements', { admin: true }),
+    generateAiElement: (elementId, payload) =>
+      request(`/api/dashboard/ai-elements/${encodeURIComponent(elementId)}/generate`, {
+        method: 'POST',
+        body: payload || {},
+        admin: true,
+        timeout: 60000,
+      }),
     getDomain: () => request('/api/dashboard/domain', { admin: true }),
     requestDomain: (domain) =>
       request('/api/dashboard/domain/request', { method: 'POST', body: { domain }, admin: true }),
@@ -490,6 +498,8 @@ export const api = {
     removeGuest: (phone) =>
       request(`/api/dashboard/guests/${encodeURIComponent(phone)}`, { method: 'DELETE', admin: true }),
     setPublished: (published) => request('/api/dashboard/publish', { method: 'PUT', body: { published }, admin: true }),
+    requestPlan: (request) =>
+      request('/api/dashboard/plan-request', { method: 'POST', body: request, admin: true, timeout: 30000 }),
     getPartners: () => request('/api/dashboard/partners', { admin: true }),
     revokePartner: (partnerId) =>
       request(`/api/dashboard/partners/${encodeURIComponent(partnerId)}`, { method: 'DELETE', admin: true }),

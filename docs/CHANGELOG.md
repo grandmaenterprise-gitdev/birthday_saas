@@ -4,6 +4,113 @@ All notable changes to this repository are recorded here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versions refer to the SaaS programme
 unless stated otherwise.
 
+## [Unreleased] — Policy pages, global email providers and screen-only host sign-in
+
+### Added
+- **Editable policy pages.** Super Admin → Content can now create pages (for
+  example refund, cookie or vendor policies), edit their sections, choose
+  `Hidden`, `Footer`, `Header` or `Header + footer` placement, set the sort
+  order, publish/unpublish and delete custom pages. The public header/footer
+  links are generated from that published navigation, and custom pages are served
+  at `/p/<slug>`. Shipped Vendor policy and Shipping policy pages are included
+  and editable; built-in legal pages are hidden rather than deleted.
+- **Draft-aware legal routes.** `/privacy`, `/terms`, `/contact`,
+  `/vendor-policy`, `/shipping-policy` and `/p/<slug>` return the 404 page while
+  their content page is a draft.
+- **More email providers.** The provider catalogue now includes Brevo,
+  SendGrid, Mailgun, Postmark, Zoho Mail, Microsoft 365/Outlook, Google
+  Workspace/Gmail, Amazon SES (SMTP) and custom SMTP, alongside Resend. HTTP
+  providers use their APIs and SMTP providers use a dependency-free SMTP client
+  with STARTTLS/TLS and AUTH LOGIN/PLAIN. The selected provider is used by
+  `lib/email.js`; `RESEND_API_KEY` remains the fallback when none is active.
+- **Screen-only host and business verification.** The existing `screen` login
+  mode now also applies to `/api/start/otp/send` and
+  `/api/onboarding/send-otp`; the returned one-time code is shown and filled on
+  `/host`, `/start` and the vendor/partner application form. Guest screen codes
+  continue to work as before, with the same single-use 10-minute session.
+- **Host-only return gifts.** Invitee invitations now link only to the normal
+  marketplace; return-gift bundles and the return-gift tab are host-only. The
+  host console's shop tab is named **Return gift shop** and opens the gift shop
+  with `delivery=host&purpose=return-gift`.
+- **Separate photo and video folders.** The host dashboard accepts different
+  Google Drive links for photos and videos, previews both, and keeps the legacy
+  single-folder link working as a fallback. A visual Google Drive sharing guide
+  and a friendly error shadowbox replace technical error text.
+- **Automatic guest country code.** The guest form offers a country picker and
+  fills `+91` automatically for a 10-digit number; pasted international numbers
+  keep their dial code.
+- **Plan/expiry requests.** Hosts can ask Super Admin to change plan or extend
+  the site for one or more plan periods. The request creates a support ticket
+  with the requested plan, current expiry and tenant context.
+- **Granular commission tools.** Super Admin → Partners can set commission per
+  partner or apply one policy to a selected group. A new **Vendor commission**
+  section supports percentage, flat-per-order, flat-per-unit, minimum order
+  value/MOQ and subscription terms, globally or per vendor.
+
+### Changed
+- Provider cards show the transport (`API`, `SMTP` or `Server`) and SMTP config
+  fields include host/port/TLS hints. Provider tests now probe SMTP credentials.
+- Content API responses include `navigation.header` and `navigation.footer`, and
+  the landing/legal page shells replace their static footer links with that
+  published list.
+
+### Notes
+- `screen` mode deliberately removes possession proof for that site; use it only
+  when the host wants no SMS at all. The mode is selected per site in Party HQ
+  and is visible to guests/hosts before a code is issued.
+- Microsoft 365 and Google Workspace may require an app password or SMTP relay
+  credentials; normal account passwords are often blocked by those providers.
+- The vendor **subscription** commission mode records the agreed fee and
+  interval and sets per-order commission to zero. Recurring invoices are still
+  issued by the finance workflow; no automatic subscription debit is scheduled.
+- Split photo/video folders require each folder to be shared as “Anyone with the
+  link → Viewer”. If only a photo folder is supplied, it is used for clips too,
+  matching the previous single-folder behaviour.
+
+---
+
+## [Unreleased] — AI Elements, a subscription-aware AI suite
+
+### Added
+- **AI Elements hub.** The parent dashboard’s Theme tab is now **AI Elements**:
+  invitation packs, cutout studio, intro-video storyboards, menu planner,
+  special-touch ideas, AI themes, backgrounds, website songs and WhatsApp
+  statuses. Locked cards stay visible with the plan that unlocks them.
+- **Plan entitlements.** Plans now carry an `aiElements` object (nine flags).
+  `aiTheme` stays in sync with `aiElements.theme` for the existing theme studio.
+  The Super Admin plan editor exposes every toggle and the plan table shows an
+  `AI n/9` badge.
+- **`GET /api/dashboard/ai-elements`** and
+  **`POST /api/dashboard/ai-elements/:elementId/generate`**. Responses include
+  plan/lock metadata, daily usage and per-element limits; generated packs are
+  stored in the `aiElements` collection.
+- **Browser cutout studio.** Samples the photo’s edge colour, removes the
+  background with adjustable tolerance/feather and downloads a transparent
+  PNG. The image never leaves the device.
+- **Invitation card export.** An AI invitation pack can be rendered into a
+  1080×1350 PNG using the generated headline, palette and the site’s party
+  details, ready to share on WhatsApp or social media.
+- **Playable song sketch.** AI lyrics and a safe note-name melody can be
+  previewed with the Web Audio API or rendered to a downloadable `.wav`;
+  background packs render a live CSS preview.
+- **Docs:** `docs/AI_ELEMENTS.md` and the API documentation describe the
+  catalogue, plan defaults, safety rules and current media limitations.
+
+### Changed
+- `lib/ai-themes.js` now exposes a shared `completeJson` provider transport;
+  themes and AI Elements use the same DeepSeek/OpenAI/Anthropic settings.
+- Public plan payloads and the dashboard tenant payload include `aiElements` so
+  the UI can show the correct lock state before opening the AI tab.
+- `npm run check` parses the two new backend modules.
+
+### Notes
+- Intro Video produces a production-ready storyboard and voiceover script;
+  MP4 rendering still requires a video-generation provider.
+- AI Background and Website Song produce safe CSS/audio previews rather than
+  uploading generated binary media into a tenant’s Drive folder.
+
+---
+
 ## [Unreleased] — Product-photo destinations, regional availability and return-gift bundles
 
 ### Added

@@ -2,10 +2,25 @@
 (() => {
   'use strict';
 
-  const page = document.body.getAttribute('data-content-page');
+  const clean = (value) => (typeof value === 'string' ? value.trim() : '');
+
+  function pageFromPath() {
+    const path = String(window.location.pathname || '').replace(/\/+$/, '');
+    const dynamic = path.match(/^\/p\/([^/]+)$/i);
+    if (dynamic) {
+      try {
+        return decodeURIComponent(dynamic[1]).toLowerCase();
+      } catch {
+        return dynamic[1].toLowerCase();
+      }
+    }
+    const slug = path.replace(/^\/+/, '').replace(/\.html$/i, '').toLowerCase();
+    return slug && /^[a-z0-9-]+$/.test(slug) ? slug : '';
+  }
+
+  const page = document.body.getAttribute('data-content-page') || pageFromPath();
   if (!page) return;
 
-  const clean = (value) => (typeof value === 'string' ? value.trim() : '');
   const buttonIcon = (el) => el.getAttribute('data-cms-icon') || '';
 
   function setButtonLabel(el, label) {
@@ -117,8 +132,59 @@
     if (nodes.length) root.replaceChildren(...nodes);
   }
 
-  function hydrate(content) {
+  function renderNavigation(navigation) {
+    if (!navigation || typeof navigation !== 'object') return;
+    const items = Array.isArray(navigation.footer) ? navigation.footer : [];
+    const headerItems = Array.isArray(navigation.header) ? navigation.header : [];
+    document.querySelectorAll('[data-cms-nav="footer"]').forEach((root) => {
+      const isList = String(root.tagName || '').toUpperCase() === 'UL';
+      const nodes = [];
+      items.forEach((item, index) => {
+        if (!item || !item.href || !item.label) return;
+        const link = document.createElement('a');
+        link.href = item.href;
+        link.textContent = item.label;
+        if (isList) {
+          const li = document.createElement('li');
+          li.append(link);
+          nodes.push(li);
+        } else {
+          if (index) nodes.push(document.createTextNode(' · '));
+          nodes.push(link);
+        }
+      });
+      root.replaceChildren(...nodes);
+    });
+    document.querySelectorAll('[data-cms-nav="header"]').forEach((root) => {
+      const nodes = headerItems
+        .filter((item) => item && item.href && item.label)
+        .map((item) => {
+          const link = document.createElement('a');
+          link.href = item.href;
+          link.textContent = item.label;
+          return link;
+        });
+      root.replaceChildren(...nodes);
+    });
+  }
+
+  function applyPageMeta(content) {
     if (!content || typeof content !== 'object') return;
+    const heading = clean(content.seoTitle || (page === 'landing' ? '' : content.heading));
+    if (heading) document.title = heading.includes('Little Munchkins') ? heading : `${heading} — Little Munchkins`;
+    const description = clean(content.seoDescription || content.intro);
+    const meta = document.querySelector('meta[name="description"]');
+    if (meta && description) meta.setAttribute('content', description.slice(0, 320));
+    if (content.status === 'draft') {
+      const error = document.getElementById('page-error');
+      if (error) error.hidden = false;
+    }
+  }
+
+  function hydrate(content, navigation) {
+    if (!content || typeof content !== 'object') return;
+    applyPageMeta(content);
+    renderNavigation(navigation);
 
     document.querySelectorAll('[data-cms]').forEach((el) => {
       const value = content[el.getAttribute('data-cms')];
@@ -150,7 +216,7 @@
       renderFaqs(document.querySelector('[data-cms-list="faqs"]'), content.faqs);
     }
 
-    if (page === 'privacy' || page === 'terms') {
+    if (Array.isArray(content.sections)) {
       renderSections(document.querySelector('[data-cms-list="sections"]'), content.sections);
     }
   }
@@ -217,7 +283,16 @@
     credentials: 'same-origin',
   })
     .then((response) => (response.ok ? response.json() : null))
-    .then((payload) => hydrate(payload && payload.page))
+    .then((payload) => {
+      if (!payload || !payload.page) {
+        const error = document.getElementById('page-error');
+        if (error) error.hidden = false;
+        const title = document.querySelector('[data-cms="heading"]');
+        if (title) title.textContent = 'Page not found';
+        return;
+      }
+      hydrate(payload.page, payload.navigation);
+    })
     .catch(() => {
       /* Static copy is the fallback when the content API is unavailable. */
     });

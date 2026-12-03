@@ -17,8 +17,9 @@ const tenancy = require('./lib/tenancy');
 const { createPlatformConfig } = require('./lib/platform');
 const provisioning = require('./lib/provisioning');
 const { getPaymentProvider } = require('./lib/payments/cashfree');
+const emailModule = require('./lib/email');
 const { sendWelcomeEmail, sendPaymentReceipt, sendVendorApplicationReceived, sendPartnerApplicationReceived } =
-  require('./lib/email');
+  emailModule;
 const marketplaceModel = require('./lib/marketplace/model');
 const partnersModel = require('./lib/partners/model');
 const registerMarketplaceRoutes = require('./lib/marketplace/routes');
@@ -28,8 +29,9 @@ const { createAuditLog } = require('./lib/super/audit');
 const registerSuperRoutes = require('./lib/super/routes');
 const { registerSuperUserRoutes } = require('./lib/super/users');
 const registerCommercialRoutes = require('./lib/super/commercial');
-const { registerPhase4Routes } = require('./lib/super/phase4');
+const { registerPhase4Routes, readContentDoc, findContentKey } = require('./lib/super/phase4');
 const { registerAiThemeRoutes } = require('./lib/ai-theme-routes');
+const { registerAiElementRoutes } = require('./lib/ai-element-routes');
 const { registerDomainRoutes } = require('./lib/domain-routes');
 const { registerSuperDomainRoutes } = require('./lib/super/domains');
 const { registerShippingRoutes } = require('./lib/super/shipping');
@@ -823,6 +825,9 @@ const PLATFORM_PAGE_SEGMENTS = new Set([
   'privacy',
   'terms',
   'contact',
+  'vendor-policy',
+  'shipping-policy',
+  'p',
   'health',
 ]);
 
@@ -2366,27 +2371,39 @@ async function draftPageMedia(tenant) {
   const uploads = tenantUploads(tenant);
   const items = onboarding.mediaItemsFromUploads(uploads);
   const media = tenant && tenant.media && typeof tenant.media === 'object' ? tenant.media : {};
-  const folderId = media.driveFolderId || '';
+  const photoFolderId = media.photoFolderId || media.driveFolderId || '';
+  const videoFolderId = media.videoFolderId || photoFolderId;
   const pageMedia = {
-    configured: Boolean(folderId || items.length),
-    driveFolderId: folderId,
+    configured: Boolean(photoFolderId || videoFolderId || items.length),
+    driveFolderId: photoFolderId || videoFolderId,
+    photoFolderId,
+    videoFolderId,
     introVideo: media.introVideo || '',
     photos: items.filter((item) => item.kind !== 'video'),
     videos: items.filter((item) => item.kind === 'video'),
     error: '',
   };
-  if (!folderId) return pageMedia;
+  if (!photoFolderId && !videoFolderId) return pageMedia;
 
-  try {
-    const folder = await drive.listFolder(folderId, { limit: 20, depth: 2 });
-    const files = Array.isArray(folder.files) ? folder.files : [];
+  const folders = new Map();
+  for (const id of new Set([photoFolderId, videoFolderId].filter(Boolean))) {
+    try {
+      folders.set(id, await drive.listFolder(id, { limit: 20, depth: 2 }));
+    } catch (err) {
+      folders.set(id, { error: err });
+      pageMedia.error = MEDIA_FOLDER_ERROR;
+      console.warn(`[onboarding] draft ${tenant.slug} folder ${id} is unavailable: ${err.message}`);
+    }
+  }
+  if (photoFolderId && folders.get(photoFolderId) && !folders.get(photoFolderId).error) {
+    const files = Array.isArray(folders.get(photoFolderId).files) ? folders.get(photoFolderId).files : [];
     pageMedia.photos.push(...files.filter(isPhotoMedia).map(mediaItemView).filter(Boolean));
+  }
+  if (videoFolderId && folders.get(videoFolderId) && !folders.get(videoFolderId).error) {
+    const files = Array.isArray(folders.get(videoFolderId).files) ? folders.get(videoFolderId).files : [];
     pageMedia.videos.push(
       ...files.filter((file) => file && file.kind === 'video').map(mediaItemView).filter(Boolean)
     );
-  } catch (err) {
-    pageMedia.error = MEDIA_FOLDER_ERROR;
-    console.warn(`[onboarding] draft ${tenant.slug} folder ${folderId} is unavailable: ${err.message}`);
   }
   return pageMedia;
 }
@@ -5598,6 +5615,88 @@ function mediaPreviewFromFolder(folder) {
   };
 }
 
+/**
+ * Reads the photo and video folders (which may be the same folder) and combines
+ * them into the preview shape the dashboard already understands.
+ */
+async function mediaPreviewFromFolders({ photoFolderId = '', videoFolderId = '' } = {}, limit = 500) {
+  const targets = [
+    { role: 'photo', id: String(photoFolderId || '') },
+    { role: 'video', id: String(videoFolderId || '') },
+  ].filter((target) => target.id);
+  const preview = {
+    photoCount: 0,
+    videoCount: 0,
+    thumbnails: [],
+    totalCount: 0,
+    shownCount: 0,
+    truncated: false,
+    folderTitle: '',
+    photoFolderTitle: '',
+    videoFolderTitle: '',
+    error: '',
+  };
+  if (!targets.length) return preview;
+
+  const listings = new Map();
+  for (const target of targets) {
+    if (listings.has(target.id)) continue;
+    try {
+      listings.set(target.id, { folder: await listMediaFolder(target.id, limit) });
+    } catch (err) {
+      listings.set(target.id, { error: err });
+    }
+  }
+
+  const seenThumbs = new Set();
+  const countedFolders = new Set();
+  targets.forEach((target) => {
+    const listing = listings.get(target.id);
+    if (!listing || listing.error) {
+      preview.error = MEDIA_FOLDER_ERROR;
+      return;
+    }
+    const files = Array.isArray(listing.folder.files) ? listing.folder.files : [];
+    const title = shortText(listing.folder.name, 120);
+    if (target.role === 'photo') {
+      preview.photoCount += files.filter(isPhotoMedia).length;
+      preview.photoFolderTitle = title;
+    } else {
+      preview.videoCount += files.filter((file) => file && file.kind === 'video').length;
+      preview.videoFolderTitle = title;
+    }
+    if (!countedFolders.has(target.id)) {
+      countedFolders.add(target.id);
+      preview.totalCount += files.length;
+      preview.shownCount += Math.min(files.length, 50);
+      preview.truncated = preview.truncated || Boolean(listing.folder.truncated) || files.length > 50;
+    }
+
+    files
+      .filter(
+        (file) =>
+          file &&
+          (target.role === 'photo' ? isPhotoMedia(file) : file.kind === 'video') &&
+          mediaThumbnailUrl(file.id)
+      )
+      .slice(0, 5)
+      .forEach((file) => {
+        if (seenThumbs.has(file.id)) return;
+        seenThumbs.add(file.id);
+        preview.thumbnails.push(mediaThumbnailUrl(file.id));
+      });
+  });
+
+  preview.thumbnails = preview.thumbnails.slice(0, 8);
+  preview.folderTitle =
+    preview.photoFolderTitle && preview.videoFolderTitle && preview.photoFolderTitle !== preview.videoFolderTitle
+      ? `${preview.photoFolderTitle} · ${preview.videoFolderTitle}`
+      : preview.photoFolderTitle || preview.videoFolderTitle;
+  if (!preview.photoFolderTitle) preview.photoFolderTitle = preview.folderTitle;
+  if (!preview.videoFolderTitle) preview.videoFolderTitle = videoFolderId ? preview.folderTitle : '';
+  return preview;
+}
+
 function mediaPreviewWarning(preview) {
   if (!preview) return '';
   if (!preview.photoCount && !preview.videoCount) return MEDIA_EMPTY_ERROR;
@@ -5645,30 +5744,51 @@ async function verifyDriveIntroVideo(fileId) {
   return { ok: true, checked: true };
 }
 
+/** One stored Drive folder, normalised for the dashboard and guest page. */
+function mediaFolderView(value, idValue) {
+  const folder = shortText(value, 600);
+  const folderId = mediaFolderIdFromUrl(folder) || String(idValue || '').trim().replace(/[^\w-]/g, '');
+  return {
+    folderId,
+    url: folderId ? folder || driveFolderUrl(folderId) : '',
+  };
+}
+
 /** The stored Drive settings, with a migrated site's legacy folder as fallback. */
 function tenantMediaView(tenant, config) {
   const stored = tenant && tenant.media && typeof tenant.media === 'object' ? tenant.media : {};
-  let driveFolder = shortText(stored.driveFolder, 600);
-  let driveFolderId = mediaFolderIdFromUrl(driveFolder);
+  let photo = mediaFolderView(stored.photoFolder || stored.driveFolder, stored.photoFolderId || stored.driveFolderId);
+  let video = mediaFolderView(stored.videoFolder || stored.driveVideoFolder, stored.videoFolderId || stored.driveVideoFolderId);
   let lastVerified = shortText(stored.lastVerified, 64);
   let legacy = false;
 
-  if (!driveFolderId) {
+  // A site linked before separate folders existed keeps working: its one folder
+  // becomes both the photo and video source until the host changes it.
+  if (!photo.folderId && !video.folderId) {
     const oldDrive = dashboardDriveView(config || {});
     if (oldDrive.folderId) {
-      driveFolder = oldDrive.url;
-      driveFolderId = oldDrive.folderId;
+      photo = { folderId: oldDrive.folderId, url: oldDrive.url || driveFolderUrl(oldDrive.folderId) };
+      video = { ...photo };
       lastVerified = '';
       legacy = true;
     }
+  } else {
+    if (!photo.folderId && video.folderId) photo = { folderId: '', url: '' };
+    if (!video.folderId && photo.folderId) video = { ...photo };
   }
 
   const introVideo = shortText(stored.introVideo, 800);
   const uploads = tenantUploads(tenant);
+  const primary = photo.folderId ? photo : video;
   return {
-    configured: Boolean(driveFolderId || uploads.length),
-    driveFolder: driveFolderId ? driveFolder || driveFolderUrl(driveFolderId) : '',
-    driveFolderId,
+    configured: Boolean(photo.folderId || video.folderId || uploads.length),
+    photoFolder: photo.url,
+    photoFolderId: photo.folderId,
+    videoFolder: video.url,
+    videoFolderId: video.folderId,
+    // Backwards-compatible aliases used by older dashboard code and tests.
+    driveFolder: primary.url,
+    driveFolderId: primary.folderId,
     introVideo,
     uploads: uploads.map((row) => onboarding.uploadView(row)),
     uploadCount: uploads.length,
@@ -5714,9 +5834,17 @@ function dashboardGlobalThemes(tenant, config) {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-function dashboardPayload(req, tenant, config, users, globalThemes = []) {
+function dashboardPayload(req, tenant, config, users, globalThemes = [], platformPlans = []) {
   const guests = users.map(guestRow);
   const drive = dashboardDriveView(config);
+  const availablePlans = (Array.isArray(platformPlans) ? platformPlans : []).filter(
+    (row) => row && row.id && row.active !== false
+  );
+  const dashboardPlan = availablePlans.find(
+    (row) => row.id === shortText(tenant.planId, 60).toLowerCase()
+  ) || (Array.isArray(config.plans) ? config.plans : []).find(
+    (row) => row.id === shortText(tenant.planId, 60).toLowerCase()
+  );
   return {
     ok: true,
     tenant: {
@@ -5725,7 +5853,11 @@ function dashboardPayload(req, tenant, config, users, globalThemes = []) {
       url: dashboardSiteUrl(req, tenant),
       previewUrl: dashboardPreviewUrl(req, tenant),
       dashboardUrl: `${publicBaseUrl(req)}/admin`,
-      plan: { id: tenant.planId || '', name: tenant.planName || '' },
+      plan: {
+        id: tenant.planId || '',
+        name: tenant.planName || '',
+        aiElements: dashboardPlan && dashboardPlan.aiElements ? dashboardPlan.aiElements : {},
+      },
       status: tenantLiveStatus(tenant),
       expiryDate: tenant.expiryDate || null,
       published: tenant.published !== false,
@@ -5736,6 +5868,14 @@ function dashboardPayload(req, tenant, config, users, globalThemes = []) {
     },
     themes: THEME_IDS,
     globalThemes,
+    plans: availablePlans.map((plan) => ({
+      id: plan.id,
+      name: plan.name,
+      price: Number(plan.price) || 0,
+      currency: plan.currency || 'INR',
+      durationDays: Number(plan.durationDays) || 30,
+      maxGuests: Number(plan.maxGuests) || null,
+    })),
     drive,
     media: tenantMediaView(tenant, config),
     guests: {
@@ -5826,7 +5966,14 @@ app.get(
     const config = mergeConfig(stored);
     const platformConfig = await platform.get(true);
     res.json(
-      dashboardPayload(req, req.tenant, config, users, dashboardGlobalThemes(req.tenant, platformConfig))
+      dashboardPayload(
+        req,
+        req.tenant,
+        config,
+        users,
+        dashboardGlobalThemes(req.tenant, platformConfig),
+        platformConfig.plans
+      )
     );
   })
 );
@@ -5896,7 +6043,8 @@ app.put(
         updated,
         mergeConfig(nextConfig),
         users,
-        dashboardGlobalThemes(updated, platformConfig)
+        dashboardGlobalThemes(updated, platformConfig),
+        platformConfig.plans
       ),
       message: 'Details saved — your invitation is up to date.',
     });
@@ -5963,26 +6111,17 @@ app.get(
     const stored = (await store.get(C.config, 'main')) || {};
     const media = tenantMediaView(req.tenant, mergeConfig(stored));
 
-    if (!media.driveFolderId) {
+    if (!media.photoFolderId && !media.videoFolderId) {
       return res.json({ ok: true, media, preview: null });
     }
 
-    let preview;
-    try {
-      const folder = await listMediaFolder(media.driveFolderId, 500);
-      preview = mediaPreviewFromFolder(folder);
-    } catch (err) {
-      console.warn(`[media] dashboard refresh failed for ${req.tenant.slug}: ${err.message}`);
-      preview = {
-        photoCount: 0,
-        videoCount: 0,
-        thumbnails: [],
-        totalCount: 0,
-        shownCount: 0,
-        truncated: false,
-        folderTitle: '',
-        error: MEDIA_FOLDER_ERROR,
-      };
+    const preview = await mediaPreviewFromFolders(
+      { photoFolderId: media.photoFolderId, videoFolderId: media.videoFolderId },
+      500
+    );
+    if (preview.error) {
+      console.warn(`[media] dashboard refresh could not read a folder for ${req.tenant.slug}`);
+      preview.error = MEDIA_FOLDER_ERROR;
     }
 
     res.json({ ok: true, media, preview });
@@ -6000,11 +6139,19 @@ app.put(
 
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const testOnly = String((req.query && req.query.test) || '').toLowerCase() === 'true' || body.test === true;
-    const rawFolder = shortText(body.driveFolder || body.url, 600);
-    if (!rawFolder) throw new HttpError(400, 'Paste a Google Drive folder link.');
+    const rawPhoto = shortText(body.photoFolder || body.driveFolder || body.url, 600);
+    const rawVideo = shortText(body.videoFolder || body.driveVideoFolder, 600);
+    if (!rawPhoto && !rawVideo) {
+      throw new HttpError(400, 'Paste a Google Drive folder link for photos or videos.');
+    }
 
-    const folderId = mediaFolderIdFromUrl(rawFolder);
-    if (!folderId) throw new HttpError(400, MEDIA_FOLDER_FORMAT_ERROR);
+    const photoFolderId = rawPhoto ? mediaFolderIdFromUrl(rawPhoto) : '';
+    if (rawPhoto && !photoFolderId) throw new HttpError(400, MEDIA_FOLDER_FORMAT_ERROR);
+    const videoFolderId = rawVideo ? mediaFolderIdFromUrl(rawVideo) : '';
+    if (rawVideo && !videoFolderId) throw new HttpError(400, MEDIA_FOLDER_FORMAT_ERROR);
+    // An older caller (or a host who only pasted one folder) gets the same
+    // folder for clips too, exactly as the single-folder dashboard did.
+    const effectiveVideoFolderId = videoFolderId || photoFolderId;
 
     const rawIntro = shortText(body.introVideo, 800);
     const introId = rawIntro ? mediaFileIdFromUrl(rawIntro) : '';
@@ -6012,14 +6159,11 @@ app.put(
       throw new HttpError(400, "That doesn't look like a Google Drive video link");
     }
 
-    let folder;
-    try {
-      folder = await listMediaFolder(folderId, 500);
-    } catch (err) {
-      throw new HttpError(400, MEDIA_FOLDER_ERROR);
-    }
-
-    const preview = mediaPreviewFromFolder(folder);
+    const preview = await mediaPreviewFromFolders(
+      { photoFolderId, videoFolderId: effectiveVideoFolderId },
+      500
+    );
+    if (preview.error && !testOnly) throw new HttpError(400, MEDIA_FOLDER_ERROR);
     if (!preview.photoCount && !preview.videoCount && !testOnly) {
       throw new HttpError(400, MEDIA_EMPTY_ERROR);
     }
@@ -6034,21 +6178,27 @@ app.put(
         ok: true,
         test: true,
         preview,
-        warning: mediaPreviewWarning(preview),
+        warning: preview.error ? MEDIA_FOLDER_ERROR : mediaPreviewWarning(preview),
       });
     }
 
     const verifiedAt = nowIso();
+    const primaryFolderId = photoFolderId || videoFolderId;
     const media = {
-      driveFolder: driveFolderUrl(folderId),
-      driveFolderId: folderId,
+      photoFolder: photoFolderId ? driveFolderUrl(photoFolderId) : '',
+      photoFolderId,
+      videoFolder: effectiveVideoFolderId ? driveFolderUrl(effectiveVideoFolderId) : '',
+      videoFolderId: effectiveVideoFolderId,
+      // Kept for older pages and existing stored rows.
+      driveFolder: primaryFolderId ? driveFolderUrl(primaryFolderId) : '',
+      driveFolderId: primaryFolderId,
       introVideo: introId ? `https://drive.google.com/file/d/${introId}/view` : '',
       lastVerified: verifiedAt,
     };
     const updated = await saveTenantDocument(tenant, { media });
     await logEvent(
       'admin',
-      `Parent dashboard linked media folder ${folderId} (${preview.photoCount} photos, ${preview.videoCount} videos)`
+      `Parent dashboard linked media folders photo=${photoFolderId || 'none'} video=${videoFolderId || 'none'} (${preview.photoCount} photos, ${preview.videoCount} videos)`
     );
 
     const noun = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -6224,6 +6374,103 @@ app.put(
 );
 
 /**
+ * A host asks Little Munchkins to change plan or extend the current site. The
+ * request becomes a normal support ticket, tagged with the tenant and the plan
+ * the host asked for, so Super Admin can apply it from Tenants.
+ */
+app.post(
+  '/api/dashboard/plan-request',
+  requireTenantOwnership,
+  asyncHandler(async (req, res) => {
+    const tenant = req.tenant;
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const requestType = String(body.requestType || 'change').toLowerCase() === 'extend' ? 'extend' : 'change';
+    const planId = shortText(body.planId, 60).toLowerCase();
+    const note = shortText(body.note, 600);
+    const platformConfig = await platform.get(true);
+    const plan = (platformConfig.plans || []).find((row) => row.id === planId && row.active !== false);
+    if (!plan) throw new HttpError(400, 'Choose an available plan from the list.');
+
+    const periods = Math.min(12, Math.max(1, asInt(body.periods, 1)));
+    const days = Math.max(1, asInt(plan.durationDays, 30)) * periods;
+    const parent = tenant.parent || tenant.owner || tenant.contact || {};
+    const name =
+      shortText(parent.name, 120) ||
+      shortText(tenant.parentName, 120) ||
+      shortText(tenant.child && tenant.child.name, 120) ||
+      'Birthday host';
+    const email =
+      shortText(parent.email, 200).toLowerCase() ||
+      shortText(tenant.email, 200).toLowerCase() ||
+      'support@littlemunchkins.in';
+    const phone = shortText(parent.phone, 40) || shortText(tenant.phone, 40);
+    const id = `PLAN-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    const actionLabel = requestType === 'extend' ? 'extend the site expiry' : 'change the plan';
+    const subject =
+      requestType === 'extend'
+        ? `Plan request · ${tenant.slug} · +${days} days of ${plan.name}`
+        : `Plan request · ${tenant.slug} · change to ${plan.name}`;
+    const message = [
+      `${name} has asked to ${actionLabel} for /${tenant.slug}.`,
+      '',
+      `Current plan: ${tenant.planName || tenant.planId || 'not set'}`,
+      `Current expiry: ${tenant.expiryDate || 'no expiry'}`,
+      `Requested plan: ${plan.name} (${plan.id})`,
+      requestType === 'extend'
+        ? `Requested extension: ${periods} period${periods === 1 ? '' : 's'} · ${days} days`
+        : 'Requested change: move this site to the plan above.',
+      note ? `Host note: ${note}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    const ticket = {
+      id,
+      name,
+      email,
+      phone,
+      topic: 'Plan change',
+      subject,
+      message,
+      status: 'new',
+      priority: 'high',
+      tenantSlug: tenant.slug,
+      source: 'plan-request',
+      planRequest: {
+        requestType,
+        planId: plan.id,
+        planName: plan.name,
+        planPrice: Number(plan.price) || 0,
+        currency: plan.currency || 'INR',
+        durationDays: asInt(plan.durationDays, 30),
+        periods,
+        days,
+        currentPlanId: tenant.planId || '',
+        currentPlanName: tenant.planName || '',
+        currentExpiry: tenant.expiryDate || null,
+        note,
+        requestedAt: nowIso(),
+      },
+      replies: [],
+      createdAt: nowIso(),
+      updatedAt: nowIso(),
+    };
+    await baseStore.set('supportTickets', id, ticket);
+    await logEvent('admin', `Parent dashboard requested ${requestType === 'extend' ? 'an expiry extension' : 'a plan change'} for ${tenant.slug}`, {
+      reference: id,
+      planId: plan.id,
+      periods,
+    });
+
+    res.status(201).json({
+      ok: true,
+      reference: id,
+      ticket: { id, status: ticket.status, createdAt: ticket.createdAt },
+      message: `Request sent to Little Munchkins (reference ${id}). The team will confirm the plan and amount with you.`,
+    });
+  })
+);
+
+/**
  * Partner access on this site. The parent sees who is managing their site and
  * can remove access immediately; removing it also blocks the partner's own
  * "Managed Sites" row (the same document is the source of truth).
@@ -6310,8 +6557,10 @@ app.get(
       ) || '';
     const state = marketplaceModel.normalizeStateName(req.query.state) || inferredState || '';
     const pincode = String(req.query.pincode || (addressPin ? addressPin[1] : '')).replace(/\D/g, '');
+    const purpose = String(req.query.purpose || '').toLowerCase() === 'return-gift' ? 'return-gift' : 'gift';
     const published = products
       .filter((row) => row.status === 'published' && activeIds.has(row.vendorId))
+      .filter((row) => purpose !== 'return-gift' || (row.returnGift && row.returnGift.enabled))
       .filter((row) => marketplaceModel.productServes(row, { state, pincode }))
       .sort((a, b) =>
         String(b.publishedAt || b.createdAt || '').localeCompare(String(a.publishedAt || a.createdAt || ''))
@@ -6335,9 +6584,9 @@ app.get(
     const locationQuery = new URLSearchParams();
     if (state) locationQuery.set('state', state);
     if (pincode) locationQuery.set('pincode', pincode);
-    const storefrontUrl = `${baseUrl}/gift-shop?site=${encodeURIComponent(slug)}&delivery=host${
-      locationQuery.toString() ? `&${locationQuery.toString()}` : ''
-    }`;
+    const storefrontUrl = `${baseUrl}/gift-shop?site=${encodeURIComponent(slug)}&delivery=host&purpose=${encodeURIComponent(
+      purpose
+    )}${locationQuery.toString() ? `&${locationQuery.toString()}` : ''}`;
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       ok: true,
@@ -6355,7 +6604,7 @@ app.get(
       featured: published.slice(0, 12).map((row) => marketplaceModel.publicProduct(row)),
       wishlistProductIds,
       states: marketplaceModel.INDIAN_STATES,
-      filters: { state, pincode, inferred: !req.query.state && !req.query.pincode },
+      filters: { purpose, state, pincode, inferred: !req.query.state && !req.query.pincode },
       totals: {
         vendors: vendorRows.length,
         products: published.length,
@@ -6996,6 +7245,7 @@ app.get(
           maxGuests: plan.maxGuests,
           mediaQuota: onboarding.mediaQuotaForPlan(plan),
           premiumThemes: Boolean(plan.premiumThemes),
+          aiElements: plan.aiElements || {},
         })),
       categories: marketplaceModel.CATEGORIES.map((id) => ({
         id,
@@ -7014,7 +7264,7 @@ app.get(
 
 /* ------------------------------ phone sign-in ----------------------------- */
 
-function parentOtpDoc(phone, code, { dev = false, sends = 1, dayKey: day = '' } = {}) {
+function parentOtpDoc(phone, code, { dev = false, screen = false, sends = 1, dayKey: day = '' } = {}) {
   const now = Date.now();
   return {
     id: phone,
@@ -7026,6 +7276,7 @@ function parentOtpDoc(phone, code, { dev = false, sends = 1, dayKey: day = '' } 
     sends,
     dayKey: day,
     dev: Boolean(dev),
+    screen: Boolean(screen),
   };
 }
 
@@ -7051,12 +7302,20 @@ app.post(
       }
     }
 
+    const settings = await readSettings();
+    const screenOnly = settings.otp.login === 'screen';
     const dev = /^\d{4,8}$/.test(DEV_OTP_VALUE);
-    const code = dev ? DEV_OTP_VALUE : String(crypto.randomInt(100000, 1000000));
+    const code = screenOnly || !dev ? String(crypto.randomInt(100000, 1000000)) : DEV_OTP_VALUE;
     let sent = false;
-    if (dev) {
-      console.log(`[onboarding] DEV_OTP for ${phone}: ${code}`);
-    } else {
+    let screen = false;
+    if (dev) console.log(`[onboarding] DEV_OTP for ${phone}: ${code}`);
+    if (screenOnly) {
+      // The hosts chose "code on screen" for this site. No SMS is attempted and
+      // no credit is spent; the browser shows this one-time code instead. This
+      // still wins over DEV_OTP so the screen-code flow can be tested locally.
+      screen = true;
+      console.log(`[onboarding] Screen code issued for ${phone}`);
+    } else if (!dev) {
       try {
         await sendOtpSms(phone, code);
         sent = true;
@@ -7071,6 +7330,7 @@ app.post(
       phone,
       parentOtpDoc(phone, code, {
         dev,
+        screen,
         sends: (sameDay ? Number(existing.sends) || 0 : 0) + 1,
         dayKey: today,
       })
@@ -7081,10 +7341,14 @@ app.post(
       phone,
       sent,
       dev,
+      screen,
+      code: screen ? code : undefined,
       expiresIn: Math.round(PARENT_OTP_TTL_MS / 1000),
-      message: dev
-        ? 'Test mode: use the DEV_OTP code from your .env file.'
-        : 'We sent you a 6-digit code on WhatsApp/SMS.',
+      message: screen
+        ? 'The hosts are using the code on this screen. Enter the code shown here.'
+        : dev
+          ? 'Test mode: use the DEV_OTP code from your .env file.'
+          : 'We sent you a 6-digit code on WhatsApp/SMS.',
     });
   })
 );
@@ -8618,6 +8882,7 @@ app.get(
           maxGuests: plan.maxGuests,
           mediaQuota: onboarding.mediaQuotaForPlan(plan),
           premiumThemes: Boolean(plan.premiumThemes),
+          aiElements: plan.aiElements || {},
           addToCalendar: plan.addToCalendar !== false,
           trial: Boolean(plan.trial),
           features: plan.features,
@@ -9157,30 +9422,47 @@ function inlineJson(value) {
  */
 async function tenantMediaForPage(tenant) {
   const stored = tenant && tenant.media && typeof tenant.media === 'object' ? tenant.media : {};
-  const folderId =
-    mediaFolderIdFromUrl(stored.driveFolder) || String(stored.driveFolderId || '').trim().replace(/[^\w-]/g, '');
+  const photoFolderId =
+    mediaFolderIdFromUrl(stored.photoFolder || stored.driveFolder) ||
+    String(stored.photoFolderId || stored.driveFolderId || '').trim().replace(/[^\w-]/g, '');
+  const videoFolderId =
+    mediaFolderIdFromUrl(stored.videoFolder || stored.driveVideoFolder) ||
+    String(stored.videoFolderId || stored.driveVideoFolderId || '').trim().replace(/[^\w-]/g, '') ||
+    photoFolderId;
   const introVideo = shortText(stored.introVideo, 800);
   const uploads = onboarding.mediaItemsFromUploads(tenantUploads(tenant));
   const pageMedia = {
-    configured: Boolean(folderId || uploads.length),
-    driveFolderId: folderId,
+    configured: Boolean(photoFolderId || videoFolderId || uploads.length),
+    driveFolderId: photoFolderId || videoFolderId,
+    photoFolderId,
+    videoFolderId,
     introVideo,
     photos: uploads.filter((item) => item.kind !== 'video'),
     videos: uploads.filter((item) => item.kind === 'video'),
     error: '',
   };
-  if (!folderId) return pageMedia;
+  if (!photoFolderId && !videoFolderId) return pageMedia;
 
-  try {
-    const folder = await drive.listFolder(folderId, { limit: 20, depth: 2 });
-    const files = Array.isArray(folder.files) ? folder.files : [];
+  const folders = new Map();
+  for (const id of new Set([photoFolderId, videoFolderId].filter(Boolean))) {
+    try {
+      folders.set(id, await drive.listFolder(id, { limit: 20, depth: 2 }));
+    } catch (err) {
+      folders.set(id, { error: err });
+      pageMedia.error = MEDIA_FOLDER_ERROR;
+      console.warn(`[media] ${tenant.slug} folder ${id} is unavailable: ${err.message}`);
+    }
+  }
+
+  if (photoFolderId && folders.get(photoFolderId) && !folders.get(photoFolderId).error) {
+    const files = Array.isArray(folders.get(photoFolderId).files) ? folders.get(photoFolderId).files : [];
     pageMedia.photos.push(...files.filter(isPhotoMedia).map(mediaItemView).filter(Boolean));
+  }
+  if (videoFolderId && folders.get(videoFolderId) && !folders.get(videoFolderId).error) {
+    const files = Array.isArray(folders.get(videoFolderId).files) ? folders.get(videoFolderId).files : [];
     pageMedia.videos.push(
       ...files.filter((file) => file && file.kind === 'video').map(mediaItemView).filter(Boolean)
     );
-  } catch (err) {
-    pageMedia.error = MEDIA_FOLDER_ERROR;
-    console.warn(`[media] ${tenant.slug} folder ${folderId} is unavailable: ${err.message}`);
   }
   return pageMedia;
 }
@@ -9353,6 +9635,29 @@ function servePublicPage(file) {
     res.sendFile(path.join(publicDir, file));
   };
 }
+
+/**
+ * Serves a Super Admin-created content page, but only while it is published.
+ * The static shell is still page.html; site-content.js fills it from the API.
+ */
+const CONTENT_SHELLS = {
+  privacy: 'privacy.html',
+  terms: 'terms.html',
+  contact: 'contact.html',
+};
+
+const serveContentPage = asyncHandler(async (req, res) => {
+  const raw = req.params && req.params.slug ? req.params.slug : req.path.replace(/^\/+/, '');
+  const slug = String(raw || '').replace(/\/+$/, '').replace(/\.html$/i, '').toLowerCase();
+  const doc = await readContentDoc(baseStore);
+  const key = findContentKey(doc, slug);
+  if (!key || doc.pages[key].status === 'draft') {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(404).sendFile(path.join(publicDir, '404.html'));
+  }
+  res.setHeader('Cache-Control', 'no-cache');
+  return res.sendFile(path.join(publicDir, CONTENT_SHELLS[key] || 'page.html'));
+});
 
 /**
  * Each onboarding journey is a separate service with its own page and URL; the
@@ -10232,9 +10537,16 @@ app.get(
   ['/start', '/start/', '/vendor/start', '/vendor/start/', '/partner/start', '/partner/start/'],
   serveStartWizard
 );
-app.get(['/privacy', '/privacy.html'], servePublicPage('privacy.html'));
-app.get(['/terms', '/terms.html'], servePublicPage('terms.html'));
-app.get(['/contact', '/contact.html'], servePublicPage('contact.html'));
+// The three original legal pages keep their tailored shells but now respect the
+// Super Admin's publish state. The shell is chosen from the page key; the copy is
+// still hydrated by site-content.js.
+app.get(['/privacy', '/privacy.html'], serveContentPage);
+app.get(['/terms', '/terms.html'], serveContentPage);
+app.get(['/contact', '/contact.html'], serveContentPage);
+// New policies and any page created in Super Admin -> Content. The page slug is
+// read from the URL by site-content.js, so one template serves every policy.
+app.get(['/vendor-policy', '/shipping-policy'], serveContentPage);
+app.get(['/p/:slug', '/p/:slug/'], serveContentPage);
 app.get('/checkout-success', servePublicPage('checkout-success.html'));
 // Vendor marketplace pages and the public gift shop are platform pages, never
 // tenant-stamped. They must be registered before the `/:slug` tenant route.
@@ -10317,6 +10629,7 @@ const applicationOtp = applicationOtpLib.createApplicationOtp({
   hashCode,
   normalizePhone,
   sendSms: (phone, code) => sendOtpSms(phone, code),
+  getLoginMode: async () => (await readSettings()).otp.login,
   devOtp: DEV_OTP_VALUE,
   HttpError,
   nowIso,
@@ -11096,6 +11409,18 @@ registerAiThemeRoutes({
   logEvent,
 });
 
+// AI Elements: the plan-aware suite that contains AI themes plus invitation,
+// cutout, video, menu, special-touch, background, song and status generators.
+registerAiElementRoutes({
+  app,
+  baseStore: marketplaceStorage,
+  platform: platformProxy,
+  HttpError,
+  asyncHandler,
+  requireTenantOwnership,
+  logEvent,
+});
+
 // Task 9B: parent-facing custom-domain request + DNS verification.
 registerDomainRoutes({
   app,
@@ -11118,6 +11443,8 @@ const { completeMarketplaceOrder, releaseMarketplaceCheckoutCoupon } = registerM
   paymentProviderFor,
   limitByIp,
   verifyAdminPassword,
+  // Vendor commission policy lives in config/platform.commission.vendor.
+  platform: platformProxy,
   // Task 14B/14D: phone verification for applications and phone sign-in.
   applicationOtp,
   audit,
@@ -11172,6 +11499,8 @@ async function main() {
   baseStore = await createStore({ serviceAccountPath: process.env.FIREBASE_SERVICE_ACCOUNT });
   store = tenancy.createTenantStore(baseStore);
   platform = createPlatformConfig(() => baseStore);
+  // Transactional email follows the active provider saved in Super Admin.
+  emailModule.setProviderResolver(async () => baseStore.get(C.config, 'providers'));
 
   // Backward compatibility: an existing deployment boots straight into the
   // `default` tenant, reading the same collections littlemunchkins.in uses.
