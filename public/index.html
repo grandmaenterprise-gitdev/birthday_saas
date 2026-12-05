@@ -2086,6 +2086,22 @@
         }
       }
 
+      /* The host chooses full, subtle or no motion in Fonts & colours. */
+      html[data-motion='off'] *,
+      html[data-motion='off'] *::before,
+      html[data-motion='off'] *::after {
+        animation: none !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+
+      html[data-motion='subtle'] *,
+      html[data-motion='subtle'] *::before,
+      html[data-motion='subtle'] *::after {
+        animation-duration: 0.55s !important;
+        animation-iteration-count: 1 !important;
+      }
+
       .modal-frame {
         width: 100%;
         aspect-ratio: 16 / 9;

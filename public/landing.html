@@ -3198,6 +3198,15 @@
           <span>mobile-optimized design</span>
           <span>WhatsApp share</span>
         </p>
+
+        <div class="reveal" id="addon-pricing" hidden style="margin-top:2rem;padding:1.2rem 1.3rem;border:1px solid rgba(233,64,123,.18);border-radius:20px;background:linear-gradient(135deg,#fff7fb,#f7f4ff)">
+          <div class="section-head" style="margin:0 0 0.8rem;text-align:left">
+            <span class="eyebrow">Top-ups</span>
+            <h3 style="margin:0.25rem 0 0.35rem;font-size:1.25rem">Add more days or AI budget when you need it</h3>
+            <p style="margin:0;color:#7b6f86;font-size:0.9rem">One-off add-ons. Buy them later from the parent dashboard without changing your plan.</p>
+          </div>
+          <div id="addon-pricing-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0.7rem"></div>
+        </div>
       </div>
     </section>
     <section class="section testimonials" id="stories" aria-labelledby="stories-title">
@@ -3858,6 +3867,38 @@
         bindPlanButtons();
       }
 
+      function renderAddons(addons) {
+        const wrap = $('#addon-pricing');
+        const grid = $('#addon-pricing-grid');
+        if (!wrap || !grid) return;
+        const rows = Array.isArray(addons) ? addons : [];
+        wrap.hidden = rows.length === 0;
+        if (!rows.length) return;
+        const kindLabel = {
+          days: 'extra days',
+          ai_tokens: 'AI tokens',
+          ai_requests: 'AI requests',
+          ai_images: 'AI picture credits',
+          ai_element: 'AI Elements',
+        };
+        grid.innerHTML = rows
+          .map(
+            (addon) => `<div style="border:1px solid rgba(42,26,48,.1);border-radius:14px;background:#fff;padding:.75rem .8rem">
+              <strong style="display:block;font-size:.92rem">${escapeHtml(addon.name || addon.id)}</strong>
+              <span style="display:block;color:#7b6f86;font-size:.78rem;line-height:1.4;margin:.25rem 0 .45rem">${escapeHtml(
+                addon.description || ''
+              )}</span>
+              <span style="display:block;font-size:.74rem;font-weight:700;color:#e9407b">${escapeHtml(
+                kindLabel[addon.kind] || addon.kind || ''
+              )} · ${Number(addon.amount) || 0}</span>
+              <span style="display:block;font-size:1rem;font-weight:800;margin-top:.3rem">${
+                Number(addon.price) > 0 ? `₹${Number(addon.price).toLocaleString('en-IN')}` : 'Free'
+              }</span>
+            </div>`
+          )
+          .join('');
+      }
+
       async function loadPlans() {
         try {
           const response = await fetch('/api/plans', { headers: { accept: 'application/json' } });
@@ -3882,6 +3923,7 @@
 
           if (!selectedPlan || !PLANS[selectedPlan.id]) selectedPlan = PLANS.premium || Object.values(PLANS)[0] || null;
           renderPlans(plans);
+          renderAddons(payload.addons);
         } catch (err) {
           /* Keep the static ladder when the API is unreachable. */
         }

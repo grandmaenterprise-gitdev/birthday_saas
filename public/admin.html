@@ -1938,6 +1938,9 @@
             </div>
             <button class="btn btn-ghost btn-small" type="button" id="ambience-reload">↻ Reload</button>
           </div>
+          <div class="alert" id="ambience-lock-note" hidden style="margin-bottom:1rem;border-color:#e9b9cb;background:#fff7fb">
+            <strong>Background look is locked.</strong> The platform team fixed the theme backdrop. Photo, clip and gallery content can still be edited.
+          </div>
 
           <div class="card" data-panel-item="ambience.slides">
             <h2>Background slides</h2>
@@ -2130,6 +2133,12 @@
           </div>
 
           <form class="card" id="theme-form" novalidate>
+            <div class="card theme-lock-note" id="theme-lock-note" hidden style="margin-bottom:1rem;border-color:#e9b9cb;background:#fff7fb">
+              <h2 style="margin-top:0">Theme look is locked</h2>
+              <p class="hint" id="theme-lock-copy" style="margin:0">
+                The platform team fixed the look of this theme. Your content, guests and photos still work normally.
+              </p>
+            </div>
             <div class="panel-item" data-panel-item="fonts.type">
             <h2>Type</h2>
             <div class="row">
@@ -2164,6 +2173,17 @@
               <label class="field">
                 <span>Letter spacing — <output id="theme-tracking-value">0 em</output></span>
                 <input id="theme-letter-spacing" type="range" min="-0.02" max="0.12" step="0.01" value="0" />
+              </label>
+            </div>
+            <div class="row">
+              <label class="field">
+                <span>Animation</span>
+                <select id="theme-motion">
+                  <option value="full">Full — every animation</option>
+                  <option value="subtle">Subtle — one gentle pass</option>
+                  <option value="off">Off — no animation</option>
+                </select>
+                <span class="hint">Guest pages honour the browser's reduced-motion setting as well.</span>
               </label>
             </div>
 

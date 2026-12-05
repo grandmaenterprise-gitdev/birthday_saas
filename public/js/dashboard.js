@@ -1108,6 +1108,8 @@ const AI_ELEMENT_PROMPTS = {
   background: 'Describe the backdrop mood, colours and whether it should feel light, dark or dreamy.',
   song: 'Tell us what the song should say about the birthday child.',
   status: 'Describe the moment you want to share and the tone of the post.',
+  image: 'Describe the picture you want: colours, mood, the birthday child, cake, balloons or a favourite character world.',
+  video: 'Describe the little movie you want guests to see: the story, mood and anything that must appear on screen.',
 };
 
 function aiElementById(id) {
@@ -1147,11 +1149,19 @@ function renderAiElements(data) {
   if (plan) hints.push(`${plan.name} plan`);
   if (data.mock) hints.push('demo mode until an AI key is configured');
   if (data.enabled === false) hints.push('AI is switched off by the platform');
-  setText($('ai-elements-plan'), plan ? `${plan.name} · ${aiElementsCount()} of 9 included` : 'No plan selected');
+  const rows = Array.isArray(data.elements) ? data.elements : [];
+  setText(
+    $('ai-elements-plan'),
+    plan ? `${plan.name} · ${aiElementsCount()} of ${rows.length} included` : 'No plan selected'
+  );
+  const budget = data.budget;
+  if (budget) {
+    hints.push(`${Number(budget.requestsRemaining)} requests left today`);
+    if (budget.tokenLimit > 0) hints.push(`${Number(budget.tokensRemaining)} tokens left this month`);
+    hints.push(`${Number(budget.imagesRemaining)} pictures left`);
+  }
   setText($('ai-elements-note'), hints.join(' · '));
   if (!grid) return;
-
-  const rows = Array.isArray(data.elements) ? data.elements : [];
   grid.innerHTML = rows
     .map((element) => {
       const active = state.elements.activeId === element.id;
@@ -1288,6 +1298,37 @@ function renderAiElementResult(elementId, response) {
           content.whatsapp
         )}">Share on WhatsApp</a>`
       : '';
+  } else if (elementId === 'image') {
+    body = `<div class="ai-result-block"><h5>Your invitation picture</h5>
+      ${
+        content.imageUrl
+          ? `<img src="${esc(content.imageUrl)}" alt="${esc(content.alt || 'AI invitation picture')}" style="width:100%;max-width:520px;border-radius:14px;border:1px solid var(--line);display:block" />`
+          : '<p class="muted small">The picture file is missing.</p>'
+      }
+      ${copyBlock('Image prompt', content.prompt)}
+    </div>`;
+    extraAction = content.imageUrl
+      ? `<a class="btn btn-quiet" href="${esc(content.imageUrl)}" download="${esc(
+          content.downloadName || 'birthday-invitation'
+        )}.${esc((content.mime || '').includes('svg') ? 'svg' : 'png')}">Download picture</a>`
+      : '';
+  } else if (elementId === 'video') {
+    const scenes = (content.scenes || [])
+      .map(
+        (scene) => `<div class="ai-scene"><div class="ai-scene-time">${esc(scene.time || 'Scene')}</div>
+          <div><strong>${esc(scene.title || '')}</strong>
+          ${scene.caption ? `<p>${esc(scene.caption)}</p>` : ''}
+          ${scene.visual ? `<p class="muted small">${esc(scene.visual)}</p>` : ''}</div></div>`
+      )
+      .join('');
+    body = `<div class="ai-result-grid">${copyBlock('Music mood', content.musicMood)}${copyBlock(
+      'Format',
+      content.aspectRatio
+    )}</div><div class="ai-result-block"><h5>Scenes</h5>${
+      scenes || '<p class="muted small">No scenes returned.</p>'
+    }</div>${copyBlock('Caption', content.caption)}`;
+    extraAction = '<button class="btn btn-quiet" type="button" data-ai-download-video>Download reel (.webm)</button>';
+
   } else if (elementId === 'cutout') {
     body = [
       copyBlock('Art direction', content.artDirection),
@@ -1375,6 +1416,14 @@ function renderAiElementResult(elementId, response) {
           content.status
         )}">Share on WhatsApp</a>`
       : '';
+  } else {
+    body = [
+      copyBlock('Summary', content.summary),
+      ...(content.sections || []).map((section) =>
+        copyBlock(section.heading || 'Section', section.body)
+      ),
+      listBlock('Checklist', content.checklist),
+    ].join('');
   }
 
   box.innerHTML = `<div class="ai-result-head">
@@ -1417,6 +1466,19 @@ function resultText(elementId, content) {
     add('Hashtags', content.hashtags);
     add('Design notes', content.designNotes);
     add('Image prompt', content.imagePrompt);
+  } else if (elementId === 'image') {
+    add('Title', content.title);
+    add('Picture', content.imageUrl);
+    add('Prompt', content.prompt);
+    add('Alt text', content.alt);
+  } else if (elementId === 'video') {
+    add('Title', content.title);
+    add('Music', content.musicMood);
+    add('Aspect ratio', content.aspectRatio);
+    (content.scenes || []).forEach((scene) => {
+      lines.push(`${scene.time || 'Scene'} — ${scene.title || ''}\n${scene.caption || ''}\n${scene.visual || ''}`);
+    });
+    add('Caption', content.caption);
   } else if (elementId === 'cutout') {
     add('Subject', content.subject);
     add('Art direction', content.artDirection);
@@ -1468,6 +1530,11 @@ function resultText(elementId, content) {
     add('Hashtags', content.hashtags);
     add('Image idea', content.imageIdea);
     add('Best time', content.bestTime);
+  } else {
+    add('Title', content.title);
+    add('Summary', content.summary);
+    (content.sections || []).forEach((section) => add(section.heading || 'Section', section.body));
+    add('Checklist', content.checklist);
   }
   return lines.join('\n\n');
 }
@@ -1538,9 +1605,11 @@ function openAiElement(elementId) {
 
   if (form) form.hidden = false;
   const generateButton = $('ai-element-generate');
-  if (generateButton) generateButton.disabled = Number(element.remaining || 0) <= 0;
+  if (generateButton) generateButton.disabled = Number(element.remaining || 0) <= 0 || element.budgetBlocked;
   if (Number(element.remaining || 0) <= 0) {
     elementStatus('Daily limit reached for this element. Please try again tomorrow.');
+  } else if (element.budgetBlocked) {
+    elementStatus('Your AI budget is used up. Buy a top-up from the Plan tab or ask the platform team.');
   }
   const prompt = $('ai-element-prompt');
   if (prompt) {
@@ -2001,6 +2070,108 @@ function writeWav(buffer) {
   return new Blob([view], { type: 'audio/wav' });
 }
 
+async function downloadStoryboardVideo(content) {
+  if (typeof MediaRecorder === 'undefined' || typeof HTMLCanvasElement === 'undefined') {
+    throw new Error('This browser cannot export a video. Try Chrome or Edge.');
+  }
+  const ratio = String(content.aspectRatio || '9:16');
+  const [width, height] =
+    ratio === '16:9'
+      ? [1280, 720]
+      : ratio === '1:1'
+        ? [1000, 1000]
+        : ratio === '4:5'
+          ? [900, 1125]
+          : [720, 1280];
+  const scenes = Array.isArray(content.scenes) ? content.scenes.filter(Boolean) : [];
+  if (!scenes.length) throw new Error('There are no scenes to render.');
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx || typeof canvas.captureStream !== 'function') {
+    throw new Error('This browser cannot render a canvas video.');
+  }
+  const stream = canvas.captureStream(30);
+  const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((type) =>
+    MediaRecorder.isTypeSupported ? MediaRecorder.isTypeSupported(type) : true
+  );
+  if (!mime) throw new Error('This browser cannot record WebM video.');
+  const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2800000 });
+  const chunks = [];
+  recorder.ondataavailable = (event) => {
+    if (event.data && event.data.size) chunks.push(event.data);
+  };
+  const stopped = new Promise((resolve) => {
+    recorder.onstop = resolve;
+  });
+  recorder.start(250);
+
+  const palette = ['#ff6b9d', '#7a5af8', '#0f9d8f', '#f59f00'];
+  const sceneMs = 1600;
+  const started = performance.now();
+  await new Promise((resolve) => {
+    const draw = (now) => {
+      const elapsed = now - started;
+      const index = Math.min(scenes.length - 1, Math.floor(elapsed / sceneMs));
+      const scene = scenes[index];
+      const local = (elapsed % sceneMs) / sceneMs;
+      const gradient = ctx.createLinearGradient(0, 0, width, height);
+      gradient.addColorStop(0, palette[index % palette.length]);
+      gradient.addColorStop(1, '#2a1a30');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, width, height);
+      ctx.globalAlpha = 0.18 + local * 0.18;
+      for (let i = 0; i < 28; i += 1) {
+        ctx.beginPath();
+        ctx.fillStyle = i % 2 ? '#ffffff' : '#ffd166';
+        ctx.arc(((i * 137 + index * 43) % width), ((i * 89 + index * 31) % height), 3 + (i % 5), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#fff7fb';
+      ctx.textAlign = 'center';
+      ctx.font = `800 ${Math.round(width * 0.07)}px Poppins, Segoe UI, sans-serif`;
+      const titleLines = wrapCanvasText(ctx, scene.title || content.title || 'Birthday party', width * 0.78).slice(0, 3);
+      titleLines.forEach((line, lineIndex) => {
+        ctx.fillText(line, width / 2, height * 0.42 + lineIndex * width * 0.085);
+      });
+      ctx.font = `500 ${Math.round(width * 0.038)}px Poppins, Segoe UI, sans-serif`;
+      const caption = scene.caption || scene.visual || '';
+      wrapCanvasText(ctx, caption, width * 0.74)
+        .slice(0, 4)
+        .forEach((line, lineIndex) => {
+          ctx.fillText(line, width / 2, height * 0.57 + lineIndex * width * 0.052);
+        });
+      ctx.font = `700 ${Math.round(width * 0.03)}px Poppins, Segoe UI, sans-serif`;
+      ctx.fillStyle = '#ffd166';
+      ctx.fillText(scene.time || `Scene ${index + 1}`, width / 2, height * 0.24);
+      if (elapsed < scenes.length * sceneMs) requestAnimationFrame(draw);
+      else resolve();
+    };
+    requestAnimationFrame(draw);
+  });
+  recorder.stop();
+  await stopped;
+  stream.getTracks().forEach((track) => track.stop());
+  const blob = new Blob(chunks, { type: 'video/webm' });
+  if (!blob.size) throw new Error('The video came back empty.');
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  const name = String(content.title || 'birthday-reel')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  anchor.href = url;
+  anchor.download = `${name || 'birthday-reel'}.webm`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1200);
+  toast('Party reel downloaded.');
+}
+
+
 async function downloadSongWav(content) {
   const OfflineContext = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!OfflineContext) {
@@ -2283,6 +2454,121 @@ function renderPlan(tenant, siteUrl) {
       .join('');
   }
   syncPlanRequestFields();
+  loadAddons().catch(() => {});
+}
+
+function addonKindLabel(kind) {
+  return (
+    {
+      days: 'extra days',
+      ai_tokens: 'AI tokens',
+      ai_requests: 'AI daily requests',
+      ai_images: 'AI picture credits',
+      ai_element: 'AI Element access',
+    }[kind] || kind
+  );
+}
+
+async function loadAddons() {
+  const list = $('addon-list');
+  if (!list) return;
+  setText($('addon-error'), '');
+  try {
+    const data = await api.dashboard.getAddons();
+    const rows = Array.isArray(data.addons) ? data.addons : [];
+    const credits = data.credits || {};
+    const creditLine =
+      credits.tokens || credits.requests || credits.images
+        ? `<div class="alert blue">Active top-up credits: ${Number(credits.tokens) || 0} tokens · ${
+            Number(credits.requests) || 0
+          } requests · ${Number(credits.images) || 0} pictures.</div>`
+        : '';
+    list.innerHTML =
+      creditLine +
+      (rows.length
+        ? rows
+            .map(
+              (addon) => `<div class="theme-card-body" style="border:1px solid var(--line);border-radius:14px;padding:0.8rem 0.9rem;background:var(--card)">
+                <div class="flex flex-wrap" style="gap:8px;align-items:center;justify-content:space-between">
+                  <div>
+                    <strong>${esc(addon.name)}</strong>
+                    <div class="small muted">${esc(addon.description || '')}</div>
+                    <div class="small">${esc(addonKindLabel(addon.kind))} · ${Number(addon.amount) || 0}${
+                      addon.price > 0 ? ` · ₹${Number(addon.price).toLocaleString('en-IN')}` : ' · Free'
+                    }</div>
+                  </div>
+                  <button class="btn btn-primary btn-small" type="button" data-addon-buy="${esc(addon.id)}">${
+                    addon.price > 0 ? 'Buy top-up' : 'Add top-up'
+                  }</button>
+                </div>
+              </div>`
+            )
+            .join('')
+        : '<p class="muted small" style="margin:0">No top-ups are available on this plan right now.</p>');
+  } catch (err) {
+    if (handleAuthError(err)) return;
+    list.innerHTML = '<p class="muted small" style="margin:0">Top-ups could not be loaded.</p>';
+  }
+}
+
+async function buyAddon(id, button) {
+  setText($('addon-error'), '');
+  setText($('addon-result'), '');
+  setBusy(button, true, 'Starting…');
+  try {
+    const result = await api.dashboard.purchaseAddon(id);
+    if (result.paymentRequired) {
+      if (result.checkoutUrl) window.open(result.checkoutUrl, '_blank', 'noopener');
+      setText(
+        $('addon-result'),
+        result.checkoutUrl
+          ? `Complete the payment in the new tab, then press “Check payment” below.`
+          : result.message || 'Complete the payment, then check it again.'
+      );
+      const list = $('addon-list');
+      if (list && result.orderId) {
+        list.insertAdjacentHTML(
+          'beforeend',
+          `<div class="form-actions"><button class="btn btn-quiet btn-small" type="button" data-addon-confirm="${esc(
+            result.orderId
+          )}">Check payment</button></div>`
+        );
+      }
+      return;
+    }
+    setText($('addon-result'), result.message || 'Top-up added.');
+    toast('Top-up added.', 'success');
+    await loadAddons();
+    await loadAiElements(true).catch(() => {});
+  } catch (err) {
+    if (!handleAuthError(err)) {
+      setText($('addon-error'), friendlyError(err, 'Could not start that top-up.'));
+    }
+  } finally {
+    setBusy(button, false);
+  }
+}
+
+async function confirmAddon(orderId, button) {
+  setText($('addon-error'), '');
+  setBusy(button, true, 'Checking…');
+  try {
+    const result = await api.dashboard.confirmAddon(orderId);
+    if (result.pending) {
+      setText($('addon-result'), result.message || 'The payment has not reached us yet.');
+      return;
+    }
+    setText($('addon-result'), result.message || 'Top-up active.');
+    toast('Top-up active.', 'success');
+    await loadAddons();
+    await loadAiElements(true).catch(() => {});
+  } catch (err) {
+    if (!handleAuthError(err)) {
+      setText($('addon-error'), friendlyError(err, 'Could not check that payment.'));
+    }
+  } finally {
+    setBusy(button, false);
+  }
 }
 
 function syncPlanRequestFields() {
@@ -2911,6 +3197,15 @@ function wireEvents() {
   $('guest-form').addEventListener('submit', addGuest);
   $('plan-request-form')?.addEventListener('submit', submitPlanRequest);
   $('plan-request-type')?.addEventListener('change', syncPlanRequestFields);
+  $('addon-list')?.addEventListener('click', (event) => {
+    const buy = event.target.closest('[data-addon-buy]');
+    if (buy) {
+      buyAddon(buy.dataset.addonBuy, buy);
+      return;
+    }
+    const confirm = event.target.closest('[data-addon-confirm]');
+    if (confirm) confirmAddon(confirm.dataset.addonConfirm, confirm);
+  });
   $('partners-refresh').addEventListener('click', loadPartners);
   $('partner-rows').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-revoke-partner]');
@@ -2977,6 +3272,15 @@ function wireEvents() {
       const result = state.elements.result;
       if (result && result.content) {
         downloadSongWav(result.content).catch(() => toast('Could not render the song file.', 'error'));
+      }
+      return;
+    }
+    if (event.target.closest('[data-ai-download-video]')) {
+      const result = state.elements.result;
+      if (result && result.content) {
+        downloadStoryboardVideo(result.content).catch((err) =>
+          toast(err.message || 'Could not render the video.', 'error')
+        );
       }
       return;
     }

@@ -1,7 +1,13 @@
 # AI Elements
 
+> New in this build: the catalogue has **11 built-in elements**. `image` (AI
+> Image Card) and `video` (AI Party Reel) sit beside the original text elements.
+> Super Admin can add, edit or disable elements, set per-plan token/request/image
+> budgets, sell top-ups, and attach a locked backdrop video to a theme.
+
+
 AI Elements is the parent-facing AI suite. It replaces the single “AI Themes”
-feature with nine plan-aware capabilities that share one provider, one price
+feature with eleven plan-aware capabilities that share one provider, one price
 model and one safety layer.
 
 ## Catalogue and plan defaults
@@ -45,7 +51,7 @@ back to the old `aiTheme` / `premiumThemes` ladder.
 
 The dashboard tab formerly labelled **Theme** is now **AI Elements**.
 
-- Nine cards show whether each element is included, how many remain today, or
+- Cards show whether each element is included, how many remain today, or
   which plan unlocks it. Locked cards stay visible as upgrade prompts.
 - Selecting an included card opens an inline workspace with a prompt and
   element-specific fields from the server catalogue.
@@ -78,11 +84,14 @@ returns deterministic demo content (`mock: true`) so every card is testable.
 - `POST /api/dashboard/ai-elements/:elementId/generate` — `{prompt?, options?}`.
 - Generated records use the `aiElements` collection and include the tenant,
   element id, normalized content, provider/model, mock flag and timestamps.
-- Limits: 40 generations per tenant per 24 hours plus a per-element cap
-  (`dailyLimit` in the catalogue). Themes keep their existing 5/day moderation
-  flow.
+- Limits are plan-driven: `plans[].aiTokens`, `plans[].aiDailyRequests` and
+  `plans[].aiImageCredits`, plus each element's own `dailyLimit`. A tenant with a
+  zero token cap is uncapped on tokens; requests and image credits still apply.
 - The master switch is `config/platform.ai.enabled`; providers and keys are the
-  same settings used by AI Themes.
+  same settings used by AI Themes. `activeProvider` is text, while
+  `activeImageProvider` powers images (OpenAI, Google Imagen or Stability AI).
+- `generated/ai/*` stores image outputs under the public runtime folder. It is
+  ignored by git.
 
 ## Files
 
@@ -95,4 +104,29 @@ returns deterministic demo content (`mock: true`) so every card is testable.
 | `lib/super/commercial.js` | Plan CRUD accepts `aiElements`; plan views expose flags. |
 | `public/dashboard.html` / `public/js/dashboard.js` | AI Elements hub, workspace, cutout canvas, previews and actions. |
 | `public/super/dashboard.js` | Per-plan AI Element toggles and AI count badge. |
-| `scripts/test-ai-elements.js` | In-process route smoke (catalogue, entitlement locks, mock generation, background CSS, 404). Run with `npm run test:ai-elements`. |
+| `scripts/test-ai-elements.js` | In-process route smoke (catalogue, image asset, entitlement locks, mock generation, background CSS, 404). Run with `npm run test:ai-elements`. |
+| `scripts/test-addons.js` | Throwaway-server end-to-end smoke for add-on purchases, plan budgets, plan-level Party HQ access and locked theme video/appearance. Run with `npm run test:addons`. |
+
+## Super Admin controls added in this build
+
+- `GET/POST/PUT/DELETE /api/super/ai-elements` — view usage and add, edit,
+  disable, restore or delete AI Elements. Definitions live in
+  `config/platform.aiElements.definitions`; deleted built-ins are listed in
+  `deleted` so they can be restored.
+- `GET /api/super/ai-elements` also returns requests, token estimates, image
+  counts and per-site usage.
+- Plans carry `aiTokens`, `aiDailyRequests`, `aiImageCredits` and the Party HQ
+  access map `adminPanels`. The map uses the same section/element keys as
+  **Admin panels**; resolution is platform default → plan → site override.
+- `GET/POST/PUT/DELETE /api/super/addons` — top-up products. Kinds are `days`,
+  `ai_tokens`, `ai_requests`, `ai_images` and `ai_element`.
+- Parent endpoints: `GET /api/dashboard/addons`,
+  `POST /api/dashboard/addons/:id/purchase` and
+  `POST /api/dashboard/addon-purchases/:orderId/confirm`. Mock payments grant
+  credits immediately; Cashfree orders grant on confirmation.
+- Theme metadata now stores `backgroundVideo`, `backgroundVideoEnabled`,
+  `backgroundVideoOverlay`, `backgroundVideoFit`, `lockAppearance` and an
+  `appearance` object. `POST /api/super/themes/:slug/video` accepts a raw
+  mp4/webm upload (25 MB) and returns a `/generated/theme-video/...` URL for the
+  editor. A locked theme rejects parent writes to `theme`, `background` and
+  `music` while content, photos, guests and wording stay editable.

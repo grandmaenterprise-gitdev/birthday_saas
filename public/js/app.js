@@ -816,21 +816,43 @@ function closeMedia() {
  * fonts never stacks up requests.
  */
 function applyTheme(theme) {
-  const settings = { ...THEME_DEFAULTS, ...(theme && typeof theme === 'object' ? theme : {}) };
   const root = document.documentElement;
+  const policy =
+    window.__THEME_META__ && window.__THEME_META__.appearance
+      ? window.__THEME_META__.appearance
+      : null;
+  const policyTheme = {};
+  if (policy) {
+    ['headingFont', 'bodyFont', 'accentColor', 'accentAltColor', 'paperColor', 'motion'].forEach((key) => {
+      if (policy[key]) policyTheme[key] = policy[key];
+    });
+  }
+  const hostTheme = theme && typeof theme === 'object' ? theme : {};
+  const explicit = { ...hostTheme, ...policyTheme };
+  const settings = { ...THEME_DEFAULTS, ...explicit };
 
   // A preset theme (public/themes/<id>.css) already supplies the fonts and
   // palette through :root. Only write per-tenant overrides when the host has
-  // actually changed something in the admin's "Fonts & colours" panel;
-  // inline styles would otherwise override every preset with the old defaults.
-  const explicit = theme && typeof theme === 'object' ? theme : {};
-  const customised = Object.keys(THEME_DEFAULTS).some(
-    (key) => Object.prototype.hasOwnProperty.call(explicit, key) && explicit[key] !== THEME_DEFAULTS[key]
+  // actually changed something in the admin's "Fonts & colours" panel or the
+  // Super Admin attached appearance overrides to the theme. Comparing with the
+  // stored host theme keeps a one-colour policy from resetting every other
+  // font and colour the preset stylesheet supplies.
+  const hostCustomised = Object.keys(THEME_DEFAULTS).some(
+    (key) => Object.prototype.hasOwnProperty.call(hostTheme, key) && hostTheme[key] !== THEME_DEFAULTS[key]
+  );
+  const policyCustomised = Object.keys(THEME_DEFAULTS).some(
+    (key) => Object.prototype.hasOwnProperty.call(policyTheme, key) && policyTheme[key] !== THEME_DEFAULTS[key]
   );
   const hasPreset = Boolean(TENANT && TENANT.theme);
 
-  if (!hasPreset || customised) {
-    Object.entries(themeVars(settings)).forEach(([name, value]) => {
+  root.dataset.motion = ['full', 'subtle', 'off'].includes(settings.motion) ? settings.motion : 'full';
+  if (!hasPreset || hostCustomised || policyCustomised) {
+    const vars = themeVars(settings);
+    const baseVars = themeVars({ ...THEME_DEFAULTS, ...hostTheme });
+    Object.entries(vars).forEach(([name, value]) => {
+      // With a preset, inline only the values this site or the policy actually
+      // changed; the stylesheet owns the rest of the palette.
+      if (hasPreset && value === baseVars[name]) return;
       if (value !== undefined && value !== null && value !== '') root.style.setProperty(name, value);
     });
 
@@ -1418,9 +1440,24 @@ function applyBackground(bg) {
 
   const config = bg || {};
   const veil = $('.bg-veil', stage);
-  const items = (Array.isArray(config.items) ? config.items : []).filter((item) => item && (item.driveId || item.url));
+  const themeMeta = window.__THEME_META__ && typeof window.__THEME_META__ === 'object' ? window.__THEME_META__ : {};
+  const themeVideo = String(themeMeta.backgroundVideo || '').trim();
+  let items = (Array.isArray(config.items) ? config.items : []).filter(
+    (item) => item && (item.driveId || item.url)
+  );
+  let overlay = Number(config.overlay) || 0;
+  let fit = config.fit === 'contain' ? 'contain' : 'cover';
 
-  if (config.enabled === false || !items.length) {
+  // A theme backdrop video is the baseline look. A host's own background slides
+  // still take precedence, so unlocking the theme keeps the existing media.
+  if (!items.length && themeVideo) {
+    items = [{ url: themeVideo, kind: 'video', themeVideo: true }];
+    overlay = Number(themeMeta.backgroundVideoOverlay);
+    if (!Number.isFinite(overlay)) overlay = 0.35;
+    fit = themeMeta.backgroundVideoFit === 'contain' ? 'contain' : 'cover';
+  }
+
+  if ((config.enabled === false && !items.some((item) => item.themeVideo)) || !items.length) {
     stage.hidden = true;
     document.body.classList.remove('has-bg');
     return;
@@ -1428,15 +1465,14 @@ function applyBackground(bg) {
 
   stage.hidden = false;
   document.body.classList.add('has-bg');
-  stage.style.setProperty('--bg-veil', String(Math.min(0.9, Math.max(0, Number(config.overlay) || 0))));
-  stage.style.setProperty('--bg-fit', config.fit === 'contain' ? 'contain' : 'cover');
+  stage.style.setProperty('--bg-veil', String(Math.min(0.9, Math.max(0, overlay))));
+  stage.style.setProperty('--bg-fit', fit);
 
   state.bg.items = items;
   state.bg.index = 0;
 
   items.forEach((item, index) => {
     const layer = el('div', 'bg-layer');
-    const fit = config.fit === 'contain' ? 'contain' : 'cover';
     layer.style.setProperty('--bg-fit', fit);
 
     const videoSrc = backgroundVideoSrc(item);

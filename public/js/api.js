@@ -500,6 +500,21 @@ export const api = {
     setPublished: (published) => request('/api/dashboard/publish', { method: 'PUT', body: { published }, admin: true }),
     requestPlan: (request) =>
       request('/api/dashboard/plan-request', { method: 'POST', body: request, admin: true, timeout: 30000 }),
+    getAddons: () => request('/api/dashboard/addons', { admin: true }),
+    purchaseAddon: (id) =>
+      request(`/api/dashboard/addons/${encodeURIComponent(id)}/purchase`, {
+        method: 'POST',
+        body: {},
+        admin: true,
+        timeout: 60000,
+      }),
+    confirmAddon: (orderId) =>
+      request(`/api/dashboard/addon-purchases/${encodeURIComponent(orderId)}/confirm`, {
+        method: 'POST',
+        body: {},
+        admin: true,
+        timeout: 60000,
+      }),
     getPartners: () => request('/api/dashboard/partners', { admin: true }),
     revokePartner: (partnerId) =>
       request(`/api/dashboard/partners/${encodeURIComponent(partnerId)}`, { method: 'DELETE', admin: true }),

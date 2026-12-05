@@ -265,6 +265,9 @@ const DEFAULT_THEME = {
   accentAltColor: '#7a5af8',
   accentThirdColor: '#0f9d8f',
   paperColor: '#fff7fb',
+  // The parent can calm the theme down without choosing a different theme.
+  // `full` keeps every animation, `subtle` shortens it and `off` disables motion.
+  motion: 'full',
 };
 
 /**
@@ -4098,6 +4101,9 @@ function sanitizeTheme(rawTheme, storedTheme) {
     accentAltColor: colour('accentAltColor'),
     accentThirdColor: colour('accentThirdColor'),
     paperColor: colour('paperColor'),
+    motion: ['full', 'subtle', 'off'].includes(String(pick('motion') || '').toLowerCase())
+      ? String(pick('motion')).toLowerCase()
+      : DEFAULT_THEME.motion,
   };
 }
 
@@ -4583,6 +4589,10 @@ app.get(
       config,
       panels: access.panels,
       panelItems: access.items,
+      // The selected theme can freeze its look. The Party HQ page uses this to
+      // explain why the appearance controls are read-only; the POST below
+      // enforces the same rule even if someone calls the API directly.
+      themePolicy: await themePolicyFor(req.tenant),
       meta: { store: store.mode, kids: KID_IDS },
     });
   })
@@ -4603,8 +4613,18 @@ app.post(
   '/api/admin/config',
   requireAdmin,
   asyncHandler(async (req, res) => {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    if (body.theme !== undefined || body.background !== undefined || body.music !== undefined) {
+      const policy = await themePolicyFor(req.tenant);
+      if (policy.lockAppearance) {
+        throw new HttpError(
+          403,
+          `The ${policy.name || 'selected'} theme locks its look. Choose another theme or ask the platform team to unlock it.`
+        );
+      }
+    }
     const stored = await store.get(C.config, 'main');
-    const config = sanitizeConfig(req.body, stored);
+    const config = sanitizeConfig(body, stored);
     await store.set(C.config, 'main', config);
     await logEvent('admin', 'Invitation content updated');
     // Send the expanded view back so the dashboard shows what the folders contain.
@@ -6466,6 +6486,279 @@ app.post(
       reference: id,
       ticket: { id, status: ticket.status, createdAt: ticket.createdAt },
       message: `Request sent to Little Munchkins (reference ${id}). The team will confirm the plan and amount with you.`,
+    });
+  })
+);
+
+/**
+ * Top-up purchases. An add-on grants extra days, AI tokens, requests, picture
+ * credits or individual AI Elements to one site. The mock payment provider
+ * applies the grant immediately so local demos never need a card.
+ */
+const ADDON_KIND_LABELS = {
+  days: 'extra days',
+  ai_tokens: 'AI tokens',
+  ai_requests: 'AI requests',
+  ai_images: 'AI picture credits',
+  ai_element: 'AI Elements',
+};
+
+async function availableAddonsFor(tenant) {
+  const config = await platform.get(true);
+  const planId = shortText(tenant && tenant.planId, 60).toLowerCase();
+  return (config.addons || []).filter(
+    (addon) =>
+      addon &&
+      addon.active !== false &&
+      (!Array.isArray(addon.planIds) || !addon.planIds.length || addon.planIds.includes(planId))
+  );
+}
+
+async function grantAddon(tenant, addon, source = 'purchase') {
+  const now = new Date();
+  const storedExpiry = tenant.expiryDate ? new Date(tenant.expiryDate) : null;
+  const hasLiveExpiry = Boolean(
+    storedExpiry && Number.isFinite(storedExpiry.getTime()) && storedExpiry.getTime() > now.getTime()
+  );
+  const baseExpiry = hasLiveExpiry ? new Date(storedExpiry.getTime()) : new Date(now.getTime());
+  const expiry = new Date(baseExpiry.getTime());
+  if (addon.kind === 'days') expiry.setDate(expiry.getDate() + Math.max(1, Number(addon.amount) || 30));
+  // Credits follow the site expiry when one exists. A legacy site with no
+  // expiry keeps that shape; its top-up credits simply last a year.
+  const creditExpiry = hasLiveExpiry
+    ? new Date(baseExpiry.getTime())
+    : new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
+
+  const currentCredits =
+    tenant.aiCredits && typeof tenant.aiCredits === 'object' ? { ...tenant.aiCredits } : {};
+  const credits = {
+    ...currentCredits,
+    tokens: Math.max(0, Number(currentCredits.tokens) || 0),
+    requests: Math.max(0, Number(currentCredits.requests) || 0),
+    images: Math.max(0, Number(currentCredits.images) || 0),
+    expiresAt: creditExpiry.toISOString(),
+  };
+  if (addon.kind === 'ai_tokens') credits.tokens += Math.max(1, Number(addon.amount) || 0);
+  if (addon.kind === 'ai_requests') credits.requests += Math.max(1, Number(addon.amount) || 0);
+  if (addon.kind === 'ai_images') credits.images += Math.max(1, Number(addon.amount) || 0);
+
+  const aiElements =
+    tenant.aiElements && typeof tenant.aiElements === 'object' ? { ...tenant.aiElements } : {};
+  if (addon.kind === 'ai_element') {
+    (addon.elementIds || []).forEach((id) => {
+      if (id) aiElements[id] = true;
+    });
+  }
+  const updated = await saveTenantDocument(tenant, {
+    ...(addon.kind === 'days' ? { expiryDate: expiry.toISOString() } : {}),
+    aiCredits: credits,
+    ...(Object.keys(aiElements).length ? { aiElements } : {}),
+    lastAddonPurchase: {
+      id: addon.id,
+      name: addon.name,
+      kind: addon.kind,
+      amount: Number(addon.amount) || 0,
+      source,
+      grantedAt: nowIso(),
+    },
+  });
+  await baseStore.set('addonPurchases', `${tenant.slug}_${addon.id}_${Date.now()}`, {
+    id: `${tenant.slug}_${addon.id}_${Date.now()}`,
+    tenantSlug: tenant.slug,
+    addonId: addon.id,
+    addonName: addon.name,
+    kind: addon.kind,
+    amount: Number(addon.amount) || 0,
+    price: Number(addon.price) || 0,
+    source,
+    createdAt: nowIso(),
+  });
+  await logEvent('admin', `Applied add-on ${addon.id} (${ADDON_KIND_LABELS[addon.kind] || addon.kind}) to ${tenant.slug}`, {
+    addonId: addon.id,
+    source,
+  });
+  return updated;
+}
+
+app.get(
+  '/api/dashboard/addons',
+  requireTenantOwnership,
+  asyncHandler(async (req, res) => {
+    const tenant = req.tenant;
+    const addons = await availableAddonsFor(tenant);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      addons: addons.map((addon) => ({
+        id: addon.id,
+        name: addon.name,
+        description: addon.description,
+        kind: addon.kind,
+        amount: addon.amount,
+        price: Number(addon.price) || 0,
+        currency: addon.currency || 'INR',
+        elementIds: addon.elementIds || [],
+      })),
+      credits: tenant.aiCredits || {},
+      planId: tenant.planId || '',
+    });
+  })
+);
+
+app.post(
+  '/api/dashboard/addons/:id/purchase',
+  requireTenantOwnership,
+  asyncHandler(async (req, res) => {
+    const tenant = req.tenant;
+    const addons = await availableAddonsFor(tenant);
+    const addon = addons.find((row) => row.id === cleanSlug(req.params.id));
+    if (!addon) throw new HttpError(404, 'That top-up is not available on your plan.');
+    if (!(Number(addon.price) > 0)) {
+      const updated = await grantAddon(tenant, addon, 'free_topup');
+      return res.status(201).json({
+        ok: true,
+        granted: true,
+        addon: { id: addon.id, name: addon.name },
+        credits: updated.aiCredits || {},
+        expiryDate: updated.expiryDate || null,
+      });
+    }
+
+    let provider;
+    try {
+      provider = paymentProviderFor();
+    } catch (err) {
+      throw new HttpError(503, `Top-ups need a payment gateway: ${err.message}`);
+    }
+    if (!provider) throw new HttpError(503, 'The payment gateway is unavailable.');
+    const orderId = `addon_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`;
+    const parent = tenant.parent || tenant.owner || tenant.contact || {};
+    const customer = {
+      name: shortText(parent.name, 120) || shortText(tenant.child && tenant.child.name, 120) || '',
+      email: shortText(parent.email, 160) || shortText(tenant.email, 160) || '',
+      phone: shortText(parent.phone, 20) || shortText(tenant.phone, 20) || '',
+    };
+    const base = publicBaseUrl(req);
+    let order;
+    try {
+      order = await provider.createOrder({
+        orderId,
+        amount: Number(addon.price) || 0,
+        currency: addon.currency || 'INR',
+        customer,
+        notes: { kind: 'addon', addonId: addon.id, tenantSlug: tenant.slug },
+        returnUrl: `${base}/admin#plan`,
+        notifyUrl: `${base}/api/checkout/webhook`,
+      });
+    } catch (err) {
+      throw new HttpError(err.status || 502, `Could not start the top-up payment: ${err.message}`);
+    }
+    const paid = Boolean(order.mock);
+    const now = nowIso();
+    const payment = {
+      id: orderId,
+      orderId,
+      kind: 'addon',
+      tenantId: tenant.id || tenant.slug,
+      tenantSlug: tenant.slug,
+      addonId: addon.id,
+      addonName: addon.name,
+      amount: Number(addon.price) || 0,
+      currency: addon.currency || 'INR',
+      status: paid ? 'paid' : 'created',
+      provider: paid ? 'mock' : 'cashfree',
+      paymentSessionId: shortText(order.paymentSessionId, 200),
+      checkoutUrl: shortText(order.checkoutUrl, 500),
+      customer,
+      createdAt: now,
+      paidAt: paid ? now : null,
+      updatedAt: now,
+    };
+    await baseStore.set('payments', orderId, payment);
+    if (!paid) {
+      return res.json({
+        ok: true,
+        paymentRequired: true,
+        orderId,
+        amount: payment.amount,
+        checkoutUrl: payment.checkoutUrl,
+        paymentSessionId: payment.paymentSessionId,
+        addon: { id: addon.id, name: addon.name },
+        message: 'Complete the payment to add this top-up.',
+      });
+    }
+    const updated = await grantAddon(tenant, addon, 'purchase');
+    await baseStore.update('payments', orderId, { fulfilledAt: nowIso(), updatedAt: nowIso() });
+    res.status(201).json({
+      ok: true,
+      granted: true,
+      orderId,
+      addon: { id: addon.id, name: addon.name },
+      credits: updated.aiCredits || {},
+      expiryDate: updated.expiryDate || null,
+      message: `${addon.name} added to your site.`,
+    });
+  })
+);
+
+app.post(
+  '/api/dashboard/addon-purchases/:orderId/confirm',
+  requireTenantOwnership,
+  asyncHandler(async (req, res) => {
+    const tenant = req.tenant;
+    const orderId = shortText(req.params.orderId, 80);
+    const payment = await baseStore.get('payments', orderId);
+    if (!payment || payment.kind !== 'addon' || shortText(payment.tenantSlug, 80) !== tenant.slug) {
+      throw new HttpError(404, 'Unknown top-up payment.');
+    }
+    if (payment.fulfilledAt) {
+      return res.json({ ok: true, granted: true, message: 'This top-up is already active.' });
+    }
+    let paid = payment.status === 'paid';
+    if (!paid) {
+      let provider;
+      try {
+        provider = paymentProviderFor();
+      } catch (err) {
+        throw new HttpError(503, `The payment gateway is unavailable: ${err.message}`);
+      }
+      if (provider && provider.usingMock) paid = true;
+      else {
+        let state;
+        try {
+          state = await provider.fetchOrder(orderId);
+        } catch (err) {
+          throw new HttpError(502, `Could not check the payment: ${err.message}`);
+        }
+        const status = shortText(state && state.status, 40).toUpperCase();
+        paid = ['PAID', 'SUCCESS', 'COMPLETED', 'CAPTURED'].includes(status);
+      }
+    }
+    if (!paid) {
+      return res.json({
+        ok: true,
+        pending: true,
+        orderId,
+        checkoutUrl: payment.checkoutUrl || '',
+        message: 'The payment has not reached us yet. Finish the checkout and try again.',
+      });
+    }
+    const config = await platform.get(true);
+    const addon = (config.addons || []).find((row) => row.id === payment.addonId);
+    if (!addon) throw new HttpError(410, 'This top-up is no longer available.');
+    const updated = await grantAddon(tenant, addon, 'purchase');
+    await baseStore.update('payments', orderId, {
+      status: 'paid',
+      paidAt: payment.paidAt || nowIso(),
+      fulfilledAt: nowIso(),
+      updatedAt: nowIso(),
+    });
+    res.json({
+      ok: true,
+      granted: true,
+      addon: { id: addon.id, name: addon.name },
+      credits: updated.aiCredits || {},
+      expiryDate: updated.expiryDate || null,
     });
   })
 );
@@ -8887,6 +9180,19 @@ app.get(
           trial: Boolean(plan.trial),
           features: plan.features,
         })),
+      addons: (config.addons || [])
+        .filter((addon) => addon.active !== false)
+        .map((addon) => ({
+          id: addon.id,
+          name: addon.name,
+          description: addon.description || '',
+          kind: addon.kind,
+          amount: Number(addon.amount) || 0,
+          price: Number(addon.price) || 0,
+          currency: addon.currency || config.tax.currency,
+          planIds: Array.isArray(addon.planIds) ? addon.planIds : [],
+          elementIds: Array.isArray(addon.elementIds) ? addon.elementIds : [],
+        })),
       trial: config.trial,
       currency: config.tax.currency,
       currencySymbol: config.tax.currencySymbol,
@@ -9497,6 +9803,7 @@ async function tenantPageHtml(file, tenant, pageMedia, themeOverride = '', pageO
   // legacy demo, or a draft being previewed) keeps the buttons on.
   const pagePlan = tenant.planId ? await platform.plan(tenant.planId) : null;
   const addToCalendar = pagePlan ? pagePlan.addToCalendar !== false : true;
+  const themePolicy = await themePolicyFor(tenant, pageThemeId);
 
   const publicTenant = {
     slug: tenant.slug,
@@ -9546,6 +9853,17 @@ async function tenantPageHtml(file, tenant, pageMedia, themeOverride = '', pageO
           `<script>window.__TENANT_INTRO_VIDEO__ = ${inlineJson(
             (pageMedia && pageMedia.introVideo) || ''
           )};</script>`,
+          `<script>window.__THEME_META__ = ${inlineJson({
+            id: themePolicy.id,
+            name: themePolicy.name,
+            backgroundVideo:
+              themePolicy.backgroundVideoEnabled && themePolicy.backgroundVideo
+                ? themePolicy.backgroundVideo
+                : '',
+            backgroundVideoOverlay: themePolicy.backgroundVideoOverlay,
+            backgroundVideoFit: themePolicy.backgroundVideoFit,
+            appearance: themePolicy.appearance || null,
+          })};</script>`,
           pageMedia && pageMedia.warning
             ? `<script>window.__TENANT_MEDIA_WARNING__ = ${inlineJson(pageMedia.warning)};</script>`
             : '',
@@ -10063,24 +10381,99 @@ async function readAdminPanelDoc() {
  * platform default says off, and each element inside it resolves the same way
  * (`overrides[slug].items['section.item']` > `sections[section].items[item]`).
  */
-function resolveAdminPanelAccess(doc, slug) {
+function resolveAdminPanelAccess(doc, slug, planAccess) {
   const panels = {};
   const items = {};
   const id = cleanSlug(slug);
   const override = (id && doc.overrides[id]) || {};
   const overrideItems = override.items && typeof override.items === 'object' ? override.items : {};
+  // A plan is the middle layer: platform default -> plan -> this site's override.
+  const plan = planAccess && typeof planAccess === 'object' ? planAccess : {};
+  const planSections = plan.sections && typeof plan.sections === 'object' ? plan.sections : plan;
+  const planItems = plan.items && typeof plan.items === 'object' ? plan.items : {};
   for (const def of ADMIN_PANEL_SECTIONS) {
-    panels[def.id] = override[def.id] !== undefined ? override[def.id] : doc.sections[def.id].enabled;
+    const planSection = typeof planSections[def.id] === 'boolean' ? planSections[def.id] : undefined;
+    panels[def.id] =
+      override[def.id] !== undefined
+        ? override[def.id]
+        : planSection !== undefined
+          ? planSection
+          : doc.sections[def.id].enabled;
     for (const item of def.items) {
       const key = `${def.id}.${item.id}`;
-      items[key] = overrideItems[key] !== undefined ? overrideItems[key] : doc.sections[def.id].items[item.id];
+      const planItem = typeof planItems[key] === 'boolean' ? planItems[key] : undefined;
+      items[key] =
+        overrideItems[key] !== undefined
+          ? overrideItems[key]
+          : planItem !== undefined
+            ? planItem
+            : doc.sections[def.id].items[item.id];
     }
   }
   return { panels, items };
 }
 
 async function adminPanelAccessFor(slug) {
-  return resolveAdminPanelAccess(await readAdminPanelDoc(), slug);
+  const id = cleanSlug(slug);
+  let planAccess = null;
+  try {
+    const tenant = id ? await findTenantBySlug(id) : null;
+    const planId = shortText(tenant && tenant.planId, 60).toLowerCase();
+    const plan = planId ? await platform.plan(planId, true) : null;
+    planAccess = plan && plan.adminPanels ? plan.adminPanels : null;
+  } catch (err) {
+    console.warn(`[adminPanels] could not read the plan access for ${id} (${err.message})`);
+  }
+  return resolveAdminPanelAccess(await readAdminPanelDoc(), id, planAccess);
+}
+
+/**
+ * The look-and-feel policy attached to the tenant's selected theme. It is read
+ * by Party HQ (to disable the appearance forms) and by tenantPageHtml (to inject
+ * the theme's backdrop video). A missing or malformed record means "editable".
+ */
+async function themePolicyFor(tenant, overrideId = '') {
+  const id = shortText(overrideId, 80).toLowerCase() || tenantThemeId(tenant);
+  const fallback = {
+    id,
+    name: id.replace(/-/g, ' '),
+    lockAppearance: false,
+    backgroundVideo: '',
+    backgroundVideoEnabled: false,
+    backgroundVideoOverlay: 0.35,
+    backgroundVideoFit: 'cover',
+    appearance: null,
+  };
+  try {
+    const config = await platform.get(false);
+    const row = config && config.themes && config.themes[id] && typeof config.themes[id] === 'object'
+      ? config.themes[id]
+      : null;
+    if (!row) return fallback;
+    const validUrl = (value) => {
+      const raw = shortText(value, 800);
+      if (!raw) return '';
+      return /^https?:\/\/[^\s"'<>]+$/i.test(raw) || /^\/(?:uploads|themes|assets|generated)\/[^\s"'<>]+$/i.test(raw)
+        ? raw
+        : '';
+    };
+    return {
+      id,
+      name: shortText(row.name, 80) || fallback.name,
+      lockAppearance: row.lockAppearance === true,
+      backgroundVideo: validUrl(row.backgroundVideo),
+      backgroundVideoEnabled: row.backgroundVideoEnabled === true,
+      backgroundVideoOverlay: Number.isFinite(Number(row.backgroundVideoOverlay))
+        ? Math.min(0.9, Math.max(0, Number(row.backgroundVideoOverlay)))
+        : 0.35,
+      backgroundVideoFit: row.backgroundVideoFit === 'contain' ? 'contain' : 'cover',
+      appearance:
+        row.appearance && typeof row.appearance === 'object' ? row.appearance : null,
+    };
+  } catch (err) {
+    console.warn(`[themePolicy] could not read ${id} (${err.message})`);
+    return fallback;
+  }
 }
 
 /** The site whose Party HQ is being served or edited by this request. */

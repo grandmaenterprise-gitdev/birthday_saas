@@ -303,6 +303,7 @@ export const THEME_DEFAULTS = {
   accentAltColor: '#7a5af8',
   accentThirdColor: '#0f9d8f',
   paperColor: '#fff7fb',
+  motion: 'full',
 };
 
 export const DEFAULT_CONFIG = {

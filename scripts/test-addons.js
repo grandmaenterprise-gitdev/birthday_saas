@@ -1,0 +1,583 @@
+#!/usr/bin/env node
+'use strict';
+
+/**
+ * End-to-end smoke for the top-up catalogue and the plan-level controls added
+ * alongside it. Boots a throwaway server with a local JSON store, so no real
+ * Cashfree, Drive or AI keys are used.
+ *
+ *   node scripts/test-addons.js
+ *
+ * Covers:
+ *   - GET /api/dashboard/addons hides add-ons aimed at another plan.
+ *   - Free and mock-paid purchases grant days, AI tokens, requests, pictures
+ *     and individual AI Elements.
+ *   - Confirming a paid order is idempotent.
+ *   - A plan's adminPanels and AI budgets reach Party HQ.
+ *   - A theme's background video, appearance and lock reach the invitation and
+ *     reject parent appearance writes.
+ */
+
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const { normalizePlanList } = require('../lib/platform');
+
+const PORT = Number(process.env.ADDON_TEST_PORT) || 4019;
+const BASE = `http://127.0.0.1:${PORT}`;
+const ROOT = path.join(__dirname, '..');
+const TMP_DIR = path.join(ROOT, '.data', `addons-${process.pid}`);
+const STORE_FILE = path.join(TMP_DIR, 'store.json');
+const ADMIN_PASSWORD = 'Addon-Test-Pass!';
+const SUPER_EMAIL = 'addons-super@example.com';
+const SUPER_PASSWORD = 'Addon-Super-Pass!';
+const THEME_ID = 'little-star';
+const VIDEO_URL = 'https://cdn.example.com/themes/party-loop.mp4';
+
+let passed = 0;
+const failures = [];
+function check(label, ok, detail = '') {
+  if (ok) {
+    passed += 1;
+    console.log(`ok   ${label}${detail ? ` - ${detail}` : ''}`);
+  } else {
+    failures.push(label);
+    console.log(`FAIL ${label}${detail ? ` - ${detail}` : ''}`);
+  }
+}
+
+async function call(urlPath, { method = 'GET', body, key, cookie, headers = {} } = {}) {
+  const requestHeaders = { accept: 'application/json', ...headers };
+  if (body !== undefined) requestHeaders['content-type'] = 'application/json';
+  if (key) requestHeaders['x-admin-key'] = key;
+  if (cookie) requestHeaders.cookie = cookie;
+  const response = await fetch(`${BASE}${urlPath}`, {
+    method,
+    headers: requestHeaders,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await response.text();
+  let json = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = null;
+  }
+  return { status: response.status, json, text, headers: response.headers };
+}
+
+async function rawPost(urlPath, buffer, contentType, cookie) {
+  const response = await fetch(`${BASE}${urlPath}`, {
+    method: 'POST',
+    headers: { 'content-type': contentType, ...(cookie ? { cookie } : {}) },
+    body: buffer,
+  });
+  const text = await response.text();
+  let json = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = null;
+  }
+  return { status: response.status, json, text };
+}
+
+async function waitForServer(child) {
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    if (child.exitCode !== null) throw new Error(`server exited with code ${child.exitCode}`);
+    try {
+      const response = await fetch(`${BASE}/health`);
+      if (response.ok) return;
+    } catch {
+      /* not listening yet */
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error('server did not become healthy');
+}
+
+function fixtureStore() {
+  const now = new Date().toISOString();
+  const future = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+  return {
+    collections: {
+      tenants: {
+        default: {
+          id: 'default',
+          slug: 'default',
+          ownerId: 'addon-test',
+          status: 'active',
+          published: true,
+          planId: 'starter',
+          planName: 'Starter',
+          theme: THEME_ID,
+          expiryDate: future,
+          parent: {
+            name: 'Addon Test Parent',
+            phone: '+919000000042',
+            email: 'addon-parent@example.com',
+          },
+          child: { name: 'Addon Test Child', birthday: '2026-12-20' },
+          createdAt: now,
+          updatedAt: now,
+        },
+      },
+      config: {
+        platform: {
+          plans: [
+            {
+              id: 'starter',
+              name: 'Starter',
+              price: 999,
+              currency: 'INR',
+              durationDays: 30,
+              maxGuests: 50,
+              mediaQuota: 20,
+              aiTokens: 25000,
+              aiDailyRequests: 20,
+              aiImageCredits: 4,
+              active: true,
+              premiumThemes: false,
+              aiElements: { invitation: true, image: true, video: false },
+              features: [],
+            },
+            {
+              id: 'grand',
+              name: 'Grand',
+              price: 6999,
+              currency: 'INR',
+              durationDays: 365,
+              maxGuests: 500,
+              mediaQuota: 250,
+              aiTokens: 600000,
+              aiDailyRequests: 120,
+              aiImageCredits: 75,
+              active: true,
+              premiumThemes: true,
+              aiElements: { invitation: true, image: true, video: true },
+              features: [],
+            },
+          ],
+          addons: [
+            {
+              id: 'free-days',
+              name: 'Five free days',
+              description: 'Test fixture.',
+              kind: 'days',
+              amount: 5,
+              price: 0,
+              currency: 'INR',
+              active: true,
+              planIds: [],
+              elementIds: [],
+            },
+            {
+              id: 'token-pack',
+              name: 'Token pack',
+              description: 'Test fixture.',
+              kind: 'ai_tokens',
+              amount: 1000,
+              price: 199,
+              currency: 'INR',
+              active: true,
+              planIds: [],
+              elementIds: [],
+            },
+            {
+              id: 'request-pack',
+              name: 'Request pack',
+              description: 'Test fixture.',
+              kind: 'ai_requests',
+              amount: 50,
+              price: 0,
+              currency: 'INR',
+              active: true,
+              planIds: [],
+              elementIds: [],
+            },
+            {
+              id: 'picture-pack',
+              name: 'Picture pack',
+              description: 'Test fixture.',
+              kind: 'ai_images',
+              amount: 20,
+              price: 249,
+              currency: 'INR',
+              active: true,
+              planIds: [],
+              elementIds: [],
+            },
+            {
+              id: 'reel-unlock',
+              name: 'Reel unlock',
+              description: 'Test fixture.',
+              kind: 'ai_element',
+              amount: 1,
+              price: 0,
+              currency: 'INR',
+              active: true,
+              planIds: [],
+              elementIds: ['video'],
+            },
+            {
+              id: 'grand-only',
+              name: 'Grand only pack',
+              description: 'Test fixture.',
+              kind: 'ai_tokens',
+              amount: 9999,
+              price: 0,
+              currency: 'INR',
+              active: true,
+              planIds: ['grand'],
+              elementIds: [],
+            },
+          ],
+          themes: {},
+          ai: {
+            enabled: true,
+            activeProvider: 'deepseek',
+            activeImageProvider: 'openai',
+            costToParent: 499,
+            providers: {},
+          },
+          createdAt: now,
+          updatedAt: now,
+        },
+        adminPanels: {
+          sections: {
+            guests: { enabled: true, items: { add: true, import: true, list: true, share: true } },
+          },
+          overrides: {},
+        },
+      },
+    },
+  };
+}
+
+async function run() {
+  const legacyPlan = normalizePlanList([
+    { id: 'classic', name: 'Classic', price: 1999, durationDays: 90, maxGuests: 100 },
+  ])[0];
+  check(
+    'legacy plans inherit their tier AI budgets',
+    legacyPlan.aiTokens === 80000 && legacyPlan.aiDailyRequests === 35 && legacyPlan.aiImageCredits === 10,
+    JSON.stringify({
+      tokens: legacyPlan.aiTokens,
+      requests: legacyPlan.aiDailyRequests,
+      images: legacyPlan.aiImageCredits,
+    })
+  );
+
+  fs.mkdirSync(TMP_DIR, { recursive: true });
+  fs.writeFileSync(STORE_FILE, JSON.stringify(fixtureStore(), null, 2));
+
+  const child = spawn(process.execPath, ['server.js'], {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      PORT: String(PORT),
+      PUBLIC_URL: BASE,
+      NODE_ENV: 'test',
+      SEED: 'false',
+      LOCAL_STORE_FILE: STORE_FILE,
+      JWT_SECRET: 'addon-test-jwt-secret',
+      ADMIN_PASSWORD,
+      SUPER_ADMIN_EMAIL: SUPER_EMAIL,
+      SUPER_ADMIN_PASSWORD: SUPER_PASSWORD,
+      CASHFREE_MOCK: 'true',
+      CASHFREE_CLIENT_ID: '',
+      CASHFREE_CLIENT_SECRET: '',
+      CASHFREE_WEBHOOK_SECRET: '',
+      RESEND_API_KEY: '',
+      DEV_OTP: '123456',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let serverLog = '';
+  let uploadedVideo = '';
+  child.stdout.on('data', (chunk) => (serverLog += chunk.toString()));
+  child.stderr.on('data', (chunk) => (serverLog += chunk.toString()));
+
+  try {
+    try {
+      await waitForServer(child);
+    } catch (err) {
+      console.log(serverLog);
+      throw err;
+    }
+
+    const login = await call('/api/admin/login', {
+      method: 'POST',
+      body: { password: ADMIN_PASSWORD },
+    });
+    const key = login.json?.key || '';
+    check('parent login', login.status === 200 && Boolean(key), String(login.status));
+
+    /* --------------------------- top-up catalogue --------------------------- */
+    const before = await call('/api/dashboard/tenant', { key });
+    const beforeExpiry = Date.parse(before.json?.tenant?.expiryDate || '');
+
+    const catalogue = await call('/api/dashboard/addons', { key });
+    const ids = (catalogue.json?.addons || []).map((row) => row.id);
+    check('add-on catalogue loads', catalogue.status === 200 && Array.isArray(ids), String(catalogue.status));
+    check(
+      'catalogue has every plan-agnostic top-up',
+      ['free-days', 'token-pack', 'request-pack', 'picture-pack', 'reel-unlock'].every((id) =>
+        ids.includes(id)
+      ),
+      ids.join(',')
+    );
+    check('catalogue hides another plan’s top-up', !ids.includes('grand-only'), ids.join(','));
+    const offPlan = await call('/api/dashboard/addons/grand-only/purchase', { method: 'POST', key });
+    check('another plan’s top-up cannot be bought', offPlan.status === 404, String(offPlan.status));
+
+    const freeDays = await call('/api/dashboard/addons/free-days/purchase', { method: 'POST', key });
+    check('free day top-up grants immediately', freeDays.status === 201 && freeDays.json?.granted === true, String(freeDays.status));
+    const afterDays = Date.parse(freeDays.json?.expiryDate || '');
+    check(
+      'day top-up extends the current expiry',
+      Number.isFinite(afterDays) && afterDays - beforeExpiry >= 5 * 24 * 60 * 60 * 1000 - 1000,
+      `${beforeExpiry} -> ${afterDays}`
+    );
+
+    const tokens = await call('/api/dashboard/addons/token-pack/purchase', { method: 'POST', key });
+    check(
+      'mock Cashfree token top-up is granted',
+      tokens.status === 201 && tokens.json?.granted === true && Number(tokens.json?.credits?.tokens) === 1000,
+      `${tokens.status} ${tokens.json?.error || ''}`
+    );
+
+    const requests = await call('/api/dashboard/addons/request-pack/purchase', { method: 'POST', key });
+    check(
+      'request top-up is granted',
+      requests.status === 201 && Number(requests.json?.credits?.requests) === 50,
+      `${requests.status} ${requests.json?.error || ''}`
+    );
+
+    const pictures = await call('/api/dashboard/addons/picture-pack/purchase', { method: 'POST', key });
+    check(
+      'picture top-up is granted',
+      pictures.status === 201 && Number(pictures.json?.credits?.images) === 20,
+      `${pictures.status} ${pictures.json?.error || ''}`
+    );
+
+    const element = await call('/api/dashboard/addons/reel-unlock/purchase', { method: 'POST', key });
+    check(
+      'AI Element top-up unlocks the element',
+      element.status === 201 && element.json?.granted === true,
+      `${element.status} ${element.json?.error || ''}`
+    );
+
+    const catalogueAfter = await call('/api/dashboard/addons', { key });
+    check(
+      'credits are visible in the catalogue response',
+      Number(catalogueAfter.json?.credits?.tokens) === 1000 &&
+        Number(catalogueAfter.json?.credits?.requests) === 50 &&
+        Number(catalogueAfter.json?.credits?.images) === 20,
+      JSON.stringify(catalogueAfter.json?.credits || {})
+    );
+
+    const unlocked = await call('/api/dashboard/ai-elements', { key });
+    check(
+      'unlocked AI Element is entitled',
+      (unlocked.json?.elements || []).find((row) => row.id === 'video')?.included === true,
+      JSON.stringify(unlocked.json?.elements?.find((row) => row.id === 'video') || {})
+    );
+
+    if (tokens.json?.orderId) {
+      const confirm = await call(`/api/dashboard/addon-purchases/${tokens.json.orderId}/confirm`, {
+        method: 'POST',
+        key,
+      });
+      check(
+        'confirming a fulfilled order is idempotent',
+        confirm.status === 200 && confirm.json?.granted === true && /already/i.test(confirm.json?.message || ''),
+        `${confirm.status} ${confirm.json?.message || confirm.json?.error || ''}`
+      );
+    }
+
+    /* ---------------------- plan budgets + Party HQ access ------------------ */
+    const superLogin = await call('/api/super/auth/login', {
+      method: 'POST',
+      body: { email: SUPER_EMAIL, password: SUPER_PASSWORD },
+    });
+    const cookie = String(superLogin.headers.get('set-cookie') || '').split(';')[0];
+    check('super admin login', superLogin.status === 200 && cookie.includes('='), String(superLogin.status));
+
+    const planUpdate = await call('/api/super/plans/starter', {
+      method: 'PUT',
+      cookie,
+      body: {
+        aiTokens: 33333,
+        aiDailyRequests: 7,
+        aiImageCredits: 3,
+        adminPanels: {
+          sections: { guests: false },
+          items: { 'guests.add': false },
+        },
+      },
+    });
+    check(
+      'plan AI budgets save',
+      planUpdate.status === 200 &&
+        planUpdate.json?.plan?.aiTokens === 33333 &&
+        planUpdate.json?.plan?.aiDailyRequests === 7 &&
+        planUpdate.json?.plan?.aiImageCredits === 3,
+      `${planUpdate.status} ${planUpdate.json?.error || ''}`
+    );
+    check(
+      'plan Party HQ overrides save',
+      planUpdate.json?.plan?.adminPanels?.sections?.guests === false &&
+        planUpdate.json?.plan?.adminPanels?.items?.['guests.add'] === false,
+      JSON.stringify(planUpdate.json?.plan?.adminPanels || {})
+    );
+
+    const adminConfig = await call('/api/admin/config', { key });
+    check(
+      'plan hides the Party HQ section',
+      adminConfig.json?.panels?.guests === false,
+      JSON.stringify(adminConfig.json?.panels || {})
+    );
+    check(
+      'plan hides the Party HQ element',
+      adminConfig.json?.panelItems?.['guests.add'] === false,
+      JSON.stringify(adminConfig.json?.panelItems || {})
+    );
+    check('other Party HQ sections stay visible', adminConfig.json?.panels?.rsvps === true, String(adminConfig.json?.panels?.rsvps));
+
+    const budget = await call('/api/dashboard/ai-elements', { key });
+    check(
+      'plan budgets reach the AI Elements hub',
+      budget.json?.plan?.aiTokens === 33333 &&
+        budget.json?.plan?.aiDailyRequests === 7 &&
+        budget.json?.plan?.aiImageCredits === 3,
+      JSON.stringify(budget.json?.plan || {})
+    );
+    check(
+      'top-up credits add to plan limits',
+      budget.json?.budget?.tokenLimit === 34333 &&
+        budget.json?.budget?.requestLimit === 57 &&
+        budget.json?.budget?.imageLimit === 23,
+      JSON.stringify(budget.json?.budget || {})
+    );
+
+    const adminPage = await call('/admin.html', { headers: { accept: 'text/html' } });
+    check(
+      'Party HQ page carries the plan panel map',
+      adminPage.status === 200 &&
+        adminPage.text.includes('"guests":false') &&
+        adminPage.text.includes('"guests.add":false'),
+      String(adminPage.status)
+    );
+
+    /* ------------------------ theme video + appearance --------------------- */
+    const themeUpdate = await call(`/api/super/themes/${THEME_ID}`, {
+      method: 'PUT',
+      cookie,
+      body: {
+        backgroundVideo: VIDEO_URL,
+        backgroundVideoEnabled: true,
+        backgroundVideoOverlay: 0.4,
+        backgroundVideoFit: 'contain',
+        lockAppearance: true,
+        appearance: { accentColor: '#123456', paperColor: '#fefefe', motion: 'subtle' },
+      },
+    });
+    check('theme video and lock save', themeUpdate.status === 200, `${themeUpdate.status} ${themeUpdate.json?.error || ''}`);
+
+    const themeDetail = await call(`/api/super/themes/${THEME_ID}`, { cookie });
+    check(
+      'theme detail returns the video policy',
+      themeDetail.json?.theme?.backgroundVideo === VIDEO_URL &&
+        themeDetail.json?.theme?.backgroundVideoEnabled === true &&
+        themeDetail.json?.theme?.backgroundVideoOverlay === 0.4 &&
+        themeDetail.json?.theme?.backgroundVideoFit === 'contain' &&
+        themeDetail.json?.theme?.lockAppearance === true,
+      JSON.stringify(themeDetail.json?.theme || {})
+    );
+
+    const fakeMp4 = Buffer.from([
+      0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0, 0, 2, 0,
+    ]);
+    const videoUpload = await rawPost(
+      `/api/super/themes/${THEME_ID}/video`,
+      fakeMp4,
+      'video/mp4',
+      cookie
+    );
+    uploadedVideo = videoUpload.json?.url || '';
+    check(
+      'theme video upload saves a public file',
+      videoUpload.status === 201 && uploadedVideo.startsWith('/generated/theme-video/'),
+      `${videoUpload.status} ${videoUpload.json?.error || ''}`
+    );
+    const servedVideo = uploadedVideo ? await fetch(`${BASE}${uploadedVideo}`) : null;
+    check(
+      'uploaded theme video is served',
+      Boolean(servedVideo && servedVideo.status === 200),
+      servedVideo ? String(servedVideo.status) : 'no url'
+    );
+
+    const lockedConfig = await call('/api/admin/config', { key });
+    check(
+      'Party HQ receives the locked theme policy',
+      lockedConfig.json?.themePolicy?.lockAppearance === true &&
+        lockedConfig.json?.themePolicy?.backgroundVideo === VIDEO_URL &&
+        lockedConfig.json?.themePolicy?.appearance?.accentColor === '#123456',
+      JSON.stringify(lockedConfig.json?.themePolicy || {})
+    );
+
+    const rejectedWrite = await call('/api/admin/config', {
+      method: 'POST',
+      key,
+      body: { theme: { accentColor: '#abcdef' } },
+    });
+    check('locked theme rejects parent appearance writes', rejectedWrite.status === 403, String(rejectedWrite.status));
+
+    const invitation = await call('/default', { headers: { accept: 'text/html' } });
+    check(
+      'guest page carries the theme backdrop video',
+      invitation.status === 200 &&
+        invitation.text.includes('window.__THEME_META__') &&
+        invitation.text.includes(VIDEO_URL) &&
+        invitation.text.includes('"accentColor":"#123456"'),
+      String(invitation.status)
+    );
+  } finally {
+    child.kill();
+    if (child.exitCode === null) {
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, 3000);
+        child.once('exit', () => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+    }
+    fs.rmSync(TMP_DIR, { recursive: true, force: true });
+    if (uploadedVideo) {
+      try {
+        fs.unlinkSync(path.join(ROOT, 'public', uploadedVideo.replace(/^\//, '')));
+      } catch {
+        /* the test never fails because the upload is already gone */
+      }
+      try {
+        fs.rmdirSync(path.join(ROOT, 'public', 'generated', 'theme-video'));
+      } catch {
+        /* the folder may still hold another run's upload */
+      }
+    }
+  }
+
+  if (failures.length) {
+    console.log(`\nFAILED - ${passed} passed, ${failures.length} failed: ${failures.join('; ')}`);
+    process.exitCode = 1;
+    return;
+  }
+  console.log(`\nPASSED - ${passed} checks`);
+}
+
+run().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

@@ -174,6 +174,23 @@ async function api(path, options = {}) {
   return payload;
 }
 
+/** Raw file upload for the theme backdrop; mirrors the JSON api() error shape. */
+async function apiUpload(path, file) {
+  const response = await fetch(path, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': file.type || 'application/octet-stream' },
+    body: file,
+  });
+  if (response.status === 401) {
+    window.location.replace('/super/login.html?expired=1');
+    throw new ApiError(401, 'Your session expired. Please sign in again.');
+  }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new ApiError(response.status, payload.error, payload.details);
+  return payload;
+}
+
 async function cached(key, loader, ttlMs = 60_000) {
   const hit = state.cache.get(key);
   if (hit && hit.expiresAt > Date.now()) return hit.value;
@@ -3409,6 +3426,8 @@ function themeCard(theme) {
         <h3>${escapeHtml(theme.name)}</h3>
         ${statusBadge(theme.status)}
         <span class="badge ${theme.tier === 'premium' ? 'violet' : 'dark'}">${escapeHtml(theme.tier)}</span>
+        ${theme.backgroundVideoEnabled && theme.backgroundVideo ? '<span class="badge teal">video</span>' : ''}
+        ${theme.lockAppearance ? '<span class="badge gold">locked look</span>' : ''}
       </div>
       <p>${escapeHtml(theme.description || `${theme.category} · ${theme.slug}`)}</p>
       <div class="theme-tags">${tags || '<span class="theme-tag">no tags</span>'}</div>
@@ -3672,6 +3691,56 @@ async function openThemeEditor(slug) {
                 .join('')}
             </select><span class="hint">Premium needs a plan with premium themes.</span></div>
         </div>
+        <div class="field"><label for="theme-video">Theme background video</label>
+          <input class="input" id="theme-video" name="backgroundVideo" maxlength="800" value="${escapeHtml(
+            theme.backgroundVideo || ''
+          )}" placeholder="https://…/party-loop.mp4 or /assets/videos/theme.mp4" />
+          <div class="flex flex-wrap" style="gap:8px;align-items:center;margin-top:8px">
+            <input type="file" id="theme-video-file" accept="video/mp4,video/webm" />
+            <span class="small muted" id="theme-video-status">Upload an mp4/webm up to 25 MB, or paste a direct URL above.</span>
+          </div>
+          <span class="hint">A direct mp4/webm URL or a local /assets, /uploads or /generated path. Guests see it when they have no background slides of their own.</span></div>
+        <div class="inline-3">
+          <label class="check"><input type="checkbox" id="theme-video-enabled" name="backgroundVideoEnabled" ${
+            theme.backgroundVideoEnabled ? 'checked' : ''
+          } /> Use this video as the theme backdrop</label>
+          <div class="field"><label for="theme-video-overlay">Video dim (0–0.9)</label>
+            <input class="input" id="theme-video-overlay" name="backgroundVideoOverlay" type="number" min="0" max="0.9" step="0.05" value="${Number(
+              theme.backgroundVideoOverlay !== undefined ? theme.backgroundVideoOverlay : 0.35
+            )}" /></div>
+          <div class="field"><label for="theme-video-fit">Video fit</label>
+            <select class="select" id="theme-video-fit" name="backgroundVideoFit">
+              <option value="cover" ${theme.backgroundVideoFit !== 'contain' ? 'selected' : ''}>Fill the screen</option>
+              <option value="contain" ${theme.backgroundVideoFit === 'contain' ? 'selected' : ''}>Show the whole frame</option>
+            </select></div>
+        </div>
+        <div class="notice ${theme.lockAppearance ? 'gold' : 'blue'}">
+          <label class="check"><input type="checkbox" id="theme-lock-appearance" name="lockAppearance" ${
+            theme.lockAppearance ? 'checked' : ''
+          } /> Lock fonts, colours, motion and background for the parent</label>
+          <p class="small muted" style="margin:6px 0 0">The page structure and menu stay the same. Owners can still edit every guest, photo and wording field.</p>
+        </div>
+        <div class="inline-3">
+          <div class="field"><label for="theme-accent">Accent colour override</label>
+            <input class="input" id="theme-accent" name="appearanceAccent" maxlength="7" value="${escapeHtml(
+              (theme.appearance && theme.appearance.accentColor) || ''
+            )}" placeholder="#e9407b" /></div>
+          <div class="field"><label for="theme-paper">Page background override</label>
+            <input class="input" id="theme-paper" name="appearancePaper" maxlength="7" value="${escapeHtml(
+              (theme.appearance && theme.appearance.paperColor) || ''
+            )}" placeholder="#fff7fb" /></div>
+          <div class="field"><label for="theme-motion-policy">Motion policy</label>
+            <select class="select" id="theme-motion-policy" name="appearanceMotion">
+              ${['full', 'subtle', 'off']
+                .map(
+                  (motion) =>
+                    `<option value="${motion}" ${
+                      ((theme.appearance && theme.appearance.motion) || 'full') === motion ? 'selected' : ''
+                    }>${motion}</option>`
+                )
+                .join('')}
+            </select></div>
+        </div>
         <div class="notice">Palette read from the stylesheet:
           ${themePalette(theme.palette)
             .map((color) => `<span class="swatch-chip"><i style="background:${escapeHtml(color)}"></i>${escapeHtml(color)}</span>`)
@@ -3690,6 +3759,29 @@ async function openThemeEditor(slug) {
       footer: `<button class="btn btn-ghost" type="button" data-close>Cancel</button>
         <button class="btn btn-primary" type="button" id="theme-save">Save theme</button>`,
     });
+    const videoFile = wrap.querySelector('#theme-video-file');
+    videoFile?.addEventListener('change', () => {
+      const file = videoFile.files && videoFile.files[0];
+      if (!file) return;
+      const status = wrap.querySelector('#theme-video-status');
+      const input = wrap.querySelector('#theme-video');
+      videoFile.disabled = true;
+      if (status) status.textContent = `Uploading ${file.name}…`;
+      apiUpload(`/api/super/themes/${encodeURIComponent(theme.slug)}/video`, file)
+        .then((result) => {
+          if (input) input.value = result.url || '';
+          if (status) status.textContent = result.message || 'Video uploaded. Save the theme to apply it.';
+          toast('Theme video uploaded.', 'success');
+        })
+        .catch((error) => {
+          if (status) status.textContent = error.message || 'Could not upload that video.';
+          reportError(error);
+        })
+        .finally(() => {
+          videoFile.disabled = false;
+          videoFile.value = '';
+        });
+    });
     wrap.querySelector('#theme-save')?.addEventListener('click', () => {
       const form = wrap.querySelector('#theme-form');
       runAction(wrap.querySelector('#theme-save'), async () => {
@@ -3701,6 +3793,16 @@ async function openThemeEditor(slug) {
             status: fieldValue(form, 'status'),
             tier: fieldValue(form, 'tier'),
             tags: linesOf(fieldValue(form, 'tags')),
+            backgroundVideo: fieldValue(form, 'backgroundVideo'),
+            backgroundVideoEnabled: fieldChecked(form, 'backgroundVideoEnabled'),
+            backgroundVideoOverlay: fieldNumber(form, 'backgroundVideoOverlay', 0.35),
+            backgroundVideoFit: fieldValue(form, 'backgroundVideoFit') || 'cover',
+            lockAppearance: fieldChecked(form, 'lockAppearance'),
+            appearance: {
+              accentColor: fieldValue(form, 'appearanceAccent'),
+              paperColor: fieldValue(form, 'appearancePaper'),
+              motion: fieldValue(form, 'appearanceMotion') || 'full',
+            },
           }),
         });
         closeOverlay();
@@ -3724,6 +3826,8 @@ function planModal(plan, choices) {
     (choices && Array.isArray(choices.aiElements) && choices.aiElements) ||
     [
       { id: 'invitation', name: 'Invitation Pack' },
+      { id: 'image', name: 'AI Image Card' },
+      { id: 'video', name: 'AI Party Reel' },
       { id: 'cutout', name: 'Cutout Studio' },
       { id: 'introVideo', name: 'Intro Video' },
       { id: 'menu', name: 'Menu Planner' },
@@ -3734,6 +3838,49 @@ function planModal(plan, choices) {
       { id: 'status', name: 'WhatsApp Status' },
     ];
   const selectedElements = (plan && plan.aiElements) || {};
+  const panelChoices = (choices && Array.isArray(choices.adminPanels) && choices.adminPanels) || [];
+  const selectedPanels = (plan && plan.adminPanels) || { sections: {}, items: {} };
+  const selectedPanelSections = selectedPanels.sections || {};
+  const selectedPanelItems = selectedPanels.items || {};
+  const panelField = (kind, id, value, label) => {
+    const key = `panel_${kind}_${id}`;
+    return `<select class="select" data-plan-${kind}-panel="${escapeHtml(id)}" aria-label="${escapeHtml(label)}">
+      <option value="inherit" ${value === undefined ? 'selected' : ''}>Inherit default</option>
+      <option value="true" ${value === true ? 'selected' : ''}>Allow</option>
+      <option value="false" ${value === false ? 'selected' : ''}>Block</option>
+    </select>`;
+  };
+  const panelTree = panelChoices
+    .map(
+      (row) => `<details class="panel-tree">
+        <summary><span class="panel-tree-title"><strong>${escapeHtml(row.label)}</strong>
+          <span class="mono muted">${escapeHtml(row.id)}</span>
+          <span class="small muted">default ${row.defaultEnabled ? 'on' : 'off'} · ${row.items.length} elements</span></span></summary>
+        <div class="stack-8 panel-tree-form">
+          <div class="field"><label>Section</label>${panelField(
+            'section',
+            row.id,
+            selectedPanelSections[row.id],
+            `${row.label} section`
+          )}</div>
+          <div class="grid grid-2">
+            ${row.items
+              .map(
+                (item) => `<div class="field"><label>${escapeHtml(item.label)} <span class="small muted">(${escapeHtml(
+                  item.key
+                )} · default ${item.defaultEnabled ? 'on' : 'off'})</span></label>${panelField(
+                  'item',
+                  item.key,
+                  selectedPanelItems[item.key],
+                  item.label
+                )}</div>`
+              )
+              .join('')}
+          </div>
+        </div>
+      </details>`
+    )
+    .join('');
   const wrap = openModal({
     title: existing ? `Edit ${plan.name}` : 'New plan',
     subtitle: existing ? `Plan id ${plan.id}` : 'Plan ids are permanent and lowercase.',
@@ -3807,6 +3954,26 @@ function planModal(plan, choices) {
           plan && plan.trial ? 'checked' : ''
         } /> Trial plan</label>
       </div>
+      <div class="inline-3">
+        <div class="field"><label for="plan-ai-tokens">AI tokens per period</label>
+          <input class="input" id="plan-ai-tokens" name="aiTokens" type="number" min="0" step="1000" value="${Number(
+            (plan && plan.aiTokens) || 0
+          )}" />
+          <span class="hint">0 means no token cap. Requests and picture credits still apply.</span></div>
+        <div class="field"><label for="plan-ai-requests">AI requests per day</label>
+          <input class="input" id="plan-ai-requests" name="aiDailyRequests" type="number" min="1" max="100000" value="${Number(
+            (plan && plan.aiDailyRequests) || 40
+          )}" /></div>
+        <div class="field"><label for="plan-ai-images">AI picture credits / month</label>
+          <input class="input" id="plan-ai-images" name="aiImageCredits" type="number" min="0" max="100000" value="${Number(
+            (plan && plan.aiImageCredits) || 10
+          )}" /></div>
+      </div>
+      <div class="field">
+        <label>Party HQ access for this plan</label>
+        <p class="hint" style="margin:0 0 8px">These switches use the same sections and elements as Admin panels. Inherit follows the platform default; a site override still wins.</p>
+        ${panelTree || '<p class="small muted">No Party HQ sections are configured.</p>'}
+      </div>
       <div class="field">
         <label>AI Elements included in this plan</label>
         <div class="check-grid">
@@ -3841,6 +4008,17 @@ function planModal(plan, choices) {
       wrap.querySelectorAll('[data-ai-element]').forEach((box) => {
         aiElements[box.dataset.aiElement] = Boolean(box.checked);
       });
+      const adminPanels = { sections: {}, items: {} };
+      wrap.querySelectorAll('[data-plan-section-panel]').forEach((select) => {
+        if (select.value === 'true' || select.value === 'false') {
+          adminPanels.sections[select.dataset.planSectionPanel] = select.value === 'true';
+        }
+      });
+      wrap.querySelectorAll('[data-plan-item-panel]').forEach((select) => {
+        if (select.value === 'true' || select.value === 'false') {
+          adminPanels.items[select.dataset.planItemPanel] = select.value === 'true';
+        }
+      });
       const body = {
         id: existing ? plan.id : fieldValue(form, 'id'),
         name: fieldValue(form, 'name'),
@@ -3849,6 +4027,10 @@ function planModal(plan, choices) {
         durationDays: fieldNumber(form, 'durationDays', 30),
         maxGuests: fieldNumber(form, 'maxGuests', 50),
         mediaQuota: fieldNumber(form, 'mediaQuota', 20),
+        aiTokens: fieldNumber(form, 'aiTokens', 0),
+        aiDailyRequests: fieldNumber(form, 'aiDailyRequests', 40),
+        aiImageCredits: fieldNumber(form, 'aiImageCredits', 10),
+        adminPanels,
         description: fieldValue(form, 'description'),
         features: linesOf(fieldValue(form, 'features')),
         active: fieldChecked(form, 'active'),
@@ -3866,6 +4048,111 @@ function planModal(plan, choices) {
       closeOverlay();
       toast(existing ? 'Plan updated.' : 'Plan created.', 'success');
       invalidate('plans');
+      await refreshCurrent();
+    });
+  });
+}
+
+function openAddonModal(addon, choices) {
+  const existing = Boolean(addon);
+  const kinds = (choices && choices.addonKinds) || ['days', 'ai_tokens', 'ai_requests', 'ai_images', 'ai_element'];
+  const elements = (choices && choices.aiElements) || [];
+  const plans = (choices && choices.plans) || [];
+  const selected = new Set((addon && addon.elementIds) || []);
+  const selectedPlans = new Set((addon && addon.planIds) || []);
+  const wrap = openModal({
+    title: existing ? `Edit ${addon.name}` : 'New add-on',
+    subtitle: 'A top-up sold beside the plan ladder. AI credits are added to the site the moment payment is confirmed.',
+    wide: true,
+    body: `<form id="addon-form" class="stack-12">
+      <div class="inline-3">
+        <div class="field"><label for="addon-id">Add-on id</label>
+          <input class="input" id="addon-id" name="id" maxlength="40" value="${escapeHtml(
+            (addon && addon.id) || ''
+          )}" ${existing ? 'disabled' : 'required'} placeholder="extra-ai-tokens" /></div>
+        <div class="field"><label for="addon-name">Name</label>
+          <input class="input" id="addon-name" name="name" maxlength="80" value="${escapeHtml(
+            (addon && addon.name) || ''
+          )}" required /></div>
+        <div class="field"><label for="addon-price">Price (₹)</label>
+          <input class="input" id="addon-price" name="price" type="number" min="0" step="1" value="${Number(
+            (addon && addon.price) || 0
+          )}" /></div>
+      </div>
+      <div class="inline-3">
+        <div class="field"><label for="addon-kind">Top-up type</label>
+          <select class="select" id="addon-kind" name="kind">
+            ${kinds
+              .map(
+                (kind) =>
+                  `<option value="${escapeHtml(kind)}" ${(addon && addon.kind) === kind ? 'selected' : ''}>${escapeHtml(
+                    kind.replace(/_/g, ' ')
+                  )}</option>`
+              )
+              .join('')}
+          </select></div>
+        <div class="field"><label for="addon-amount">Amount granted</label>
+          <input class="input" id="addon-amount" name="amount" type="number" min="1" value="${Number(
+            (addon && addon.amount) || 30
+          )}" /><span class="hint">Days, tokens, requests, pictures or element count.</span></div>
+        <label class="check" style="align-self:end"><input type="checkbox" id="addon-active" name="active" ${
+          !addon || addon.active !== false ? 'checked' : ''
+        } /> On sale</label>
+      </div>
+      <div class="field"><label for="addon-description">Description</label>
+        <textarea class="textarea" id="addon-description" name="description" maxlength="240" rows="2">${escapeHtml(
+          (addon && addon.description) || ''
+        )}</textarea></div>
+      <div class="field"><label>AI Elements granted</label>
+        <div class="check-grid">${elements
+          .map(
+            (element) =>
+              `<label class="check"><input type="checkbox" data-addon-element="${escapeHtml(element.id)}" ${
+                selected.has(element.id) ? 'checked' : ''
+              } /> ${escapeHtml(element.name)}</label>`
+          )
+          .join('') || '<span class="small muted">Create AI Elements first.</span>'}</div>
+        <span class="hint">Used when the top-up type is <span class="mono">ai_element</span>.</span></div>
+      <div class="field"><label>Available on plans</label>
+        <div class="check-grid">${plans
+          .map(
+            (plan) =>
+              `<label class="check"><input type="checkbox" data-addon-plan="${escapeHtml(plan.id)}" ${
+                !selectedPlans.size || selectedPlans.has(plan.id) ? 'checked' : ''
+              } /> ${escapeHtml(plan.name)}</label>`
+          )
+          .join('') || '<span class="small muted">No plans yet.</span>'}</div>
+        <span class="hint">Leave every plan ticked to sell this top-up everywhere.</span></div>
+    </form>`,
+    footer: `<button class="btn btn-ghost" type="button" data-close>Cancel</button>
+      <button class="btn btn-primary" type="button" id="addon-save">${existing ? 'Save add-on' : 'Create add-on'}</button>`,
+  });
+  wrap.querySelector('#addon-save')?.addEventListener('click', () => {
+    const form = wrap.querySelector('#addon-form');
+    runAction(wrap.querySelector('#addon-save'), async () => {
+      const elementIds = [...wrap.querySelectorAll('[data-addon-element]')]
+        .filter((box) => box.checked)
+        .map((box) => box.dataset.addonElement);
+      const planIds = [...wrap.querySelectorAll('[data-addon-plan]')]
+        .filter((box) => box.checked)
+        .map((box) => box.dataset.addonPlan);
+      const body = {
+        id: existing ? addon.id : fieldValue(form, 'id'),
+        name: fieldValue(form, 'name'),
+        kind: fieldValue(form, 'kind'),
+        amount: fieldNumber(form, 'amount', 1),
+        price: fieldNumber(form, 'price', 0),
+        description: fieldValue(form, 'description'),
+        active: fieldChecked(form, 'active'),
+        elementIds,
+        planIds: planIds.length === plans.length ? [] : planIds,
+      };
+      await api(existing ? `/api/super/addons/${encodeURIComponent(addon.id)}` : '/api/super/addons', {
+        method: existing ? 'PUT' : 'POST',
+        body: JSON.stringify(body),
+      });
+      closeOverlay();
+      toast(existing ? 'Add-on updated.' : 'Add-on created.', 'success');
       await refreshCurrent();
     });
   });
@@ -3896,7 +4183,7 @@ async function renderPlans() {
     </div>
     <div class="card">
       <div class="table-wrap"><table class="table">
-        <thead><tr><th>Plan</th><th>Price</th><th>Duration</th><th>Guests</th><th>Photos</th><th>Features</th><th>Tenants</th><th>State</th><th class="right">Actions</th></tr></thead>
+        <thead><tr><th>Plan</th><th>Price</th><th>Duration</th><th>Guests</th><th>Photos</th><th>AI budget</th><th>Features</th><th>Tenants</th><th>State</th><th class="right">Actions</th></tr></thead>
         <tbody>${
           plans.length
             ? plans
@@ -3909,6 +4196,9 @@ async function renderPlans() {
                     <td>${number(plan.durationDays)} days</td>
                     <td class="num">${number(plan.maxGuests)}</td>
                     <td class="num">${number(plan.mediaQuota || 0)}</td>
+                    <td><div class="small">${plan.aiTokens ? `${number(plan.aiTokens)} tokens` : 'No token cap'}</div><div class="small muted">${number(
+                      plan.aiDailyRequests
+                    )}/day · ${number(plan.aiImageCredits)} pictures</div></td>
                     <td><div class="sub-cell" style="max-width:260px">${escapeHtml(
                       (plan.features || []).slice(0, 3).join(' · ') || '—'
                     )}</div></td>
@@ -3917,7 +4207,14 @@ async function renderPlans() {
                       plan.premiumThemes ? ' <span class="badge violet">premium</span>' : ''
                     }${
                       plan.aiElements
-                        ? ` <span class="badge blue">AI ${Object.values(plan.aiElements).filter(Boolean).length}/9</span>`
+                        ? ` <span class="badge blue">AI ${Object.values(plan.aiElements).filter(Boolean).length}</span>`
+                        : ''
+                    }${
+                      plan.adminPanels &&
+                      (Object.keys(plan.adminPanels.sections || {}).length ||
+                        Object.keys(plan.adminPanels.items || {}).length)
+                        ? ` <span class="badge dark">HQ ${Object.keys(plan.adminPanels.sections || {}).length +
+                            Object.keys(plan.adminPanels.items || {}).length} overrides</span>`
                         : ''
                     }${plan.customDomain ? ' <span class="badge teal">domain</span>' : ''}${
                       plan.addToCalendar ? ' <span class="badge gold">calendar</span>' : ''
@@ -3940,12 +4237,64 @@ async function renderPlans() {
                   </tr>`
                 )
                 .join('')
-            : '<tr class="empty-row"><td colspan="8">No plans configured.</td></tr>'
+            : '<tr class="empty-row"><td colspan="10">No plans configured.</td></tr>'
+        }</tbody>
+      </table></div>
+    </div>
+    <div class="card mt-16">
+      <div class="page-head" style="margin:0 0 12px">
+        <div><h3 style="margin:0">Top-ups &amp; add-ons</h3><p class="small muted">Sell extra days, AI tokens, AI requests, picture credits or individual AI Elements beside a plan.</p></div>
+        <button class="btn btn-sm btn-primary" type="button" id="addon-new">New add-on</button>
+      </div>
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>Add-on</th><th>Type</th><th>Grants</th><th>Price</th><th>Plans</th><th>State</th><th class="right">Actions</th></tr></thead>
+        <tbody>${
+          (data.addons || []).length
+            ? (data.addons || [])
+                .map(
+                  (addon) => `<tr>
+                    <td><strong>${escapeHtml(addon.name)}</strong><div class="small muted">${escapeHtml(addon.description || addon.id)}</div></td>
+                    <td><span class="badge dark">${escapeHtml(addon.kind.replace(/_/g, ' '))}</span></td>
+                    <td>${number(addon.amount)}${addon.kind === 'ai_element' ? ` · ${escapeHtml((addon.elementIds || []).join(', ') || 'choose elements')}` : ''}</td>
+                    <td class="num">${money(addon.price)}</td>
+                    <td class="small">${escapeHtml((addon.planIds || []).join(', ') || 'Every plan')}</td>
+                    <td>${statusBadge(addon.active ? 'active' : 'disabled')}</td>
+                    <td><div class="actions">
+                      <button class="btn btn-xs btn-ghost" type="button" data-addon-edit="${escapeHtml(addon.id)}">Edit</button>
+                      <button class="btn btn-xs btn-link danger" type="button" data-addon-delete="${escapeHtml(addon.id)}">Delete</button>
+                    </div></td>
+                  </tr>`
+                )
+                .join('')
+            : '<tr class="empty-row"><td colspan="7">No add-ons yet. Create one for extra days or AI budget.</td></tr>'
         }</tbody>
       </table></div>
     </div>`;
 
+  const addonChoices = { ...choices, plans: plans.map((plan) => ({ id: plan.id, name: plan.name })) };
   document.getElementById('plan-new')?.addEventListener('click', () => planModal(null, choices));
+  document.getElementById('addon-new')?.addEventListener('click', () => openAddonModal(null, addonChoices));
+  root.querySelectorAll('[data-addon-edit]').forEach((button) => {
+    button.addEventListener('click', () =>
+      openAddonModal((data.addons || []).find((row) => row.id === button.dataset.addonEdit), addonChoices)
+    );
+  });
+  root.querySelectorAll('[data-addon-delete]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const ok = await askConfirm({
+        title: `Delete ${button.dataset.addonDelete}?`,
+        message: 'Existing purchases keep their credits; the add-on is removed from sale.',
+        confirmLabel: 'Delete add-on',
+        danger: true,
+      });
+      if (!ok) return;
+      runAction(button, async () => {
+        await api(`/api/super/addons/${encodeURIComponent(button.dataset.addonDelete)}`, { method: 'DELETE' });
+        toast('Add-on deleted.', 'success');
+        await refreshCurrent();
+      });
+    });
+  });
   document.getElementById('commercial-settings')?.addEventListener('click', openCommercialSettings);
   root.querySelectorAll('[data-plan-edit]').forEach((button) => {
     button.addEventListener('click', () =>
@@ -6781,12 +7130,24 @@ function aiSettingsPanel(ai, providerRows) {
           </div>
           <span class="hint">${cfg.hasKey ? (cfg.keySource === 'env' ? 'Using the environment variable' : 'Saved in config/platform.ai') : 'Not set — mock mode'}</span>
         </div>
-        <div class="field"><label for="model_${escapeHtml(id)}">Model</label>
+        <div class="field"><label for="model_${escapeHtml(id)}">Text model</label>
           <input class="input" id="model_${escapeHtml(id)}" name="model_${escapeHtml(id)}" value="${escapeHtml(cfg.model || '')}" list="models_${escapeHtml(id)}" />
           <datalist id="models_${escapeHtml(id)}">${(cfg.models || [])
             .map((model) => `<option value="${escapeHtml(model)}"></option>`)
             .join('')}</datalist>
         </div>
+        ${
+          cfg.supportsImage
+            ? `<div class="field"><label for="image_model_${escapeHtml(id)}">Image model</label>
+          <input class="input" id="image_model_${escapeHtml(id)}" name="imageModel_${escapeHtml(id)}" value="${escapeHtml(
+            cfg.imageModel || ''
+          )}" list="image_models_${escapeHtml(id)}" />
+          <datalist id="image_models_${escapeHtml(id)}">${(cfg.imageModels || [])
+            .map((model) => `<option value="${escapeHtml(model)}"></option>`)
+            .join('')}</datalist>
+          <span class="hint">Used by AI Image Card and future picture elements.</span></div>`
+            : '<div class="field"><span class="hint">This provider is text-only.</span></div>'
+        }
       </div>`;
     })
     .join('');
@@ -6806,6 +7167,10 @@ function aiSettingsPanel(ai, providerRows) {
       <div class="field"><label for="ai-provider">Active provider</label>
         <select class="select" id="ai-provider" name="activeProvider">
           ${(providerRows || [])
+            .filter((row) => {
+              const cfg = (ai.providers && ai.providers[row.id]) || {};
+              return cfg.supportsText !== false;
+            })
             .map(
               ({ id, label }) =>
                 `<option value="${escapeHtml(id)}" ${id === ai.activeProvider ? 'selected' : ''}>${escapeHtml(
@@ -6820,6 +7185,23 @@ function aiSettingsPanel(ai, providerRows) {
           ai.costToParent
         ) || 0}" />
         <span class="hint">Plans with <span class="mono">aiTheme: true</span> skip this charge.</span>
+      </div>
+      <div class="field"><label for="ai-image-provider">Active image provider</label>
+        <select class="select" id="ai-image-provider" name="activeImageProvider">
+          ${(providerRows || [])
+            .filter((row) => {
+              const cfg = (ai.providers && ai.providers[row.id]) || {};
+              return cfg.supportsImage !== false;
+            })
+            .map(
+              ({ id, label }) =>
+                `<option value="${escapeHtml(id)}" ${id === ai.activeImageProvider ? 'selected' : ''}>${escapeHtml(
+                  label
+                )}</option>`
+            )
+            .join('')}
+        </select>
+        <span class="hint">Powers AI Image Card and picture top-ups. DeepSeek and Anthropic stay text-only.</span>
       </div>
     </div>
     <div class="grid grid-3">${rows}</div>
@@ -6837,6 +7219,7 @@ function wireAiSettings(root, providerRows) {
         providers[id] = {
           apiKey: fieldValue(form, `key_${id}`),
           model: fieldValue(form, `model_${id}`),
+          imageModel: fieldValue(form, `imageModel_${id}`),
           enabled: fieldChecked(form, `enabled_${id}`),
         };
       });
@@ -6845,6 +7228,7 @@ function wireAiSettings(root, providerRows) {
         body: JSON.stringify({
           enabled: fieldChecked(form, 'enabled'),
           activeProvider: fieldValue(form, 'activeProvider'),
+          activeImageProvider: fieldValue(form, 'activeImageProvider'),
           costToParent: fieldNumber(form, 'costToParent', 499),
           providers,
         }),
@@ -6940,17 +7324,126 @@ function rejectAiTheme(theme) {
 }
 
 
+function openAiElementEditor(element, isNew) {
+  const current = element || {
+    id: '',
+    name: '',
+    icon: '✨',
+    tagline: '',
+    description: '',
+    outputLabel: 'AI element',
+    outputKind: 'text',
+    dailyLimit: 8,
+    enabled: true,
+    fields: [],
+    system: '',
+  };
+  const wrap = openModal({
+    title: isNew ? 'New AI element' : `Edit ${current.name}`,
+    subtitle: 'Custom elements use a generic title, summary, sections and checklist result. Image and video kinds map to the matching provider flow.',
+    wide: true,
+    body: `<form id="ai-element-def-form" class="stack-12">
+      <div class="inline-3">
+        <div class="field"><label for="aie-id">Element id</label>
+          <input class="input" id="aie-id" name="id" maxlength="40" value="${escapeHtml(current.id || '')}" ${
+            isNew ? 'required' : 'disabled'
+          } placeholder="thank-you-planner" />
+          <span class="hint">Permanent lowercase key used by plans.</span></div>
+        <div class="field"><label for="aie-name">Name</label>
+          <input class="input" id="aie-name" name="name" maxlength="80" value="${escapeHtml(current.name || '')}" required /></div>
+        <div class="field"><label for="aie-icon">Icon</label>
+          <input class="input" id="aie-icon" name="icon" maxlength="12" value="${escapeHtml(current.icon || '✨')}" /></div>
+      </div>
+      <div class="inline-3">
+        <div class="field"><label for="aie-kind">Output kind</label>
+          <select class="select" id="aie-kind" name="outputKind">
+            ${['text', 'image', 'video']
+              .map(
+                (kind) =>
+                  `<option value="${kind}" ${current.outputKind === kind ? 'selected' : ''}>${kind}</option>`
+              )
+              .join('')}
+          </select></div>
+        <div class="field"><label for="aie-limit">Daily limit per site</label>
+          <input class="input" id="aie-limit" name="dailyLimit" type="number" min="1" max="1000" value="${Number(
+            current.dailyLimit || 8
+          )}" /></div>
+        <label class="check" style="align-self:end"><input type="checkbox" id="aie-enabled" name="enabled" ${
+          current.enabled !== false ? 'checked' : ''
+        } /> Visible to parents</label>
+      </div>
+      <div class="field"><label for="aie-tagline">Tagline</label>
+        <input class="input" id="aie-tagline" name="tagline" maxlength="160" value="${escapeHtml(current.tagline || '')}" /></div>
+      <div class="field"><label for="aie-description">What it does</label>
+        <textarea class="textarea" id="aie-description" name="description" maxlength="600" rows="3">${escapeHtml(
+          current.description || ''
+        )}</textarea></div>
+      <div class="field"><label for="aie-output-label">Result label</label>
+        <input class="input" id="aie-output-label" name="outputLabel" maxlength="80" value="${escapeHtml(
+          current.outputLabel || ''
+        )}" /></div>
+      <div class="field"><label for="aie-fields">Form fields (JSON)</label>
+        <textarea class="textarea mono" id="aie-fields" name="fields" rows="4" spellcheck="false">${escapeHtml(
+          JSON.stringify(current.fields || [], null, 2)
+        )}</textarea>
+        <span class="hint">Array of { name, label, type: text|number|select, options?, defaultValue? }. Maximum 8 fields.</span></div>
+      <div class="field"><label for="aie-system">Extra AI instruction (optional)</label>
+        <textarea class="textarea" id="aie-system" name="system" maxlength="4000" rows="3">${escapeHtml(
+          current.system || ''
+        )}</textarea></div>
+    </form>`,
+    footer: `<button class="btn btn-ghost" type="button" data-close>Cancel</button>
+      <button class="btn btn-primary" type="button" id="aie-save">${isNew ? 'Create element' : 'Save element'}</button>`,
+  });
+  wrap.querySelector('#aie-save')?.addEventListener('click', () => {
+    const form = wrap.querySelector('#ai-element-def-form');
+    let fields = [];
+    try {
+      fields = JSON.parse(fieldValue(form, 'fields') || '[]');
+      if (!Array.isArray(fields)) throw new Error('Fields must be an array.');
+    } catch (error) {
+      toast(`Fields JSON: ${error.message}`, 'error');
+      return;
+    }
+    runAction(wrap.querySelector('#aie-save'), async () => {
+      const body = {
+        id: isNew ? fieldValue(form, 'id') : current.id,
+        name: fieldValue(form, 'name'),
+        icon: fieldValue(form, 'icon'),
+        tagline: fieldValue(form, 'tagline'),
+        description: fieldValue(form, 'description'),
+        outputLabel: fieldValue(form, 'outputLabel'),
+        outputKind: fieldValue(form, 'outputKind'),
+        dailyLimit: fieldNumber(form, 'dailyLimit', 8),
+        enabled: fieldChecked(form, 'enabled'),
+        fields,
+        system: fieldValue(form, 'system'),
+      };
+      await api(isNew ? '/api/super/ai-elements' : `/api/super/ai-elements/${encodeURIComponent(current.id)}`, {
+        method: isNew ? 'POST' : 'PUT',
+        body: JSON.stringify(body),
+      });
+      closeOverlay();
+      toast(isNew ? 'AI element created.' : 'AI element updated.', 'success');
+      await refreshCurrent();
+    });
+  });
+}
+
 async function renderAiThemes(params) {
   const status = params?.get('status') || 'pending';
-  const [data, settings] = await Promise.all([
+  const [data, settings, elementData] = await Promise.all([
     api(`/api/super/ai-themes?status=${encodeURIComponent(status)}`),
     api('/api/super/ai-settings'),
+    api('/api/super/ai-elements'),
   ]);
   const themes = data.themes || [];
   const tenants = data.tenants || [];
   const counts = data.counts || { all: 0, pending: 0, approved: 0, rejected: 0 };
   const providerRows = settings.providers || [];
   const ai = settings.ai || { enabled: false, activeProvider: '', costToParent: 0, providers: {} };
+  const elements = elementData.elements || [];
+  const elementUsage = elementData.usage || { requests: 0, tokens: 0, images: 0, byElement: [], byTenant: [] };
   const activeLabel = (providerRows.find((row) => row.id === ai.activeProvider) || {}).label || ai.activeProvider;
   const activeCfg = (ai.providers && ai.providers[ai.activeProvider]) || {};
   const mode = !ai.enabled ? 'Disabled' : activeCfg.hasKey ? 'Live' : 'Mock mode (no key)';
@@ -7005,31 +7498,130 @@ async function renderAiThemes(params) {
           : 'Try another status tab.',
         '🎨'
       );
-  root.innerHTML = `${pageHeader('ai-themes')}
+  const elementRows = elements
+    .map(
+      (element) => `<tr>
+        <td><span style="font-size:1.2rem">${escapeHtml(element.icon || '✨')}</span> <strong>${escapeHtml(
+          element.name
+        )}</strong><div class="small muted mono">${escapeHtml(element.id)}${element.custom ? ' · custom' : ''}</div></td>
+        <td><span class="badge ${element.outputKind === 'image' ? 'teal' : element.outputKind === 'video' ? 'violet' : 'blue'}">${escapeHtml(
+          element.outputKind || 'text'
+        )}</span></td>
+        <td><div class="small">${escapeHtml(element.description || element.tagline || '')}</div><div class="small muted">${escapeHtml(
+          (element.fields || []).map((field) => field.label || field.name).join(' · ') || 'prompt only'
+        )}</div></td>
+        <td class="num">${number(element.dailyLimit)}/day</td>
+        <td class="num">${number(element.usage.requests)}<div class="small muted">${number(
+          element.usage.tokens
+        )} tokens</div></td>
+        <td>${statusBadge(element.enabled === false ? 'disabled' : 'active')}</td>
+        <td><div class="actions">
+          <button class="btn btn-xs btn-ghost" type="button" data-ai-element-edit="${escapeHtml(
+            element.id
+          )}">Edit</button>
+          <button class="btn btn-xs btn-link danger" type="button" data-ai-element-delete="${escapeHtml(
+            element.id
+          )}">Delete</button>
+        </div></td>
+      </tr>`
+    )
+    .join('');
+
+  const tenantUsageRows = (elementUsage.byTenant || [])
+    .slice(0, 8)
+    .map(
+      (row) => `<tr>
+        <td><strong>${escapeHtml(row.name)}</strong><div class="small muted mono">${escapeHtml(row.slug)}</div></td>
+        <td>${escapeHtml(row.planId || '—')}</td>
+        <td class="num">${number(row.requests)}</td>
+        <td class="num">${number(row.tokens)}</td>
+        <td class="num">${number(row.images)}</td>
+      </tr>`
+    )
+    .join('');
+
+  root.innerHTML = `${pageHeader(
+    'ai-themes',
+    '<button class="btn btn-sm btn-primary" type="button" id="ai-element-new">New AI element</button>'
+  )}
     <div class="alert blue mb-16">
-      AI Elements includes nine parent-facing capabilities. Only <strong>AI Themes</strong> needs review here;
-      invitation packs, cutouts, menus, backgrounds, songs and statuses are generated instantly and stored in
-      <span class="mono">aiElements</span>. Plan access is controlled under <strong>Plans &amp; pricing</strong>.
+      This is the full AI catalogue: text elements, <strong>AI Image Card</strong> (real provider-generated pictures) and
+      <strong>AI Party Reel</strong> (scene plan plus browser video export). AI Themes still has a human review queue.
+      Plan access is controlled under <strong>Plans &amp; pricing</strong>; usage budgets are shown here.
     </div>
     ${aiSettingsPanel(ai, providerRows)}
     <div class="alert ${ai.enabled ? 'blue' : 'gold'} mb-16">
-      Active provider <strong>${escapeHtml(activeLabel || '—')}</strong> · ${escapeHtml(mode)}
+      Active text provider <strong>${escapeHtml(activeLabel || '—')}</strong> · ${escapeHtml(mode)}
+      · Active image provider <strong>${escapeHtml(ai.activeImageProvider || '—')}</strong>
       · Parent price <strong>${ai.costToParent > 0 ? money(ai.costToParent) : 'Free'}</strong>
       ${settings.updatedAt ? ` · last saved ${timeAgo(settings.updatedAt)}` : ''}
     </div>
     <div class="grid grid-4 mb-16">
-      <div class="card kpi gold"><div class="kpi-label">Pending review</div><div class="kpi-value">${number(counts.pending)}</div><div class="kpi-sub">Generated themes waiting</div><span class="kpi-icon">⏳</span></div>
-      <div class="card kpi teal"><div class="kpi-label">Approved</div><div class="kpi-value">${number(counts.approved)}</div><div class="kpi-sub">Published stylesheets</div><span class="kpi-icon">✅</span></div>
-      <div class="card kpi pink"><div class="kpi-label">Rejected</div><div class="kpi-value">${number(counts.rejected)}</div><div class="kpi-sub">Refunds tracked</div><span class="kpi-icon">🚫</span></div>
-      <div class="card kpi"><div class="kpi-label">Submissions</div><div class="kpi-value">${number(counts.all)}</div><div class="kpi-sub">All time</div><span class="kpi-icon">🎨</span></div>
+      <div class="card kpi"><div class="kpi-label">AI elements</div><div class="kpi-value">${number(
+        elements.length
+      )}</div><div class="kpi-sub">${number(elementData.builtinCount || 0)} built-in + custom</div><span class="kpi-icon">✨</span></div>
+      <div class="card kpi teal"><div class="kpi-label">Requests</div><div class="kpi-value">${number(
+        elementUsage.requests
+      )}</div><div class="kpi-sub">All AI runs recorded</div><span class="kpi-icon">⚡</span></div>
+      <div class="card kpi violet"><div class="kpi-label">Tokens used</div><div class="kpi-value">${number(
+        elementUsage.tokens
+      )}</div><div class="kpi-sub">Estimated provider consumption</div><span class="kpi-icon">🪙</span></div>
+      <div class="card kpi gold"><div class="kpi-label">Pictures</div><div class="kpi-value">${number(
+        elementUsage.images
+      )}</div><div class="kpi-sub">Image generations</div><span class="kpi-icon">🖼️</span></div>
+    </div>
+    <div class="card mb-16">
+      <div class="page-head" style="margin:0 0 12px"><div><h3 style="margin:0">AI element catalogue</h3><p class="small muted">Every element, what it creates and how much it has been used.</p></div></div>
+      <div class="table-wrap"><table class="table"><thead><tr><th>Element</th><th>Kind</th><th>What it does</th><th>Limit</th><th>Usage</th><th>State</th><th class="right">Actions</th></tr></thead><tbody>${
+        elementRows || '<tr class="empty-row"><td colspan="7">No AI elements configured.</td></tr>'
+      }</tbody></table></div>
+    </div>
+    <div class="grid grid-2 mb-16">
+      <div class="card card-pad"><h3 style="margin-top:0">Usage by site</h3>
+        <div class="table-wrap"><table><thead><tr><th>Site</th><th>Plan</th><th>Requests</th><th>Tokens</th><th>Pictures</th></tr></thead><tbody>${
+          tenantUsageRows || '<tr class="empty-row"><td colspan="5">No AI usage yet.</td></tr>'
+        }</tbody></table></div>
+      </div>
+      <div class="card card-pad"><h3 style="margin-top:0">AI Themes review</h3>
+        <div class="grid grid-2">
+          <div><div class="small muted">Pending</div><div class="kpi-value">${number(counts.pending)}</div></div>
+          <div><div class="small muted">Approved</div><div class="kpi-value">${number(counts.approved)}</div></div>
+          <div><div class="small muted">Rejected</div><div class="kpi-value">${number(counts.rejected)}</div></div>
+          <div><div class="small muted">All submissions</div><div class="kpi-value">${number(counts.all)}</div></div>
+        </div>
+      </div>
     </div>
     <div class="toolbar mb-16">
       <div class="flex flex-wrap" style="gap:6px">${tabs}</div>
-      <button class="btn btn-sm" type="button" id="theme-new">New submission</button>
+      <button class="btn btn-sm" type="button" id="theme-new">New theme submission</button>
     </div>
     ${table}`;
 
   wireAiSettings(root, providerRows);
+  root.querySelectorAll('[data-ai-element-edit]').forEach((button) => {
+    button.addEventListener('click', () =>
+      openAiElementEditor(elements.find((row) => row.id === button.dataset.aiElementEdit), false)
+    );
+  });
+  root.querySelectorAll('[data-ai-element-delete]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const ok = await askConfirm({
+        title: `Delete ${button.dataset.aiElementDelete}?`,
+        message: 'The element disappears from parent dashboards. Existing generated records are kept.',
+        confirmLabel: 'Delete AI element',
+        danger: true,
+      });
+      if (!ok) return;
+      runAction(button, async () => {
+        await api(`/api/super/ai-elements/${encodeURIComponent(button.dataset.aiElementDelete)}`, {
+          method: 'DELETE',
+        });
+        toast('AI element deleted.', 'success');
+        await refreshCurrent();
+      });
+    });
+  });
+  document.getElementById('ai-element-new')?.addEventListener('click', () => openAiElementEditor(null, true));
   const find = (id) => themes.find((row) => row.id === id);
   root.querySelectorAll('[data-theme-status]').forEach((button) =>
     button.addEventListener('click', () =>

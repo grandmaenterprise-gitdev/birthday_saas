@@ -240,6 +240,7 @@ const state = {
   rsvps: { rows: [], summary: null },
   rsvpSettings: { ...RSVP_DEFAULTS, preferenceOptions: [], menuOptions: [] },
   theme: { ...THEME_DEFAULTS },
+  themePolicy: null,
   gifts: [],
   media: [],
   otp: { otp: null, budget: null, requests: [], sends: [], meta: null },
@@ -2371,6 +2372,39 @@ function syncHeadingFollow() {
   if (hex) hex.disabled = same;
 }
 
+/**
+ * A theme can be locked by the Super Admin when it is chosen. The server rejects
+ * appearance writes, and this mirrors the rule in the form so a host is not
+ * presented with controls that cannot be saved.
+ */
+function applyThemeLock() {
+  const policy = state.themePolicy && typeof state.themePolicy === 'object' ? state.themePolicy : {};
+  const locked = policy.lockAppearance === true;
+  const note = $('theme-lock-note');
+  const copy = $('theme-lock-copy');
+  if (note) note.hidden = !locked;
+  if (copy && locked) {
+    copy.textContent = `“${policy.name || 'This theme'}” has a fixed look set by the platform team. Your content, guests and photos can still be edited.`;
+  }
+  const form = $('theme-form');
+  if (form) {
+    form.querySelectorAll('input, select, textarea').forEach((input) => {
+      input.disabled = locked;
+    });
+  }
+  if ($('theme-submit')) $('theme-submit').disabled = locked;
+  if ($('theme-reset')) $('theme-reset').disabled = locked;
+  const ambienceNote = $('ambience-lock-note');
+  if (ambienceNote) ambienceNote.hidden = !locked;
+  ['bg-form', 'music-form'].forEach((id) => {
+    const form = $(id);
+    if (!form) return;
+    form.querySelectorAll('input, select, textarea, button').forEach((input) => {
+      input.disabled = locked;
+    });
+  });
+}
+
 function fillThemeForm(rawTheme) {
   const theme = { ...THEME_DEFAULTS, ...(rawTheme && typeof rawTheme === 'object' ? rawTheme : {}) };
   state.theme = theme;
@@ -2382,6 +2416,7 @@ function fillThemeForm(rawTheme) {
   if ($('theme-scale')) $('theme-scale').value = String(Math.round(theme.scale * 100));
   if ($('theme-line-height')) $('theme-line-height').value = String(theme.lineHeight);
   if ($('theme-letter-spacing')) $('theme-letter-spacing').value = String(theme.letterSpacing);
+  if ($('theme-motion')) $('theme-motion').value = ['full', 'subtle', 'off'].includes(theme.motion) ? theme.motion : 'full';
 
   THEME_COLOURS.forEach((field) => {
     const value = theme[field.key] || '';
@@ -2397,6 +2432,7 @@ function fillThemeForm(rawTheme) {
   syncHeadingFollow();
 
   previewTheme(theme);
+  applyThemeLock();
   const error = $('theme-error');
   if (error) error.textContent = '';
 }
@@ -2426,6 +2462,9 @@ function readThemeForm() {
     accentAltColor: colourOf('accentAltColor'),
     accentThirdColor: colourOf('accentThirdColor'),
     paperColor: colourOf('paperColor'),
+    motion: $('theme-motion') && ['full', 'subtle', 'off'].includes($('theme-motion').value)
+      ? $('theme-motion').value
+      : THEME_DEFAULTS.motion,
   };
 }
 
@@ -2436,6 +2475,8 @@ function readThemeForm() {
  */
 function previewTheme(theme) {
   const box = $('theme-preview');
+  const motion = ['full', 'subtle', 'off'].includes(theme.motion) ? theme.motion : 'full';
+  document.documentElement.dataset.motion = motion;
   if (box) {
     Object.entries(themeVars(theme)).forEach(([name, value]) => {
       if (value !== undefined && value !== null && value !== '') box.style.setProperty(name, value);
@@ -2481,6 +2522,7 @@ async function loadTheme() {
   try {
     const data = await api.admin.getConfig();
     state.config = data.config || null;
+    state.themePolicy = data.themePolicy || null;
     fillThemeForm(data.config && data.config.theme);
   } catch (err) {
     if (!handleAuthError(err)) toast(err.message || 'Could not load the fonts.', 'error');
@@ -3031,6 +3073,8 @@ async function loadAmbience() {
   try {
     const data = await api.admin.getConfig();
     state.config = data.config;
+    state.themePolicy = data.themePolicy || null;
+    applyThemeLock();
     applyKidProfiles(data.config && data.config.kids);
     fillKidSelects();
     fillAmbienceForm(data.config || {});
