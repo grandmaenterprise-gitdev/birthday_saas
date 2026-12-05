@@ -1216,6 +1216,13 @@ function renderCheckout() {
   if (grid) {
     grid.textContent = '';
     plans.forEach((plan) => {
+      const price = Number(plan.price) || 0;
+      const compareAtPrice = Number(plan.compareAtPrice) > price ? Number(plan.compareAtPrice) : 0;
+      const savings = compareAtPrice ? compareAtPrice - price : 0;
+      const discountPercent = compareAtPrice ? Math.max(1, Math.round((savings / compareAtPrice) * 100)) : 0;
+      const offerLabel = compareAtPrice
+        ? String(plan.offerLabel || '').trim() || `${discountPercent}% off`
+        : '';
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'plan-card';
@@ -1223,9 +1230,13 @@ function renderCheckout() {
       card.classList.toggle('is-active', plan.id === state.planId);
       card.innerHTML = `
         <div class="plan-meta">${esc(plan.durationDays)} days · ${esc(plan.maxGuests)} guests</div>
-        <div class="plan-price">${money(plan.price, symbol())}</div>
+        <div class="plan-price">${money(price, symbol())}${
+          compareAtPrice ? `<s class="plan-old">${money(compareAtPrice, symbol())}</s>` : ''
+        }</div>
         <strong>${esc(plan.name)}</strong>
-        <div class="plan-meta">${esc(plan.mediaQuota)} photo uploads</div>`;
+        <div class="plan-meta">${esc(plan.mediaQuota)} photo uploads${
+          savings ? ` · <span class="plan-save">${esc(offerLabel)} · Save ${money(savings, symbol())}</span>` : ''
+        }</div>`;
       card.addEventListener('click', () => {
         state.planId = plan.id;
         $$('#plan-grid .plan-card').forEach((row) => row.classList.toggle('is-active', row.dataset.plan === plan.id));

@@ -535,6 +535,36 @@ Vendor approval, rejection and product moderation reuse the existing
 `/api/super/vendors/*` endpoints from Task 5; they are now behind the same RBAC
 gate and are covered by the audit fallback.
 
+### Plans and sale pricing
+
+Plan writes accept the optional sale fields `compareAtPrice` (the regular or
+"original" price) and `offerLabel` (a short badge such as `Friday Sale`).
+`price` is always what checkout charges; `compareAtPrice` is display-only and
+must be **strictly higher** than `price` or the write returns `400`. Sending
+`compareAtPrice: 0` clears the offer and blanks the label. Public plan
+responses add the derived fields below, and a stored compare price that is not
+higher than the sale price is ignored rather than advertised.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `price` | number | Charged amount; coupons apply to this value. |
+| `compareAtPrice` | number | Optional higher regular price; `0` when no offer. |
+| `offerLabel` | string | Optional badge text, max 40 chars. |
+| `savings` | number | `compareAtPrice - price`; `0` when no offer. |
+| `discountPercent` | number | Rounded `savings / compareAtPrice` percentage; `0` when no offer. |
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/api/super/plans` | Every plan through `planView()`, including the sale fields above, plus addons and feature choices. |
+| `POST` | `/api/super/plans` | Creates a plan; `compareAtPrice`/`offerLabel` are validated as described. |
+| `POST` | `/api/super/plans/:id/duplicate` | Copies a plan (including any sale pricing) as an inactive draft. |
+| `PUT` | `/api/super/plans/:id` | Updates a plan; omit the sale fields to keep the stored values. |
+| `DELETE` | `/api/super/plans/:id` | Deletes an unused plan; plans assigned to tenants are refused. |
+
+`GET /api/plans` (public), the onboarding plan list, the dashboard payload and
+the `/start` page serializers share the same derived fields, so the landing
+pricing grid, plan picker and Party HQ → Plan tab always render the same offer.
+
 ### Vendor catalogue and master product control
 
 | Method | Path | Notes |

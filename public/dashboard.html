@@ -1117,6 +1117,23 @@
         word-break: break-word;
       }
 
+      .facts .plan-price-was {
+        margin-left: 0.3rem;
+        color: var(--muted);
+        font-size: 0.8rem;
+        font-weight: 500;
+        text-decoration: line-through;
+      }
+
+      .facts .plan-offer {
+        margin-left: 0.4rem;
+        vertical-align: middle;
+      }
+
+      .facts [hidden] {
+        display: none;
+      }
+
       .stack {
         display: flex;
         flex-direction: column;
@@ -2588,6 +2605,14 @@
               <div>
                 <dt>Plan</dt>
                 <dd id="admin-plan">—</dd>
+              </div>
+              <div>
+                <dt>Plan price</dt>
+                <dd id="admin-plan-price">
+                  <span id="admin-plan-price-now">—</span>
+                  <s class="plan-price-was" id="admin-plan-price-was" hidden></s>
+                  <span class="badge badge-invited plan-offer" id="admin-plan-offer" hidden></span>
+                </dd>
               </div>
               <div>
                 <dt>Status</dt>

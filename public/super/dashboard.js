@@ -3895,10 +3895,23 @@ function planModal(plan, choices) {
           <input class="input" id="plan-name" name="name" maxlength="60" value="${escapeHtml(
             (plan && plan.name) || ''
           )}" required /></div>
-        <div class="field"><label for="plan-price">Price (₹)</label>
+        <div class="field"><label for="plan-price">Sale price (₹)</label>
           <input class="input" id="plan-price" name="price" type="number" min="0" step="1" value="${Number(
             (plan && plan.price) || 0
-          )}" required /></div>
+          )}" required />
+          <span class="hint">What checkout charges. Coupons apply after this price.</span></div>
+      </div>
+      <div class="inline-3">
+        <div class="field"><label for="plan-compare-price">Original price (₹)</label>
+          <input class="input" id="plan-compare-price" name="compareAtPrice" type="number" min="0" step="1" value="${Number(
+            (plan && plan.compareAtPrice) || 0
+          )}" />
+          <span class="hint">Shown struck through when higher than the sale price. Use 0 for no offer.</span></div>
+        <div class="field"><label for="plan-offer-label">Offer badge</label>
+          <input class="input" id="plan-offer-label" name="offerLabel" maxlength="40" value="${escapeHtml(
+            (plan && plan.offerLabel) || ''
+          )}" placeholder="Friday Sale" />
+          <span class="hint">Optional. Blank shows the discount percentage automatically.</span></div>
       </div>
       <div class="inline-3">
         <div class="field"><label for="plan-duration">Duration (days)</label>
@@ -4023,6 +4036,8 @@ function planModal(plan, choices) {
         id: existing ? plan.id : fieldValue(form, 'id'),
         name: fieldValue(form, 'name'),
         price: fieldNumber(form, 'price'),
+        compareAtPrice: fieldNumber(form, 'compareAtPrice'),
+        offerLabel: fieldValue(form, 'offerLabel'),
         currency: fieldValue(form, 'currency') || 'INR',
         durationDays: fieldNumber(form, 'durationDays', 30),
         maxGuests: fieldNumber(form, 'maxGuests', 50),
@@ -4192,7 +4207,13 @@ async function renderPlans() {
                     <td><div class="primary-cell">${escapeHtml(plan.name)}</div><div class="sub-cell mono">${escapeHtml(
                       plan.id
                     )}</div></td>
-                    <td class="num">${money(plan.price)}</td>
+                    <td class="num"><div>${money(plan.price)}</div>${
+                      Number(plan.compareAtPrice) > Number(plan.price)
+                        ? `<div class="small muted"><s>${money(plan.compareAtPrice)}</s> · ${number(
+                            plan.discountPercent
+                          )}% off${plan.offerLabel ? ` · ${escapeHtml(plan.offerLabel)}` : ''}</div>`
+                        : ''
+                    }</td>
                     <td>${number(plan.durationDays)} days</td>
                     <td class="num">${number(plan.maxGuests)}</td>
                     <td class="num">${number(plan.mediaQuota || 0)}</td>

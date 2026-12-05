@@ -1310,6 +1310,24 @@
       box-shadow: 0 5px 13px rgba(201, 45, 104, 0.26);
     }
 
+    .plan-sale-badge {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      max-width: calc(100% - 24px);
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--green);
+      color: #fff;
+      font-size: 0.58rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     .plan-name {
       display: flex;
       align-items: center;
@@ -1346,11 +1364,28 @@
       font-weight: 500;
     }
 
+    .plan-price .plan-was {
+      align-self: center;
+      margin-left: 8px;
+      color: var(--muted);
+      font-family: 'Nunito', 'Segoe UI', system-ui, sans-serif;
+      font-size: 0.88rem;
+      font-weight: 700;
+      letter-spacing: 0;
+      text-decoration: line-through;
+      text-decoration-thickness: 2px;
+    }
+
     .plan-once {
       margin-bottom: 17px;
       color: var(--muted);
       font-size: 0.72rem;
       font-weight: 700;
+    }
+
+    .plan-once .plan-save {
+      color: var(--green);
+      font-weight: 800;
     }
 
     .plan-spec {
@@ -2003,6 +2038,13 @@
       line-height: 1.2;
     }
 
+    .summary-price-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+    }
+
     .summary-price {
       color: var(--ink);
       font-family: 'Fredoka', 'Trebuchet MS', sans-serif;
@@ -2010,6 +2052,14 @@
       font-weight: 600;
       line-height: 1;
       white-space: nowrap;
+    }
+
+    .summary-was {
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+      line-height: 1;
+      text-decoration: line-through;
     }
 
     .summary-specs {
@@ -3462,7 +3512,10 @@
                 <small>Your plan</small>
                 <strong id="summary-plan-name">Premium</strong>
               </div>
-              <span class="summary-price" id="summary-price">₹3,499</span>
+              <span class="summary-price-wrap">
+                <span class="summary-price" id="summary-price">₹3,499</span>
+                <s class="summary-was" id="summary-was" hidden></s>
+              </span>
             </div>
             <div class="summary-specs" id="summary-specs">
               <span>Up to 200 guests</span>
@@ -3848,12 +3901,26 @@
             const features = Array.isArray(plan.features) ? plan.features.filter(Boolean) : [];
             const popular = hasPremium ? id === 'premium' : index === 0;
             const buttonClass = popular ? 'btn btn-primary choose-plan' : 'btn btn-secondary choose-plan';
+            const price = Number(plan.price) || 0;
+            const compareAtPrice = Number(plan.compareAtPrice) > price ? Number(plan.compareAtPrice) : 0;
+            const savings = compareAtPrice ? compareAtPrice - price : 0;
+            const discountPercent = compareAtPrice ? Math.max(1, Math.round((savings / compareAtPrice) * 100)) : 0;
+            const offerLabel = compareAtPrice
+              ? String(plan.offerLabel || '').trim() || `${discountPercent}% off`
+              : '';
             return `
-              <article class="plan-card${popular ? ' is-popular' : ''} reveal" data-plan="${escapeHtml(id)}" data-plan-name="${escapeHtml(name)}" data-price="${Number(plan.price) || 0}" data-guests="${Number(plan.maxGuests) || 0}" data-days="${Number(plan.durationDays) || 0}">
+              <article class="plan-card${popular ? ' is-popular' : ''} reveal" data-plan="${escapeHtml(id)}" data-plan-name="${escapeHtml(name)}" data-price="${price}" data-guests="${Number(plan.maxGuests) || 0}" data-days="${Number(plan.durationDays) || 0}">
                 ${popular ? '<span class="plan-badge">Most Popular</span>' : ''}
+                ${compareAtPrice ? `<span class="plan-sale-badge">${escapeHtml(offerLabel)}</span>` : ''}
                 <p class="plan-name">${escapeHtml(name)}${popular ? ' <span class="plan-star" aria-hidden="true">⭐</span>' : ''}</p>
-                <p class="plan-price"><span class="rupee">₹</span>${new Intl.NumberFormat('en-IN').format(Number(plan.price) || 0)}</p>
-                <p class="plan-once">one-time · GST included</p>
+                <p class="plan-price"><span class="rupee">₹</span>${new Intl.NumberFormat('en-IN').format(price)}${
+                  compareAtPrice
+                    ? `<span class="plan-was">₹${new Intl.NumberFormat('en-IN').format(compareAtPrice)}</span>`
+                    : ''
+                }</p>
+                <p class="plan-once">${
+                  savings ? `<span class="plan-save">Save ₹${new Intl.NumberFormat('en-IN').format(savings)}</span> · ` : ''
+                }one-time · GST included</p>
                 <ul class="plan-spec">
                   ${(features.length ? features : [`Up to ${Number(plan.maxGuests) || 0} guests`, `${Number(plan.durationDays) || 0} days online`])
                     .map((feature) => `<li>${escapeHtml(feature)}</li>`)
@@ -3915,6 +3982,8 @@
               id,
               name: String(plan.name || id),
               price: Number(plan.price) || 0,
+              compareAtPrice: Number(plan.compareAtPrice) || 0,
+              offerLabel: String(plan.offerLabel || ''),
               guests: Number(plan.maxGuests) || 0,
               days: Number(plan.durationDays) || 0,
               features: Array.isArray(plan.features) ? plan.features.filter(Boolean).slice(0, 8) : [],
@@ -3944,6 +4013,7 @@
       const errorTwo = $('#checkout-error-step2');
       const summaryPlanName = $('#summary-plan-name');
       const summaryPrice = $('#summary-price');
+      const summaryWas = $('#summary-was');
       const summarySpecs = $('#summary-specs');
       const summaryIncludes = $('#summary-includes');
       const summarySubtotal = $('#summary-subtotal');
@@ -4049,6 +4119,12 @@
         if (!selectedPlan) return;
         summaryPlanName.textContent = selectedPlan.name;
         summaryPrice.textContent = money(selectedPlan.price);
+        if (summaryWas) {
+          const compareAtPrice = Number(selectedPlan.compareAtPrice) || 0;
+          const hasOffer = compareAtPrice > (Number(selectedPlan.price) || 0);
+          summaryWas.hidden = !hasOffer;
+          summaryWas.textContent = hasOffer ? money(compareAtPrice) : '';
+        }
         summarySpecs.textContent = '';
         const specs = [`Up to ${selectedPlan.guests} guests`, `${selectedPlan.days} days online`];
         specs.forEach((label) => {

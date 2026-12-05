@@ -2428,7 +2428,27 @@ async function verifyDomain() {
 
 function renderPlan(tenant, siteUrl) {
   const plan = tenant.plan || {};
+  const rupees = (value) =>
+    `₹${Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+  const currentPrice = Number(plan.price) || 0;
+  const currentCompareAt = Number(plan.compareAtPrice) > currentPrice ? Number(plan.compareAtPrice) : 0;
   setText($('admin-plan'), plan.name || plan.id || 'Birthday site');
+  setText($('admin-plan-price-now'), currentPrice > 0 ? rupees(currentPrice) : 'Free');
+  const wasNode = $('admin-plan-price-was');
+  if (wasNode) {
+    wasNode.hidden = !currentCompareAt;
+    wasNode.textContent = currentCompareAt ? rupees(currentCompareAt) : '';
+  }
+  const offerNode = $('admin-plan-offer');
+  if (offerNode) {
+    const discountPercent = currentCompareAt
+      ? Math.max(1, Math.round(((currentCompareAt - currentPrice) / currentCompareAt) * 100))
+      : 0;
+    offerNode.hidden = !currentCompareAt;
+    offerNode.textContent = currentCompareAt
+      ? plan.offerLabel || `${discountPercent}% off · save ${rupees(currentCompareAt - currentPrice)}`
+      : '';
+  }
   setText($('admin-status'), STATUS_LABELS[tenant.status] || tenant.status || 'Active');
   setText($('admin-expiry'), tenant.expiryDate ? formatDate(tenant.expiryDate) : 'No expiry');
   const link = $('admin-site-link');
@@ -2447,9 +2467,12 @@ function renderPlan(tenant, siteUrl) {
       .map((row) => {
         const current = String(row.id || '') === String(plan.id || '');
         const days = Number(row.durationDays) > 0 ? ` · ${Number(row.durationDays)} days` : '';
+        const price = Number(row.price) || 0;
+        const compareAt = Number(row.compareAtPrice) > price ? Number(row.compareAtPrice) : 0;
+        const pricing = price > 0 ? ` · ${rupees(price)}${compareAt ? ` (was ${rupees(compareAt)})` : ''}` : '';
         return `<option value="${esc(row.id || '')}" ${current ? 'selected' : ''}>${esc(
           row.name || row.id || 'Plan'
-        )}${esc(days)}</option>`;
+        )}${esc(days)}${esc(pricing)}</option>`;
       })
       .join('');
   }

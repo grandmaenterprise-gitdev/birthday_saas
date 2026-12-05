@@ -14,7 +14,7 @@ const drive = require('./lib/drive');
 // Task 15: the Super Admin's Drive doubles as the platform's photo bucket.
 const platformDrive = require('./lib/platform-drive');
 const tenancy = require('./lib/tenancy');
-const { createPlatformConfig } = require('./lib/platform');
+const { createPlatformConfig, planOffer } = require('./lib/platform');
 const provisioning = require('./lib/provisioning');
 const { getPaymentProvider } = require('./lib/payments/cashfree');
 const emailModule = require('./lib/email');
@@ -5854,6 +5854,17 @@ function dashboardGlobalThemes(tenant, config) {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Sale-pricing fields every public plan response shares. */
+function planPricingFields(plan) {
+  const offer = planOffer(plan);
+  return {
+    compareAtPrice: offer.compareAtPrice,
+    offerLabel: offer.offerLabel,
+    savings: offer.savings,
+    discountPercent: offer.discountPercent,
+  };
+}
+
 function dashboardPayload(req, tenant, config, users, globalThemes = [], platformPlans = []) {
   const guests = users.map(guestRow);
   const drive = dashboardDriveView(config);
@@ -5876,6 +5887,8 @@ function dashboardPayload(req, tenant, config, users, globalThemes = [], platfor
       plan: {
         id: tenant.planId || '',
         name: tenant.planName || '',
+        price: dashboardPlan ? Number(dashboardPlan.price) || 0 : 0,
+        ...planPricingFields(dashboardPlan || {}),
         aiElements: dashboardPlan && dashboardPlan.aiElements ? dashboardPlan.aiElements : {},
       },
       status: tenantLiveStatus(tenant),
@@ -5892,6 +5905,7 @@ function dashboardPayload(req, tenant, config, users, globalThemes = [], platfor
       id: plan.id,
       name: plan.name,
       price: Number(plan.price) || 0,
+      ...planPricingFields(plan),
       currency: plan.currency || 'INR',
       durationDays: Number(plan.durationDays) || 30,
       maxGuests: Number(plan.maxGuests) || null,
@@ -7343,6 +7357,7 @@ async function draftPayload(req, draft) {
         id: plan.id,
         name: plan.name,
         price: plan.price,
+        ...planPricingFields(plan),
         currency: plan.currency,
         durationDays: plan.durationDays,
         maxGuests: plan.maxGuests,
@@ -7533,6 +7548,7 @@ app.get(
           id: plan.id,
           name: plan.name,
           price: plan.price,
+          ...planPricingFields(plan),
           currency: plan.currency,
           durationDays: plan.durationDays,
           maxGuests: plan.maxGuests,
@@ -9170,6 +9186,7 @@ app.get(
           name: plan.name,
           description: plan.description || '',
           price: plan.price,
+          ...planPricingFields(plan),
           currency: plan.currency,
           durationDays: plan.durationDays,
           maxGuests: plan.maxGuests,

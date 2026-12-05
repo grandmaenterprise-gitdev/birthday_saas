@@ -46,6 +46,13 @@ unless stated otherwise.
   partner or apply one policy to a selected group. A new **Vendor commission**
   section supports percentage, flat-per-order, flat-per-unit, minimum order
   value/MOQ and subscription terms, globally or per vendor.
+- **Plan sale pricing.** Plans can now carry an optional `compareAtPrice` and
+  `offerLabel`, edited in Super Admin → Plans & pricing. The regular price is
+  shown struck through with a save/discount badge on the landing pricing cards,
+  the `/start` plan picker, the checkout summary and Party HQ → Plan, while
+  `price` remains the amount checkout charges. A compare price that is not
+  strictly higher than the sale price is rejected on save and ignored when
+  reading stored data, so coupons, payments and entitlements are unchanged.
 
 ### Changed
 - Provider cards show the transport (`API`, `SMTP` or `Server`) and SMTP config

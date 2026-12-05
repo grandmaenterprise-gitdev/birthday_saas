@@ -432,6 +432,67 @@ async function run() {
       JSON.stringify(planUpdate.json?.plan?.adminPanels || {})
     );
 
+    const salePlan = await call('/api/super/plans/starter', {
+      method: 'PUT',
+      cookie,
+      body: { price: 999, compareAtPrice: 1499, offerLabel: 'Friday Sale' },
+    });
+    check(
+      'plan sale price saves with derived fields',
+      salePlan.status === 200 &&
+        salePlan.json?.plan?.compareAtPrice === 1499 &&
+        salePlan.json?.plan?.offerLabel === 'Friday Sale' &&
+        salePlan.json?.plan?.savings === 500 &&
+        salePlan.json?.plan?.discountPercent === 33,
+      JSON.stringify(salePlan.json?.plan || {})
+    );
+
+    const publicPlans = await call('/api/plans');
+    const publicStarter = (publicPlans.json?.plans || []).find((plan) => plan.id === 'starter');
+    check(
+      'public plans expose the sale fields',
+      publicPlans.status === 200 &&
+        publicStarter?.price === 999 &&
+        publicStarter?.compareAtPrice === 1499 &&
+        publicStarter?.offerLabel === 'Friday Sale' &&
+        publicStarter?.savings === 500,
+      JSON.stringify(publicStarter || {})
+    );
+
+    const pricedTenant = await call('/api/dashboard/tenant', { key });
+    check(
+      'Party HQ receives the plan sale fields',
+      pricedTenant.status === 200 &&
+        pricedTenant.json?.tenant?.plan?.price === 999 &&
+        pricedTenant.json?.tenant?.plan?.compareAtPrice === 1499 &&
+        pricedTenant.json?.tenant?.plan?.savings === 500,
+      JSON.stringify(pricedTenant.json?.tenant?.plan || {})
+    );
+
+    const badSalePlan = await call('/api/super/plans/starter', {
+      method: 'PUT',
+      cookie,
+      body: { price: 999, compareAtPrice: 999 },
+    });
+    check(
+      'original price must exceed the sale price',
+      badSalePlan.status === 400,
+      `${badSalePlan.status} ${badSalePlan.json?.error || ''}`
+    );
+
+    const clearedSalePlan = await call('/api/super/plans/starter', {
+      method: 'PUT',
+      cookie,
+      body: { price: 999, compareAtPrice: 0, offerLabel: 'Ignored' },
+    });
+    check(
+      'clearing the original price clears the badge',
+      clearedSalePlan.status === 200 &&
+        clearedSalePlan.json?.plan?.compareAtPrice === 0 &&
+        clearedSalePlan.json?.plan?.offerLabel === '',
+      JSON.stringify(clearedSalePlan.json?.plan || {})
+    );
+
     const adminConfig = await call('/api/admin/config', { key });
     check(
       'plan hides the Party HQ section',
