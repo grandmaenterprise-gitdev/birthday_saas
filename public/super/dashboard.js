@@ -23,7 +23,7 @@ const SECTIONS = [
   { id: 'coupons', label: 'Coupons', icon: '🎟', group: 'Commerce', subtitle: 'Discount codes and redemption limits' },
   { id: 'themes', label: 'Themes', icon: '🎨', group: 'Experience', subtitle: 'Catalog, tiers and publication state' },
   { id: 'plans', label: 'Plans & pricing', icon: '🏷', group: 'Experience', subtitle: 'Commercial ladder and commission settings' },
-  { id: 'content', label: 'Content', icon: '✎', group: 'Experience', subtitle: 'Landing, policy pages and header/footer placement' },
+  { id: 'content', label: 'Content', icon: '✎', group: 'Experience', subtitle: 'Landing, policy pages, holding pages and header/footer placement' },
   { id: 'ai-themes', label: 'AI elements', icon: '✨', group: 'Experience', subtitle: 'Theme review queue and AI provider settings' },
   { id: 'security', label: 'Security & limits', icon: '🛡', group: 'Platform', subtitle: 'Rate limits, violations and OTP health' },
   { id: 'gateways', label: 'Payment gateways', icon: '💠', group: 'Platform', subtitle: 'Provider priority, test mode and keys' },
@@ -34,7 +34,7 @@ const SECTIONS = [
   { id: 'sessions', label: 'Sessions & cookies', icon: '⏱', group: 'Platform', subtitle: 'How long an invitee stays signed in - platform, site or partner' },
   { id: 'audit', label: 'Audit log', icon: '📜', group: 'Platform', subtitle: 'Append-only record of every mutation' },
   { id: 'support', label: 'Support inbox', icon: '💬', group: 'Platform', subtitle: 'Contact-form conversations' },
-  { id: 'maintenance', label: 'Maintenance mode', icon: '🚧', group: 'Platform', subtitle: 'Pause public traffic without locking admins out' },
+  { id: 'maintenance', label: 'Site mode', icon: '🚦', group: 'Platform', subtitle: 'Switch Live, Maintenance or Coming soon and design the holding pages' },
   { id: 'health', label: 'System health', icon: '🫀', group: 'Platform', subtitle: 'Firestore, server, backups and errors' },
 ];
 
@@ -117,6 +117,29 @@ function timeAgo(value) {
   if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
   if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
   return dateLabel(value);
+}
+
+function syncCoffeeLink(support) {
+  const link = document.getElementById('coffee-link');
+  if (!link) return;
+  const active = Boolean(support && support.enabled && support.showInSuperAdmin && support.url);
+  link.hidden = !active;
+  if (!active) return;
+  link.href = support.url;
+  link.title = support.note || 'Support Little Munchkins';
+  const emoji = document.getElementById('coffee-emoji');
+  const label = document.getElementById('coffee-label');
+  if (emoji) emoji.textContent = support.emoji || '☕';
+  if (label) label.textContent = support.label || 'Buy me a coffee';
+}
+
+async function loadCoffeeLink() {
+  try {
+    const data = await api('/api/super/maintenance');
+    syncCoffeeLink(data.maintenance?.support);
+  } catch (error) {
+    if (error?.status !== 401) console.warn('Could not load the coffee link', error);
+  }
 }
 
 function statusBadge(status) {
@@ -6597,6 +6620,280 @@ const CONTENT_PLACEMENTS = [
 ];
 const CONTENT_BUILT_INS = new Set(Object.keys(CONTENT_PAGE_META));
 
+const HOLDING_META = {
+  maintenance: { label: 'Maintenance page', icon: '🚧', tone: 'gold' },
+  upcoming: { label: 'Coming soon page', icon: '🚀', tone: 'violet' },
+};
+
+function holdingMeta(kind) {
+  return HOLDING_META[kind] || HOLDING_META.maintenance;
+}
+
+function holdingPreviewUrl(kind, draft = true) {
+  return `/api/super/maintenance/preview?kind=${encodeURIComponent(kind)}&draft=${draft ? '1' : '0'}`;
+}
+
+function holdingDraft(presence, kind) {
+  return (presence && presence.drafts && presence.drafts[kind]) || null;
+}
+
+function holdingVersion(presence, kind) {
+  return holdingDraft(presence, kind) || (presence && presence.pages && presence.pages[kind]) || {};
+}
+
+function localDateTimeValue(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (number) => String(number).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
+    date.getHours()
+  )}:${pad(date.getMinutes())}`;
+}
+
+function holdingField(
+  name,
+  label,
+  value,
+  { multiline = false, max = '', type = 'text', required = false } = {}
+) {
+  const id = `holding-${name}`;
+  return `<div class="field"><label for="${id}">${escapeHtml(label)}</label>
+    ${
+      multiline
+        ? `<textarea class="textarea" id="${id}" name="${escapeHtml(name)}" rows="4" maxlength="${
+            max || 1200
+          }"${required ? ' required' : ''}>${escapeHtml(value || '')}</textarea>`
+        : `<input class="input" id="${id}" name="${escapeHtml(name)}" type="${escapeHtml(type)}" value="${escapeHtml(
+            value || ''
+          )}"${max ? ` maxlength="${max}"` : ''}${required ? ' required' : ''} />`
+    }
+  </div>`;
+}
+
+function holdingEditorBody(kind, page, presence) {
+  const meta = holdingMeta(kind);
+  const active = presence.mode === kind;
+  const draft = holdingDraft(presence, kind);
+  return `<form id="holding-form" class="stack-12">
+    <div class="alert ${active ? 'green' : 'blue'}">
+      <strong>${escapeHtml(meta.icon)} ${escapeHtml(meta.label)}</strong>
+      <span>${active ? 'This template is live for visitors right now.' : 'Saved drafts do not affect the public site until you publish and switch this mode on.'}</span>
+    </div>
+    ${draft ? '<div class="alert gold"><strong>An unpublished draft is loaded.</strong><span>Publish it when you are happy, or keep editing.</span></div>' : ''}
+    <div class="inline-fields">
+      ${holdingField('eyebrow', 'Eyebrow', page.eyebrow, { max: 100 })}
+      ${holdingField('badge', 'Corner badge', page.badge, { max: 60 })}
+      ${holdingField('progressLabel', 'Progress label', page.progressLabel, { max: 80 })}
+    </div>
+    ${holdingField('title', 'Big headline', page.title, { max: 140, required: true })}
+    ${holdingField('highlight', 'Highlighted words', page.highlight, { max: 80 })}
+    <p class="hint">The highlighted words get the animated shimmer. They must appear inside the headline to take effect.</p>
+    ${holdingField('message', 'Visitor message', page.message, { multiline: true, max: 1200 })}
+    <div class="inline-fields">
+      ${holdingField('primaryCtaLabel', 'Primary button label', page.primaryCtaLabel, { max: 60 })}
+      ${holdingField('primaryCtaHref', 'Primary button link', page.primaryCtaHref, { max: 500 })}
+      ${holdingField('secondaryCtaLabel', 'Secondary button label', page.secondaryCtaLabel, { max: 60 })}
+      ${holdingField('secondaryCtaHref', 'Secondary button link', page.secondaryCtaHref, { max: 500 })}
+    </div>
+    <div class="inline-fields">
+      ${holdingField('countdownLabel', 'Countdown label', page.countdownLabel, { max: 60 })}
+      ${holdingField('countdownAt', 'Countdown target', localDateTimeValue(page.countdownAt), { type: 'datetime-local' })}
+      ${holdingField('accent', 'Accent colour', page.accent || '#ff5c93', { type: 'color' })}
+    </div>
+    ${holdingField('footerNote', 'Footer note', page.footerNote, { multiline: true, max: 240 })}
+    <div class="flex flex-wrap" style="gap:12px 22px">
+      <label class="check"><input type="checkbox" name="showCountdown" ${
+        page.showCountdown ? 'checked' : ''
+      } /> Show the live countdown</label>
+      <label class="check"><input type="checkbox" name="showConfetti" ${
+        page.showConfetti ? 'checked' : ''
+      } /> Confetti burst</label>
+      <label class="check"><input type="checkbox" name="showBalloons" ${
+        page.showBalloons ? 'checked' : ''
+      } /> Floating balloons</label>
+      <label class="check"><input type="checkbox" name="showSparkles" ${
+        page.showSparkles ? 'checked' : ''
+      } /> Twinkling sparkles</label>
+    </div>
+    <p class="hint">Every field is escaped on render. Button links may use https://, http://, a leading slash, mailto: or tel:.</p>
+  </form>`;
+}
+
+function collectHoldingPage(form) {
+  const page = {};
+  for (const input of form.querySelectorAll('input[name], textarea[name], select[name]')) {
+    page[input.name] = input.type === 'checkbox' ? input.checked : input.value;
+  }
+  return page;
+}
+
+function openHoldingPageEditor(kind, presence, { page = null } = {}) {
+  const meta = holdingMeta(kind);
+  const saved = page || holdingVersion(presence, kind);
+  const hasDraft = Boolean(holdingDraft(presence, kind));
+  const wrap = openModal({
+    title: `Design the ${meta.label.toLowerCase()}`,
+    subtitle: 'Save a draft, preview it privately, then publish and switch the site mode on when ready.',
+    wide: true,
+    body: holdingEditorBody(kind, saved, presence),
+    footer: `<button class="btn btn-ghost" type="button" data-close>Cancel</button>
+      <button class="btn btn-ghost" type="button" id="holding-save">Save draft</button>
+      <button class="btn btn-soft" type="button" id="holding-preview">Preview draft ↗</button>
+      <button class="btn btn-soft" type="button" id="holding-publish">Publish</button>
+      <button class="btn btn-primary" type="button" id="holding-publish-on">Publish &amp; switch on</button>`,
+  });
+  const form = wrap.querySelector('#holding-form');
+
+  async function saveDraft() {
+    if (!form || !form.reportValidity()) {
+      throw new Error('Check the highlighted fields before saving this holding page.');
+    }
+    const result = await api(`/api/super/maintenance/draft/${encodeURIComponent(kind)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ page: collectHoldingPage(form) }),
+    });
+    syncCoffeeLink(result.maintenance?.support);
+    return result;
+  }
+
+  wrap.querySelector('#holding-save')?.addEventListener('click', (event) => {
+    runAction(event.currentTarget, async () => {
+      await saveDraft();
+      toast(`${meta.label} saved as a draft.`, 'success');
+      await refreshCurrent();
+    });
+  });
+
+  wrap.querySelector('#holding-preview')?.addEventListener('click', (event) => {
+    const previewWindow = window.open('about:blank', '_blank');
+    if (previewWindow) previewWindow.opener = null;
+    runAction(event.currentTarget, async () => {
+      try {
+        await saveDraft();
+        const url = `${holdingPreviewUrl(kind, true)}&t=${Date.now()}`;
+        if (previewWindow && !previewWindow.closed) {
+          previewWindow.location.replace(url);
+        } else {
+          window.open(url, '_blank', 'noopener');
+        }
+        toast('Draft saved. The private preview is ready.', 'success');
+        await refreshCurrent();
+      } catch (error) {
+        if (previewWindow && !previewWindow.closed) previewWindow.close();
+        throw error;
+      }
+    });
+  });
+
+  async function publish(activate) {
+    await saveDraft();
+    const result = await api(`/api/super/maintenance/publish/${encodeURIComponent(kind)}`, {
+      method: 'POST',
+      body: JSON.stringify({ activate }),
+    });
+    syncCoffeeLink(result.maintenance?.support);
+    closeOverlay();
+    toast(
+      activate
+        ? `${meta.label} published. Site mode is now ${result.maintenance?.modeLabel || kind}.`
+        : `${meta.label} published for the next time this mode is switched on.`,
+      'success'
+    );
+    await refreshCurrent();
+  }
+
+  wrap.querySelector('#holding-publish')?.addEventListener('click', (event) => {
+    runAction(event.currentTarget, async () => publish(false));
+  });
+
+  wrap.querySelector('#holding-publish-on')?.addEventListener('click', async (event) => {
+    const confirmed = await askConfirm({
+      title: `Publish and switch on the ${meta.label.toLowerCase()}?`,
+      message:
+        'The draft replaces the published holding page and every public page switches to this mode immediately.',
+      confirmLabel: 'Publish & switch on',
+      danger: kind === 'maintenance',
+    });
+    if (!confirmed) return;
+    runAction(event.currentTarget, async () => publish(true));
+  });
+
+  if (!hasDraft && form) {
+    const note = wrap.querySelector('.modal-body .alert.gold');
+    if (note) note.remove();
+  }
+}
+
+function holdingPageCard(kind, presence, { allowReset = false } = {}) {
+  const meta = holdingMeta(kind);
+  const page = holdingVersion(presence, kind);
+  const draft = holdingDraft(presence, kind);
+  const active = presence.mode === kind;
+  return `<article class="card card-pad stack-8">
+    <div class="flex" style="justify-content:space-between;align-items:center;gap:8px">
+      <h3 style="margin:0">${meta.icon} ${escapeHtml(meta.label)}</h3>
+      ${active ? '<span class="badge green">Active now</span>' : '<span class="badge dark">Standby</span>'}
+    </div>
+    <div class="flex flex-wrap gap-8">
+      <span class="badge blue">Published</span>
+      ${draft ? '<span class="badge gold">Draft waiting</span>' : '<span class="badge dark">No draft</span>'}
+    </div>
+    <p class="small" style="margin:0"><strong>${escapeHtml(page.title || 'Untitled')}</strong></p>
+    <p class="small muted" style="margin:0">${escapeHtml((page.message || '').slice(0, 150))}</p>
+    <div class="small muted">${
+      draft
+        ? `Draft saved ${timeAgo(presence.draftUpdatedAt)}`
+        : presence.publishedAt
+          ? `Published ${timeAgo(presence.publishedAt)}`
+          : 'Shipped template'
+    } · ${escapeHtml(page.accent || '')}</div>
+    <div class="flex flex-wrap" style="gap:6px">
+      <button class="btn btn-sm btn-primary" type="button" data-holding-edit="${escapeHtml(kind)}">Design page</button>
+      ${draft ? `<a class="btn btn-sm btn-soft" href="${holdingPreviewUrl(kind, true)}" target="_blank" rel="noopener">Preview draft ↗</a>` : ''}
+      <a class="btn btn-sm btn-link" href="${holdingPreviewUrl(kind, false)}" target="_blank" rel="noopener">Preview published ↗</a>
+      ${
+        allowReset
+          ? `<button class="btn btn-sm btn-ghost" type="button" data-holding-reset="${escapeHtml(kind)}">Reset</button>`
+          : ''
+      }
+    </div>
+  </article>`;
+}
+
+function bindHoldingPageActions(presence, { allowReset = false } = {}) {
+  root.querySelectorAll('[data-holding-edit]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const kind = button.dataset.holdingEdit;
+      if (kind) openHoldingPageEditor(kind, presence);
+    });
+  });
+  if (!allowReset) return;
+  root.querySelectorAll('[data-holding-reset]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const kind = button.dataset.holdingReset;
+      const meta = holdingMeta(kind);
+      const confirmed = await askConfirm({
+        title: `Reset the ${meta.label.toLowerCase()}?`,
+        message: 'The shipped copy and visuals replace both the published page and any draft. The site mode is not changed.',
+        confirmLabel: 'Reset page',
+        danger: true,
+      });
+      if (!confirmed) return;
+      try {
+        await api(`/api/super/maintenance/reset/${encodeURIComponent(kind)}`, {
+          method: 'POST',
+          body: '{}',
+        });
+        toast(`${meta.label} reset.`, 'success');
+        await refreshCurrent();
+      } catch (error) {
+        reportError(error);
+      }
+    });
+  });
+}
+
 function contentMetaFor(page, value) {
   return CONTENT_PAGE_META[page] || {
     label: (value && (value.label || value.navLabel || value.heading)) || page || 'New page',
@@ -6749,7 +7046,11 @@ function openContentEditor(page, data, { isNew = false } = {}) {
 }
 
 async function renderContent() {
-  const data = await api('/api/super/content');
+  const [data, presenceData] = await Promise.all([
+    api('/api/super/content'),
+    api('/api/super/maintenance'),
+  ]);
+  const presence = presenceData.maintenance || { mode: 'live', pages: {}, drafts: {} };
   const pages = data.pages || {};
   const pageKeys = Object.keys(pages).sort((a, b) => {
     const left = Number(pages[a].order) || 100;
@@ -6796,9 +7097,32 @@ async function renderContent() {
       <div class="card kpi teal"><div class="kpi-label">Last published</div><div class="kpi-value" style="font-size:1.15rem">${escapeHtml(timeAgo(data.updatedAt))}</div><div class="kpi-sub">${escapeHtml(data.updatedBy || 'Seed content')}</div><span class="kpi-icon">🚀</span></div>
       <div class="card kpi violet"><div class="kpi-label">Public API</div><div class="kpi-value" style="font-size:1.15rem">/api/content</div><div class="kpi-sub">Header/footer links included</div><span class="kpi-icon">🔌</span></div>
     </div>
+    <div class="card card-pad mb-16 stack-12">
+      <div class="flex flex-wrap" style="justify-content:space-between;align-items:flex-start;gap:12px">
+        <div>
+          <h3 style="margin:0">Holding page studio</h3>
+          <p class="small muted" style="margin:4px 0 0">Design the full-screen Maintenance and Coming soon pages, preview them privately, then publish without touching the live site.</p>
+        </div>
+        <div class="flex flex-wrap" style="gap:8px;align-items:center">
+          <span class="badge ${presence.mode === 'live' ? 'green' : 'gold'}">Site mode: ${escapeHtml(
+            presence.modeLabel || presence.mode
+          )}</span>
+          <a class="btn btn-sm btn-link" href="#maintenance">Open Site mode →</a>
+        </div>
+      </div>
+      <div class="grid grid-2">
+        ${holdingPageCard('maintenance', presence)}
+        ${holdingPageCard('upcoming', presence)}
+      </div>
+      <div class="alert blue">
+        <strong>Draft → preview → publish → switch on.</strong>
+        <span>Edits stay private as drafts. The existing public page stays untouched until you publish and choose the mode in Site mode.</span>
+      </div>
+    </div>
     <div class="alert blue mb-16">Create policy pages, choose whether each link appears in the public header, footer, both or nowhere, and publish or keep a draft. Built-in pages can be hidden; extra pages can also be deleted.</div>
     <div class="grid grid-2">${rows}</div>`;
   root.querySelector('#content-add')?.addEventListener('click', () => openContentEditor('', {}, { isNew: true }));
+  bindHoldingPageActions(presence);
   root.querySelectorAll('[data-content-edit]').forEach((button) => {
     const page = button.dataset.contentEdit;
     button.addEventListener('click', () => pages[page] && openContentEditor(page, pages[page]));
@@ -7800,63 +8124,223 @@ async function renderFlags(params) {
 }
 
 
-/* ------------------------- phase 4: maintenance mode -------------------- */
+/* ----------------------------- phase 4: site mode ----------------------- */
+
+const SITE_MODE_OPTIONS = [
+  {
+    id: 'live',
+    icon: '✅',
+    label: 'Live',
+    tone: 'green',
+    text: 'The real landing page, sign-up wizard and every published birthday site are open.',
+  },
+  {
+    id: 'maintenance',
+    icon: '🚧',
+    label: 'Maintenance',
+    tone: 'gold',
+    text: 'Public pages show the 503 maintenance experience. Admins and health probes stay online.',
+  },
+  {
+    id: 'upcoming',
+    icon: '🚀',
+    label: 'Coming soon',
+    tone: 'violet',
+    text: 'Public pages show the interactive launch teaser with a 200 response and noindex.',
+  },
+];
+
+function siteModeCard(option, presence) {
+  const active = presence.mode === option.id;
+  return `<button class="card card-pad stack-8" type="button" data-site-mode="${option.id}" aria-pressed="${active}"
+      style="text-align:left;border:2px solid ${
+        active ? 'var(--pink)' : 'var(--line)'
+      };background:${active ? 'var(--pink-soft)' : '#fff'};cursor:pointer">
+    <div class="flex" style="justify-content:space-between;align-items:center;gap:8px">
+      <h3 style="margin:0">${option.icon} ${option.label}</h3>
+      <span class="badge ${active ? option.tone : 'dark'}">${active ? 'Current' : 'Switch'}</span>
+    </div>
+    <p class="small muted" style="margin:0">${escapeHtml(option.text)}</p>
+  </button>`;
+}
+
+function siteModeOverviewHtml(current) {
+  const tone = current.mode === 'live' ? 'green' : current.mode === 'upcoming' ? 'blue' : 'red';
+  return `<div class="alert ${tone} mb-16" style="align-items:center">
+      <strong>Site mode: ${escapeHtml(current.modeLabel || current.mode)}</strong>
+      <span class="small">${
+        current.mode === 'live'
+          ? 'Public traffic is serving normally.'
+          : `Holding page active since ${dateTimeLabel(current.startsAt)}.`
+      } Last changed ${timeAgo(current.updatedAt)} by ${escapeHtml(current.updatedBy || '—')}.</span>
+    </div>
+    <div class="grid grid-3 mb-16">${SITE_MODE_OPTIONS.map((option) =>
+      siteModeCard(option, current)
+    ).join('')}</div>`;
+}
+
+function siteModeStudioHtml(current) {
+  return `<div class="card card-pad mb-16 stack-12">
+      <div class="flex flex-wrap" style="justify-content:space-between;align-items:flex-start;gap:12px">
+        <div>
+          <h3 style="margin:0">Holding page studio</h3>
+          <p class="small muted" style="margin:4px 0 0">Every line of copy, both buttons, the countdown, colours, confetti, balloons and sparkles are editable here. Drafts never touch the live site.</p>
+        </div>
+        <a class="btn btn-sm btn-link" href="#content">Also in Content →</a>
+      </div>
+      <div class="grid grid-2">
+        ${holdingPageCard('maintenance', current, { allowReset: true })}
+        ${holdingPageCard('upcoming', current, { allowReset: true })}
+      </div>
+    </div>`;
+}
+
+function siteModeCoffeeHtml(current) {
+  const support = current.support || {};
+  const preview =
+    support.enabled && support.url
+      ? `<a class="btn btn-sm btn-soft" href="${escapeHtml(
+          support.url
+        )}" target="_blank" rel="noopener noreferrer">Open coffee link ↗</a>`
+      : '';
+  return `<form class="card card-pad stack-12" id="coffee-form">
+      <div class="flex" style="justify-content:space-between;align-items:center;gap:8px">
+        <h3 style="margin:0">☕ Buy me a coffee link</h3>
+        <span class="badge ${support.enabled ? 'green' : 'dark'}">${
+          support.enabled ? 'Configured' : 'Off'
+        }</span>
+      </div>
+      <p class="small muted" style="margin:0">Set this here once and it appears in the Super Admin top bar. You can also show it on the holding pages.</p>
+      <label class="check"><input type="checkbox" name="enabled" ${
+        support.enabled ? 'checked' : ''
+      } /> Switch the coffee link on</label>
+      <div class="inline-fields">
+        <div class="field"><label for="coffee-emoji-input">Emoji</label>
+          <input class="input" id="coffee-emoji-input" name="emoji" maxlength="8" value="${escapeHtml(
+            support.emoji || '☕'
+          )}" /></div>
+        <div class="field"><label for="coffee-label-input">Button label</label>
+          <input class="input" id="coffee-label-input" name="label" maxlength="50" value="${escapeHtml(
+            support.label || 'Buy me a coffee'
+          )}" /></div>
+      </div>
+      <div class="field"><label for="coffee-url-input">Link URL</label>
+        <input class="input" id="coffee-url-input" name="url" maxlength="500" placeholder="https://buymeacoffee.com/yourname" value="${escapeHtml(
+          support.url || ''
+        )}" /></div>
+      <div class="field"><label for="coffee-note-input">Tooltip / holding-page note</label>
+        <textarea class="textarea" id="coffee-note-input" name="note" rows="2" maxlength="180">${escapeHtml(
+          support.note || ''
+        )}</textarea></div>
+      <div class="flex flex-wrap" style="gap:10px 20px">
+        <label class="check"><input type="checkbox" name="showInSuperAdmin" ${
+          support.showInSuperAdmin ? 'checked' : ''
+        } /> Show in the Super Admin top bar</label>
+        <label class="check"><input type="checkbox" name="showOnHoldingPage" ${
+          support.showOnHoldingPage ? 'checked' : ''
+        } /> Show on holding pages</label>
+      </div>
+      <div class="flex flex-wrap" style="justify-content:space-between;align-items:center;gap:8px">
+        <span>${preview}</span>
+        <button class="btn btn-primary btn-sm" type="submit">Save coffee link</button>
+      </div>
+    </form>`;
+}
+
+function siteModeTrafficHtml(current) {
+  return `<div class="card card-pad stack-12">
+      <h3 style="margin:0">Traffic controls</h3>
+      <form id="maintenance-settings" class="stack-12">
+        <label class="check"><input type="checkbox" name="allowAdminIps" ${
+          current.allowAdminIps ? 'checked' : ''
+        } /> Let localhost and configured admin IPs bypass the holding page</label>
+        <div class="alert blue">The Super Admin console, login, health probes and webhooks are always reachable. Turn this bypass off to see exactly what visitors see from your own browser.</div>
+        <button class="btn btn-primary btn-sm" type="submit">Save traffic controls</button>
+      </form>
+      <div class="alert green">Coming soon returns a friendly 200 page with <code>noindex</code>; Maintenance returns 503 with <code>Retry-After</code>. Both keep search engines out of the holding screen.</div>
+      <div class="small muted">Need to speak to visitors? Add a support address to a button or footer note in the page designer.</div>
+    </div>`;
+}
 
 async function renderMaintenance() {
   const data = await api('/api/super/maintenance');
   const current = data.maintenance || {};
   root.innerHTML = `${pageHeader('maintenance')}
-    <div class="alert ${current.enabled ? 'red' : 'green'} mb-16" style="align-items:center">
-      <strong>${current.enabled ? 'Maintenance mode is ON' : 'Public traffic is serving normally'}</strong>
-      <span class="small">${current.enabled ? `Since ${dateTimeLabel(current.startsAt)}` : 'Toggle it on below when you need a safe window.'}</span>
-    </div>
-    <div class="card mb-16">
-      <div class="card-body">
-        <form id="maintenance-form" class="stack-12">
-          <label class="check"><input type="checkbox" name="enabled" ${current.enabled ? 'checked' : ''} /> Put public pages into maintenance mode</label>
-          <div class="field"><label for="maintenance-message">Visitor message</label>
-            <textarea class="textarea" id="maintenance-message" name="message" rows="4" maxlength="800">${escapeHtml(current.message || '')}</textarea></div>
-          <label class="check"><input type="checkbox" name="allowAdminIps" ${current.allowAdminIps ? 'checked' : ''} /> Keep admin dashboard and API reachable for signed-in admins</label>
-          <div class="alert blue">The super dashboard, login, health probes, and static assets always stay reachable. Public pages return HTTP 503 with the message above.</div>
-          <div class="flex" style="justify-content:space-between;align-items:center">
-            <span class="small muted">Last changed ${timeAgo(current.updatedAt)} by ${escapeHtml(current.updatedBy || '—')}</span>
-            <button class="btn btn-primary" type="submit">Save maintenance settings</button>
-          </div>
-        </form>
-      </div>
-    </div>
-    <div class="grid grid-2">
-      <div class="card card-pad stack-8"><h3 style="margin:0">What stays online</h3><ul class="small" style="margin:0;padding-left:18px"><li>Super admin dashboard and login</li><li>Health and uptime probes</li><li>Static assets needed by the maintenance page</li><li>Signed-in admin API requests (when enabled above)</li></ul></div>
-      <div class="card card-pad stack-8"><h3 style="margin:0">Suggested playbook</h3><ol class="small" style="margin:0;padding-left:18px"><li>Post an update on status channels.</li><li>Enable maintenance mode with a clear message.</li><li>Run the change, then watch <a href="#health">System health</a>.</li><li>Turn maintenance off and confirm a public page loads.</li></ol></div>
-    </div>`;
+    ${siteModeOverviewHtml(current)}
+    ${siteModeStudioHtml(current)}
+    <div class="grid grid-2 mb-16">${siteModeCoffeeHtml(current)}${siteModeTrafficHtml(current)}</div>`;
+  bindSiteModeActions(current);
+  bindHoldingPageActions(current, { allowReset: true });
+}
 
-  document.getElementById('maintenance-form')?.addEventListener('submit', async (event) => {
+function bindSiteModeActions(current) {
+  root.querySelectorAll('[data-site-mode]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const mode = button.dataset.siteMode;
+      if (!mode || mode === current.mode) return;
+      const option = SITE_MODE_OPTIONS.find((row) => row.id === mode);
+      if (mode !== 'live') {
+        const confirmed = await askConfirm({
+          title: `Switch the public site to ${option?.label || mode}?`,
+          message:
+            mode === 'upcoming'
+              ? 'Every public page will show the Coming soon template until you switch back to Live.'
+              : 'Every public page will show the maintenance holding page until you switch back to Live.',
+          confirmLabel: `Switch to ${option?.label || mode}`,
+          danger: true,
+        });
+        if (!confirmed) return;
+      }
+      button.disabled = true;
+      try {
+        await api('/api/super/maintenance', {
+          method: 'PUT',
+          body: JSON.stringify({ mode }),
+        });
+        toast(`Site mode switched to ${option?.label || mode}.`, 'success');
+        await refreshCurrent();
+      } catch (error) {
+        button.disabled = false;
+        reportError(error);
+      }
+    });
+  });
+
+  document.getElementById('coffee-form')?.addEventListener('submit', (event) => {
     event.preventDefault();
     const form = event.currentTarget;
-    const nextEnabled = fieldChecked(form, 'enabled');
-    if (nextEnabled && !current.enabled) {
-      const confirmed = await askConfirm({
-        title: 'Enable maintenance mode?',
-        message: 'Every public page will show a 503 maintenance screen until you turn this off.',
-        confirmLabel: 'Enable maintenance',
-        danger: true,
-      });
-      if (!confirmed) return;
-    }
-    try {
-      await api('/api/super/maintenance', {
+    runAction(form.querySelector('button[type="submit"]'), async () => {
+      const result = await api('/api/super/maintenance', {
         method: 'PUT',
         body: JSON.stringify({
-          enabled: nextEnabled,
-          message: fieldValue(form, 'message'),
-          allowAdminIps: fieldChecked(form, 'allowAdminIps'),
+          support: {
+            enabled: fieldChecked(form, 'enabled'),
+            label: fieldValue(form, 'label'),
+            url: fieldValue(form, 'url'),
+            emoji: fieldValue(form, 'emoji'),
+            note: fieldValue(form, 'note'),
+            showInSuperAdmin: fieldChecked(form, 'showInSuperAdmin'),
+            showOnHoldingPage: fieldChecked(form, 'showOnHoldingPage'),
+          },
         }),
       });
-      toast(nextEnabled ? 'Maintenance mode enabled.' : 'Maintenance mode disabled.', 'success');
+      syncCoffeeLink(result.maintenance?.support);
+      toast('Coffee link saved.', 'success');
       await refreshCurrent();
-    } catch (error) {
-      reportError(error);
-    }
+    });
+  });
+
+  document.getElementById('maintenance-settings')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    runAction(form.querySelector('button[type="submit"]'), async () => {
+      await api('/api/super/maintenance', {
+        method: 'PUT',
+        body: JSON.stringify({ allowAdminIps: fieldChecked(form, 'allowAdminIps') }),
+      });
+      toast('Traffic controls saved.', 'success');
+      await refreshCurrent();
+    });
   });
 }
 
@@ -9598,6 +10082,7 @@ async function boot() {
     return;
   }
 
+  loadCoffeeLink();
   renderNav();
   window.addEventListener('hashchange', route);
   hamburger?.addEventListener('click', () => {

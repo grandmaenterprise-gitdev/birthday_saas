@@ -661,6 +661,47 @@ Public routes: `/privacy`, `/terms`, `/contact`, `/vendor-policy`,
 `/shipping-policy`, and `/p/<slug>` for pages created in the console. A draft
 page returns the site `404` page and is removed from public navigation.
 
+### Site mode and holding pages (`lib/site-presence.js`)
+
+`config/maintenance` is now a versioned `{mode, allowAdminIps, pages, drafts,
+support}` document. `mode` is `live`, `maintenance` or `upcoming`.
+`pages.maintenance` and `pages.upcoming` hold the published copy; `drafts` hold
+private revisions. The old `{enabled, message}` shape is read as maintenance
+mode with its message folded into `pages.maintenance.message`, so existing
+deployments need no migration. `support` stores the Super Admin coffee link.
+
+Public behaviour is centralised in `runtime-config.maintenanceMiddleware`:
+Maintenance returns HTTP `503` with `Retry-After: 300`; Coming soon returns HTTP
+`200` with `X-Robots-Tag: noindex, nofollow`. Both return `503` JSON for `/api/*`
+with `mode`, `maintenance` and `upcoming` flags. `/super`, `/api/super`, health
+probes, gateway webhooks and the brand fonts used by the holding pages always
+remain reachable. With `allowAdminIps:true`
+(legacy default) loopback and `MAINTENANCE_ADMIN_IPS`/`ADMIN_IP_WHITELIST`/
+`SUPER_ADMIN_IPS` addresses also see the live site; switch it off to preview
+exactly what visitors see. The authenticated preview route works either way.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/api/super/maintenance` | `{maintenance, previewUrls}` with `mode`, `modeLabel`, `pages`, `drafts`, `hasDraft`, `support`, timestamps and legacy `message`. |
+| `PUT` | `/api/super/maintenance` | `{mode?, enabled?, allowAdminIps?, message?, support?}`. `mode` wins over `enabled`; a legacy `message` updates the published Maintenance page. |
+| `PUT` | `/api/super/maintenance/draft/:kind` | Save a private revision for `maintenance` or `upcoming`. Body is the page object or `{page:{…}}`. Nothing changes on the public site. |
+| `POST` | `/api/super/maintenance/publish/:kind` | Publish the saved draft. `{activate:true}` also switches the public site to that mode. |
+| `POST` | `/api/super/maintenance/reset/:kind` | Restore the shipped copy and visuals for one template and clear its draft. The current mode is unchanged. |
+| `GET` | `/api/super/maintenance/preview?kind=maintenance\|upcoming&draft=1` | Session-protected HTML preview. `draft=0` previews the published copy; `draft=1` previews the private revision. |
+
+Holding-page fields: `eyebrow`, `badge`, `title`, `highlight`, `message`,
+`countdownAt`, `countdownLabel`, **showCountdown**, `primaryCtaLabel`,
+`primaryCtaHref`, `secondaryCtaLabel`, `secondaryCtaHref`, `footerNote`,
+`progressLabel`, `accent` (`#rrggbb`), **showConfetti**, **showBalloons** and
+**showSparkles**. Button links must start with `https://`, `http://`, `/`,
+`mailto:` or `tel:`. All copy is escaped; the editor never accepts raw HTML.
+
+The coffee link fields are `{enabled,label,url,emoji,note,showInSuperAdmin,
+showOnHoldingPage}`. `url` follows the same safe-link rule. When enabled and
+`showInSuperAdmin` is true, the button appears in the control-centre top bar and
+on every Super Admin console section; `showOnHoldingPage` adds it to the
+maintenance/upcoming page.
+
 ### User directory and groups (`lib/super/users.js`)
 
 The directory is derived at request time, not copied: an **admin** row comes from

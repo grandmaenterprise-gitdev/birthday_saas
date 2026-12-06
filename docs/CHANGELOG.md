@@ -53,6 +53,20 @@ unless stated otherwise.
   `price` remains the amount checkout charges. A compare price that is not
   strictly higher than the sale price is rejected on save and ignored when
   reading stored data, so coupons, payments and entitlements are unchanged.
+- **Site mode + interactive holding pages.** Super Admin → Platform → **Site mode**
+  switches the public platform between **Live**, **Maintenance** (HTTP 503) and
+  **Coming soon** (HTTP 200 + noindex). Maintenance and Coming soon each have a
+  full-screen, animated page with editable eyebrow, badge, headline, highlight,
+  message, countdown, two buttons, footer note, progress label and accent colour,
+  plus confetti, floating balloons and sparkle layers. Content → **Holding page
+  studio** exposes the same designer. Drafts save privately, preview only through
+  the authenticated `/api/super/maintenance/preview` route, and publish separately
+  from switching the mode on. Existing `{enabled,message}` maintenance documents
+  are read without migration.
+- **Configurable Buy me a coffee link.** Site mode stores the label, emoji, URL,
+  note and two visibility switches. When enabled it appears in the Super Admin
+  top bar (and can also be shown on the holding pages). URLs are limited to
+  `https://`, `http://`, `/`, `mailto:` or `tel:`; unsafe values are rejected.
 
 ### Changed
 - Provider cards show the transport (`API`, `SMTP` or `Server`) and SMTP config

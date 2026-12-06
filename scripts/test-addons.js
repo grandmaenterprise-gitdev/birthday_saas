@@ -16,11 +16,14 @@
  *   - A plan's adminPanels and AI budgets reach Party HQ.
  *   - A theme's background video, appearance and lock reach the invitation and
  *     reject parent appearance writes.
+ *   - Site mode toggles Live/Maintenance/Coming soon, drafts stay private,
+ *     previews require a session, and the coffee link validates its URL.
  */
 
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const { normalizePlanList } = require('../lib/platform');
 
 const PORT = Number(process.env.ADDON_TEST_PORT) || 4019;
@@ -604,6 +607,176 @@ async function run() {
         invitation.text.includes('"accentColor":"#123456"'),
       String(invitation.status)
     );
+
+    /* ------------------------ site mode + holding pages ------------------- */
+    const presenceBefore = await call('/api/super/maintenance', { cookie });
+    check(
+      'site mode starts live with two editable templates',
+      presenceBefore.status === 200 &&
+        presenceBefore.json?.maintenance?.mode === 'live' &&
+        Boolean(presenceBefore.json?.maintenance?.pages?.maintenance) &&
+        Boolean(presenceBefore.json?.maintenance?.pages?.upcoming),
+      JSON.stringify(presenceBefore.json?.maintenance?.mode || {})
+    );
+
+    const unpublishedPreview = await call(
+      '/api/super/maintenance/preview?kind=upcoming&draft=1',
+      { headers: { accept: 'text/html' } }
+    );
+    check(
+      'holding page preview requires a super-admin session',
+      unpublishedPreview.status === 401,
+      String(unpublishedPreview.status)
+    );
+
+    const draftSave = await call('/api/super/maintenance/draft/upcoming', {
+      method: 'PUT',
+      cookie,
+      body: {
+        page: {
+          title: 'Cake is in the oven',
+          highlight: 'oven',
+          message: 'Something amazing is cooking behind the scenes.',
+          showCountdown: false,
+          countdownAt: '',
+          showConfetti: true,
+        },
+      },
+    });
+    check(
+      'holding page draft saves without publishing',
+      draftSave.status === 200 &&
+        draftSave.json?.maintenance?.drafts?.upcoming?.title === 'Cake is in the oven' &&
+        draftSave.json?.maintenance?.pages?.upcoming?.title !== 'Cake is in the oven',
+      `${draftSave.status} ${draftSave.json?.error || ''}`
+    );
+
+    const previewDraft = await call('/api/super/maintenance/preview?kind=upcoming&draft=1', {
+      cookie,
+      headers: { accept: 'text/html' },
+    });
+    const previewScript = String(previewDraft.text || '').match(/<script>([\s\S]*?)<\/script>/);
+    let previewScriptOk = false;
+    try {
+      if (previewScript) new vm.Script(previewScript[1]);
+      previewScriptOk = Boolean(previewScript);
+    } catch {
+      previewScriptOk = false;
+    }
+    check(
+      'draft preview renders custom copy and valid interactive script',
+      previewDraft.status === 200 &&
+        previewDraft.text.includes('Cake is in the oven') &&
+        previewDraft.text.includes('Preview') &&
+        previewScriptOk,
+      `${previewDraft.status} script=${previewScriptOk}`
+    );
+
+    const published = await call('/api/super/maintenance/publish/upcoming', {
+      method: 'POST',
+      cookie,
+      body: { activate: true },
+    });
+    check(
+      'publishing a draft can switch the site mode on',
+      published.status === 200 &&
+        published.json?.maintenance?.mode === 'upcoming' &&
+        published.json?.maintenance?.pages?.upcoming?.title === 'Cake is in the oven' &&
+        published.json?.maintenance?.hasDraft?.upcoming === false,
+      `${published.status} ${JSON.stringify(published.json?.maintenance?.mode || {})}`
+    );
+
+    const upcomingPublic = await call('/api/super/maintenance', {
+      method: 'PUT',
+      cookie,
+      body: { mode: 'upcoming', allowAdminIps: false },
+    });
+    check('site mode update succeeds', upcomingPublic.status === 200, String(upcomingPublic.status));
+    const upcomingPage = await call('/', { headers: { accept: 'text/html' } });
+    check(
+      'upcoming mode serves the teaser with 200 and noindex',
+      upcomingPage.status === 200 &&
+        upcomingPage.text.includes('Cake is in the') &&
+        /noindex/i.test(String(upcomingPage.headers.get('x-robots-tag') || '')),
+      `${upcomingPage.status} ${upcomingPage.headers.get('x-robots-tag') || ''} cake=${upcomingPage.text.includes(
+        'Cake is in the'
+      )}`
+    );
+    const upcomingApi = await call('/api/plans');
+    check(
+      'public APIs stay held during upcoming mode',
+      upcomingApi.status === 503 && upcomingApi.json?.upcoming === true,
+      `${upcomingApi.status} ${upcomingApi.json?.upcoming}`
+    );
+
+    const maintenanceMode = await call('/api/super/maintenance', {
+      method: 'PUT',
+      cookie,
+      body: { mode: 'maintenance', allowAdminIps: false, message: 'Back after the cake is iced.' },
+    });
+    check(
+      'maintenance copy can be updated from the mode API',
+      maintenanceMode.status === 200 &&
+        maintenanceMode.json?.maintenance?.pages?.maintenance?.message ===
+          'Back after the cake is iced.',
+      `${maintenanceMode.status} ${maintenanceMode.json?.error || ''}`
+    );
+    const maintenancePage = await call('/', { headers: { accept: 'text/html' } });
+    check(
+      'maintenance mode returns 503 with retry-after',
+      maintenancePage.status === 503 &&
+        maintenancePage.text.includes('Back after the cake is iced.') &&
+        Boolean(maintenancePage.headers.get('retry-after')),
+      `${maintenancePage.status} ${maintenancePage.headers.get('retry-after') || ''}`
+    );
+    const holdingFont = await call('/fonts/fredoka-latin.woff2');
+    check(
+      'holding page brand fonts stay available',
+      holdingFont.status === 200,
+      String(holdingFont.status)
+    );
+
+    const liveAgain = await call('/api/super/maintenance', {
+      method: 'PUT',
+      cookie,
+      body: { mode: 'live', allowAdminIps: true },
+    });
+    const livePage = await call('/', { headers: { accept: 'text/html' } });
+    check(
+      'switching back to live restores the public site',
+      liveAgain.status === 200 && livePage.status === 200,
+      `${liveAgain.status} / ${livePage.status}`
+    );
+
+    const coffeeSaved = await call('/api/super/maintenance', {
+      method: 'PUT',
+      cookie,
+      body: {
+        support: {
+          enabled: true,
+          label: 'Chai fund',
+          url: 'https://buymeacoffee.com/littlemunchkins',
+          emoji: '☕',
+          note: 'Keep the confetti flowing.',
+          showInSuperAdmin: true,
+          showOnHoldingPage: true,
+        },
+      },
+    });
+    check(
+      'coffee link saves for the Super Admin shell',
+      coffeeSaved.status === 200 &&
+        coffeeSaved.json?.maintenance?.support?.enabled === true &&
+        coffeeSaved.json?.maintenance?.support?.label === 'Chai fund' &&
+        coffeeSaved.json?.maintenance?.support?.showInSuperAdmin === true,
+      `${coffeeSaved.status} ${JSON.stringify(coffeeSaved.json?.maintenance?.support || {})}`
+    );
+    const unsafeCoffee = await call('/api/super/maintenance', {
+      method: 'PUT',
+      cookie,
+      body: { support: { enabled: true, url: 'javascript:alert(1)' } },
+    });
+    check('coffee link rejects unsafe URLs', unsafeCoffee.status === 400, String(unsafeCoffee.status));
   } finally {
     child.kill();
     if (child.exitCode === null) {
