@@ -287,11 +287,21 @@
 
         function showSuccess(data) {
           stopped = true;
-          const siteUrl = data.siteUrl || window.location.origin;
-          const dashboardUrl = data.dashboardUrl || window.location.origin;
-          const loginUrl = data.loginToken
-            ? `${dashboardUrl}?token=${encodeURIComponent(data.loginToken)}`
-            : dashboardUrl;
+          // The order may have been created on an old host. Keep the path/token
+          // but send the browser to the public origin it is using now.
+          const sameOriginLink = (raw, fallback) => {
+            try {
+              const url = new URL(raw || fallback, window.location.origin);
+              return `${window.location.origin}${url.pathname}${url.search}`;
+            } catch {
+              return fallback;
+            }
+          };
+          const siteUrl = sameOriginLink(data.siteUrl, `${window.location.origin}/`);
+          const dashboardUrl = sameOriginLink(data.dashboardUrl, `${window.location.origin}/admin`);
+          const loginTarget = new URL(dashboardUrl, window.location.origin);
+          if (data.loginToken) loginTarget.searchParams.set('token', data.loginToken);
+          const loginUrl = loginTarget.href;
 
           $('site-link').href = siteUrl;
           $('site-link').textContent = siteUrl;

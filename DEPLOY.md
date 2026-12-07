@@ -292,8 +292,9 @@ gcloud run services update birthday-invite --region asia-south1 `
 
 3. Re-deploy Hosting if you changed `firebase.json` (`npm run deploy`).
 
-`PUBLIC_URL` is what share links are built from, so it must be the domain guests will
-actually see.
+Share and email links prefer the live request/forwarded host, so they follow the domain
+guests actually see. `PUBLIC_URL` is the fallback when the proxy strips
+`x-forwarded-host`; keep it set to the canonical public domain.
 
 ## 12. Costs and guardrails
 

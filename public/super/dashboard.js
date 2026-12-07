@@ -3986,6 +3986,9 @@ function planModal(plan, choices) {
         <label class="check"><input type="checkbox" id="plan-add-to-calendar" name="addToCalendar" ${
           !plan || plan.addToCalendar !== false ? 'checked' : ''
         } /> Add to calendar buttons on the guest page</label>
+        <label class="check"><input type="checkbox" id="plan-multiple-phones" name="multipleGuestPhones" ${
+          !plan || plan.multipleGuestPhones !== false ? 'checked' : ''
+        } /> Multiple phone numbers per guest</label>
         <label class="check"><input type="checkbox" id="plan-trial" name="trial" ${
           plan && plan.trial ? 'checked' : ''
         } /> Trial plan</label>
@@ -4077,6 +4080,7 @@ function planModal(plan, choices) {
         aiTheme: Boolean(aiElements.theme),
         customDomain: fieldChecked(form, 'customDomain'),
         addToCalendar: fieldChecked(form, 'addToCalendar'),
+        multipleGuestPhones: fieldChecked(form, 'multipleGuestPhones'),
         trial: fieldChecked(form, 'trial'),
       };
       await api(existing ? `/api/super/plans/${encodeURIComponent(plan.id)}` : '/api/super/plans', {

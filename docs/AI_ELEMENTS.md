@@ -78,6 +78,15 @@ array lengths, allow-lists hex colours, patterns, aspect ratios and note names,
 and retries once when validation fails. With no provider key the generator
 returns deterministic demo content (`mock: true`) so every card is testable.
 
+## Invitation page copy
+
+Party HQ → **Invitation** includes an AI fill card powered by the existing
+`invitation` entitlement and AI budget. `POST /api/dashboard/content/generate`
+writes the editable page copy only — brand, hero, intro notes, notes bullets,
+section headings, RSVP/gate copy and child taglines/wishes. It never receives or
+returns dates, venue addresses, phone numbers, prices or URLs, and the host must
+still press **Save invitation** after reviewing the generated fields.
+
 ## API and storage
 
 - `GET /api/dashboard/ai-elements` — catalogue, plan flags, usage, lock owner.

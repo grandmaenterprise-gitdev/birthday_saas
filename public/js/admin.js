@@ -36,6 +36,7 @@ import {
   guestRowsFromFile,
   guestRowsFromTable,
   parseDelimitedRows,
+  rowsToXlsx,
 } from './spreadsheet.js';
 
 /* --------------------------------- helpers -------------------------------- */
@@ -203,8 +204,7 @@ function applySiteLinks() {
   }
 }
 
-function downloadFile(filename, text) {
-  const blob = new Blob([text], { type: 'text/csv;charset=utf-8;' });
+function downloadBlob(filename, blob) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -213,6 +213,10 @@ function downloadFile(filename, text) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadFile(filename, text) {
+  downloadBlob(filename, new Blob([text], { type: 'text/csv;charset=utf-8;' }));
 }
 
 function toCsv(rows) {
@@ -235,6 +239,7 @@ const state = {
   config: null,
   panels: null,
   panelItems: null,
+  features: null,
   guests: [],
   guestFilter: '',
   rsvps: { rows: [], summary: null },
@@ -498,6 +503,21 @@ const GUEST_CC_FALLBACK = '+91';
    "Import guests" so the host can see what will land before it is saved. */
 const guestImport = { rows: [], columns: null, hasHeader: true, source: '' };
 
+/** Subscription switch stamped into the page for this site. */
+function multipleGuestPhonesEnabled() {
+  const features = state.features || (TENANT && TENANT.features) || {};
+  return features.multipleGuestPhones !== false;
+}
+
+/** Mirror the plan entitlement in the guest form; the server enforces it on save. */
+function applyGuestPlanFeature() {
+  const allowed = multipleGuestPhonesEnabled();
+  const add = $('guest-add-phone');
+  if (add) add.hidden = !allowed || guestPhoneRows.length >= MAX_GUEST_NUMBERS - 1;
+  const note = $('guest-multiple-note');
+  if (note) note.hidden = allowed;
+}
+
 /**
  * Fills the "invited by" and media selects with this site's children. The legacy
  * reference site keeps its three sisters; a provisioned site only ever offers its
@@ -598,11 +618,14 @@ function renderGuestPhoneRows() {
     )
     .join('');
 
-  const add = $('guest-add-phone');
-  if (add) add.hidden = guestPhoneRows.length >= MAX_GUEST_NUMBERS - 1;
+  applyGuestPlanFeature();
 }
 
 function addGuestPhoneRow(values) {
+  if (!multipleGuestPhonesEnabled()) {
+    toast('Your plan includes one mobile number per invitation. Upgrade to add another.', 'error');
+    return;
+  }
   if (guestPhoneRows.length >= MAX_GUEST_NUMBERS - 1) {
     toast(`One invite can hold ${MAX_GUEST_NUMBERS} numbers - that is the lot.`, 'error');
     return;
@@ -787,6 +810,7 @@ function renderGuests() {
 async function loadGuests() {
   fillKidSelects();
   fillGuestDialCodes();
+  applyGuestPlanFeature();
   try {
     const data = await api.admin.getGuests();
     state.guests = data.guests || [];
@@ -1320,6 +1344,10 @@ async function ensureConfig() {
   try {
     const data = await api.admin.getConfig();
     state.config = data.config || null;
+    if (data.features && typeof data.features === 'object') {
+      state.features = data.features;
+      applyGuestPlanFeature();
+    }
     applyKidProfiles(state.config && state.config.kids);
     if (data.meta && data.meta.store) setStoreLabel(data.meta.store);
     fillKidSelects();
@@ -1329,7 +1357,7 @@ async function ensureConfig() {
   return state.config;
 }
 
-function exportRsvps() {
+function rsvpExportRows() {
   const prefLabels = rsvpOptionLabels('preferenceOptions');
   const menuLabels = rsvpOptionLabels('menuOptions');
   const rows = [
@@ -1352,8 +1380,98 @@ function exportRsvps() {
       formatDate(row.updatedAt),
     ]);
   });
+  return rows;
+}
+
+function exportRsvps() {
+  const rows = rsvpExportRows();
   downloadFile('rsvps.csv', toCsv(rows));
   toast('RSVPs exported.', 'success');
+}
+
+function exportRsvpsXlsx() {
+  const rows = rsvpExportRows();
+  if (rows.length <= 1) {
+    toast('There are no RSVP answers to export yet.', 'error');
+    return;
+  }
+  downloadBlob(
+    'rsvps.xlsx',
+    new Blob([rowsToXlsx(rows, { sheetName: 'RSVPs' })], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    })
+  );
+  toast('RSVPs exported as an Excel workbook.', 'success');
+}
+
+/** Build a clean printable page; the browser's "Save as PDF" finishes the job. */
+function exportRsvpsPdf() {
+  const rows = rsvpExportRows();
+  if (rows.length <= 1) {
+    toast('There are no RSVP answers to export yet.', 'error');
+    return;
+  }
+  const summary = state.rsvps.summary || {};
+  const childName =
+    (TENANT && TENANT.child && TENANT.child.name) ||
+    (TENANT && TENANT.kids && TENANT.kids[0] && TENANT.kids[0].name) ||
+    'Birthday party';
+  const head = rows[0].map((cell) => `<th>${esc(cell)}</th>`).join('');
+  const body = rows
+    .slice(1)
+    .map(
+      (row) =>
+        `<tr>${row
+          .map((cell) => `<td>${esc(cell === undefined || cell === null ? '' : cell)}</td>`)
+          .join('')}</tr>`
+    )
+    .join('');
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(
+    childName
+  )} RSVPs</title><style>
+    @page { size: A4 landscape; margin: 12mm; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; color: #2a1a30; margin: 0; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    p { color: #6b5673; margin: 0 0 14px; font-size: 12px; }
+    .summary { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 16px; }
+    .summary span { border: 1px solid #eadceb; border-radius: 8px; padding: 6px 9px; font-size: 11px; }
+    table { border-collapse: collapse; width: 100%; font-size: 10px; }
+    th { background: #fff0f6; text-align: left; }
+    th, td { border: 1px solid #dccfdd; padding: 5px 6px; vertical-align: top; }
+    tr:nth-child(even) td { background: #fcf9fd; }
+  </style></head><body>
+    <h1>${esc(childName)} — RSVP list</h1>
+    <p>Generated ${esc(formatDate(new Date().toISOString()))}. Use your browser's print dialog to save this page as a PDF.</p>
+    <div class="summary">
+      <span><strong>${Number(summary.responses) || 0}</strong> responses</span>
+      <span><strong>${Number(summary.attending) || 0}</strong> coming</span>
+      <span><strong>${Number(summary.totalGuests) || 0}</strong> people</span>
+      <span><strong>${Number(summary.veg) || 0} veg / ${Number(summary.nonVeg) || 0} non-veg</strong></span>
+    </div>
+    <table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
+  </body></html>`;
+
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+  let printed = false;
+  const print = () => {
+    if (printed) return;
+    printed = true;
+    try {
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+    } finally {
+      setTimeout(() => frame.remove(), 1500);
+    }
+  };
+  frame.addEventListener('load', print, { once: true });
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument;
+  doc.open();
+  doc.write(html);
+  doc.close();
+  setTimeout(print, 350);
 }
 
 /* ---------------------------- RSVP settings form --------------------------- */
@@ -1922,6 +2040,71 @@ function giftFormReset() {
   refreshEmojiSuggestion();
 }
 
+function renderGiftMarketplace(products, wishlistIds, storefrontUrl) {
+  const box = $('gift-marketplace-products');
+  const empty = $('gift-marketplace-empty');
+  const status = $('gift-marketplace-status');
+  if (!box) return;
+  const onWishlist = new Set(wishlistIds || []);
+  const open = $('gift-marketplace-open');
+  if (open) open.href = storefrontUrl || '/gift-shop';
+  if (status) {
+    status.textContent = products.length
+      ? `${products.length} marketplace gift${products.length === 1 ? '' : 's'} ready to add.`
+      : 'No marketplace gifts match this site yet.';
+  }
+  box.innerHTML = products
+    .map((product) => {
+      const price = Number(product.effectivePrice || product.price) || 0;
+      const image =
+        Array.isArray(product.images) && product.images[0]
+          ? `<img src="${esc(product.images[0])}" alt="" loading="lazy" style="width:100%;aspect-ratio:1.25;object-fit:cover;border-radius:10px" />`
+          : '<div style="aspect-ratio:1.25;border-radius:10px;background:#faf1e9;display:grid;place-items:center;font-size:2rem">🎁</div>';
+      const added = onWishlist.has(product.id);
+      return `<article style="display:flex;flex-direction:column;gap:7px;padding:10px;border:1px solid var(--line);border-radius:12px">
+        ${image}
+        <strong>${esc(product.name)}</strong>
+        <span class="hint">${esc(product.vendorName || 'Vendor')} · ₹${price.toLocaleString('en-IN')}</span>
+        <button class="btn ${added ? 'btn-ghost' : 'btn-small'} btn-small" type="button" data-gift-marketplace-add="${esc(
+          product.id
+        )}" ${added ? 'disabled' : ''}>${added ? 'On the wishlist ✓' : 'Add to gift registry'}</button>
+      </article>`;
+    })
+    .join('');
+  if (empty) empty.hidden = products.length > 0;
+}
+
+async function loadGiftMarketplace() {
+  const box = $('gift-marketplace-products');
+  if (!box) return;
+  const status = $('gift-marketplace-status');
+  if (status) status.textContent = 'Loading the marketplace…';
+  try {
+    const data = await api.admin.getMarketplace({ purpose: 'gift' });
+    const products = Array.isArray(data.featured) ? data.featured : [];
+    renderGiftMarketplace(products, data.wishlistProductIds || [], data.storefrontUrl || '/gift-shop');
+  } catch (err) {
+    if (handleAuthError(err)) return;
+    if (status) status.textContent = err.message || 'Could not load the marketplace.';
+    const empty = $('gift-marketplace-empty');
+    if (empty) empty.hidden = false;
+  }
+}
+
+async function addMarketplaceGift(productId, button) {
+  if (!productId) return;
+  setBusy(button, true, 'Adding…');
+  try {
+    const result = await api.admin.addMarketplaceGift({ productId, totalWanted: 1 });
+    toast(result.message || 'Added to the gift registry.', 'success');
+    await loadGifts();
+  } catch (err) {
+    if (handleAuthError(err)) return;
+    toast(err.message || 'Could not add that marketplace gift.', 'error');
+    setBusy(button, false);
+  }
+}
+
 function renderGifts() {
   const body = $('gift-rows');
   const empty = $('gift-empty');
@@ -1975,6 +2158,9 @@ async function loadGifts() {
       renderGiftKidChoices(defaultGiftKidSelection());
     }
     renderGifts();
+    // The marketplace card is part of the same tab; refresh it alongside the
+    // manual registry so an item added in another tab never looks missing.
+    loadGiftMarketplace().catch(() => {});
   } catch (err) {
     if (!handleAuthError(err)) toast(err.message || 'Could not load gifts.', 'error');
   } finally {
@@ -2097,6 +2283,105 @@ function fillKidFields(config) {
       </div>`;
     })
     .join('');
+}
+
+/** Fill the visible content form from an AI response, leaving empty answers alone. */
+function applyGeneratedContent(content) {
+  if (!content || typeof content !== 'object') return 0;
+  const set = (id, value) => {
+    const node = $(id);
+    if (!node || value === undefined || value === null || value === '') return false;
+    node.value = String(value);
+    return true;
+  };
+  let filled = 0;
+  const fields = {
+    'cfg-brand': content.brandName,
+    'cfg-eyebrow': content.heroEyebrow,
+    'cfg-hero-title': content.heroTitle,
+    'cfg-hero-sub': content.heroSubtitle,
+    'cfg-intro': content.introNotes,
+    'cfg-footer': content.footerNote,
+    'cfg-dress': content.dressCode,
+    'cfg-parking': content.parking,
+    'cfg-notes-title': content.notesTitle,
+    'cfg-journey-eyebrow': content.journeyEyebrow,
+    'cfg-journey-title': content.journeyTitle,
+    'cfg-journey-lede': content.journeyLede,
+    'cfg-venue-eyebrow': content.venueEyebrow,
+    'cfg-venue-title': content.venueTitle,
+    'cfg-gifts-eyebrow': content.giftsEyebrow,
+    'cfg-gifts-title': content.giftsTitle,
+    'cfg-gifts-lede': content.giftsLede,
+    'cfg-clips-eyebrow': content.clipsEyebrow,
+    'cfg-clips-title': content.clipsTitle,
+    'cfg-clips-lede': content.clipsLede,
+    'cfg-photos-eyebrow': content.photosEyebrow,
+    'cfg-photos-title': content.photosTitle,
+    'cfg-photos-lede': content.photosLede,
+    'cfg-rsvp-eyebrow': content.rsvpEyebrow,
+    'cfg-rsvp-title': content.rsvpTitle,
+    'cfg-rsvp-hint': content.rsvpHint,
+    'cfg-gate-intro': content.gateIntro,
+    'cfg-gate-notfound': content.gateNotFound,
+  };
+  Object.entries(fields).forEach(([id, value]) => {
+    if (set(id, value)) filled += 1;
+  });
+  if (Array.isArray(content.notesBullets) && content.notesBullets.length) {
+    $('cfg-bullets').value = content.notesBullets.join('\n');
+    filled += 1;
+  }
+  (Array.isArray(content.kids) ? content.kids : []).forEach((kid) => {
+    if (!kid || !kid.id) return;
+    const tagline = document.querySelector(`[data-kid-tagline="${kid.id}"]`);
+    const wish = document.querySelector(`[data-kid-wish="${kid.id}"]`);
+    if (tagline && kid.tagline) {
+      tagline.value = kid.tagline;
+      filled += 1;
+    }
+    if (wish && kid.wish) {
+      wish.value = kid.wish;
+      filled += 1;
+    }
+  });
+  return filled;
+}
+
+async function generateContentCopy() {
+  const button = $('content-ai-generate');
+  const status = $('content-ai-status');
+  const prompt = $('content-ai-prompt');
+  const tone = $('content-ai-tone');
+  if (status) status.textContent = 'Writing the invitation page…';
+  setBusy(button, true, 'Writing');
+  try {
+    const result = await api.admin.generateContent({
+      prompt: prompt ? prompt.value.trim() : '',
+      tone: tone ? tone.value : 'warm',
+      facts: {
+        partyDate: $('cfg-date') ? $('cfg-date').value : '',
+        venueName: $('cfg-venue-name') ? $('cfg-venue-name').value.trim() : '',
+        venueAddress: $('cfg-venue-address') ? $('cfg-venue-address').value.trim() : '',
+      },
+    });
+    const filled = applyGeneratedContent(result.content);
+    if (!filled) {
+      if (status) status.textContent = 'The AI returned no usable wording. Your current copy was left untouched.';
+      return;
+    }
+    if (status) {
+      status.textContent = `${
+        result.mock ? 'Demo preview' : 'AI copy'
+      } filled ${filled} field${filled === 1 ? '' : 's'}. Review it, make any edits, then press Save invitation.`;
+    }
+    toast('Page copy filled — review and save when ready.', 'success');
+  } catch (err) {
+    if (handleAuthError(err)) return;
+    if (status) status.textContent = err.message || 'Could not write the invitation copy.';
+  } finally {
+    setBusy(button, false);
+  }
 }
 
 function fillContentForm(config) {
@@ -3993,7 +4278,13 @@ function wireEvents() {
   $('guests-refresh').addEventListener('click', loadGuests);
   $('rsvps-refresh').addEventListener('click', loadRsvps);
   $('gifts-refresh').addEventListener('click', loadGifts);
+  $('gift-marketplace-refresh')?.addEventListener('click', loadGiftMarketplace);
+  $('gift-marketplace-products')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-gift-marketplace-add]');
+    if (button) addMarketplaceGift(button.dataset.giftMarketplaceAdd, button);
+  });
   $('content-reload').addEventListener('click', loadContent);
+  $('content-ai-generate').addEventListener('click', generateContentCopy);
   $('media-refresh').addEventListener('click', loadMedia);
   $('ambience-reload').addEventListener('click', loadAmbience);
   $('theme-reload').addEventListener('click', loadTheme);
@@ -4064,6 +4355,8 @@ function wireEvents() {
     toast('Cleared - pick a file or paste the rows again.', 'info');
   });
   $('rsvps-csv').addEventListener('click', exportRsvps);
+  $('rsvps-xlsx').addEventListener('click', exportRsvpsXlsx);
+  $('rsvps-pdf').addEventListener('click', exportRsvpsPdf);
   $('copy-link').addEventListener('click', copyGuestLink);
 
   $('share-save').addEventListener('click', saveShareSettings);
@@ -4270,6 +4563,7 @@ async function boot() {
   wireEvents();
   applySiteLinks();
   applyPanelVisibility(window.__ADMIN_PANELS__, window.__ADMIN_PANEL_ITEMS__);
+  applyGuestPlanFeature();
   fillKidSelects();
   renderGiftKidChoices(defaultGiftKidSelection());
   fillGuestDialCodes();

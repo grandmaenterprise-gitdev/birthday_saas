@@ -36,7 +36,7 @@ All runtime configuration is environment variables (never `.env` in an image).
 | `ADMIN_PASSWORD` | yes until P3 | first-run reference-tenant password | `change_me` must fail boot (P1) |
 | `FIREBASE_SERVICE_ACCOUNT` | yes | Firestore + Auth admin | path or inline JSON; secret manager |
 | `FAST2SMS_API_KEY` | only for Fast2SMS mode | OTP SMS | prefer Firebase Phone Auth |
-| `PUBLIC_URL` | yes | absolute share links, redirects | e.g. `https://littlemunchkins.in` |
+| `PUBLIC_URL` | recommended fallback | absolute share/email links when `x-forwarded-host` is stripped | e.g. `https://littlemunchkins.in` |
 | `ALLOWED_ORIGIN` | yes | CORS allowlist | comma-separated; empty means open today (S-14) |
 | `TRUST_PROXY` | yes behind Hosting | rate-limit keying | `2` for Hosting → Cloud Run |
 | `MEDIA_BASE_URL` | recommended | bypass the 60 s Hosting cap | the Cloud Run URL |

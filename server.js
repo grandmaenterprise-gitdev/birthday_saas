@@ -3512,10 +3512,9 @@ function shareClosedMessage(status) {
   return 'This share link is not valid any more. Ask for a fresh one.';
 }
 
-/** Full URL a relative can open. `PUBLIC_URL` wins so links survive a proxy. */
+/** Full URL a relative can open, built from the public request origin. */
 function shareUrl(req, token) {
-  const configured = String(process.env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
-  const base = configured || `${req.protocol}://${req.get('host')}`;
+  const base = publicBaseUrl(req);
   // Every tenant now has an explicit path, including the legacy site at
   // /default. The landing route still redirects old `/?share=` links.
   const tenantId = tenancy.currentTenantId();
@@ -4584,11 +4583,19 @@ app.get(
     const stored = await store.get(C.config, 'main');
     const config = await expandConfig(mergeConfig(stored), { withErrors: true });
     const access = await adminPanelAccessFor(adminTenantSlug(req));
+    const planId = shortText(req.tenant && req.tenant.planId, 60).toLowerCase();
+    const plan = planId ? await platform.plan(planId) : null;
     res.json({
       ok: true,
       config,
       panels: access.panels,
       panelItems: access.items,
+      // Subscription features Party HQ mirrors in its forms. The server still
+      // enforces each one on write, so hiding a control is not the security
+      // boundary.
+      features: {
+        multipleGuestPhones: plan ? plan.multipleGuestPhones !== false : true,
+      },
       // The selected theme can freeze its look. The Party HQ page uses this to
       // explain why the appearance controls are read-only; the POST below
       // enforces the same rule even if someone calls the API directly.
@@ -4923,6 +4930,36 @@ function guestLimitFor(req) {
   return Number.isFinite(limit) && limit > 0 ? Math.trunc(limit) : 0;
 }
 
+/** Plan switch for "one invitation may hold several mobile numbers". */
+async function multipleGuestPhonesAllowed(req) {
+  const planId = shortText(req.tenant && req.tenant.planId, 60).toLowerCase();
+  if (!planId) return true;
+  const plan = await platform.plan(planId);
+  return plan ? plan.multipleGuestPhones !== false : true;
+}
+
+/**
+ * A plan without `multipleGuestPhones` keeps one number per invite. Editing an
+ * existing invite may retain its saved extra numbers, but cannot introduce a
+ * new one without an upgrade.
+ */
+async function assertExtraGuestPhonesAllowed(req, guest, existing, allowed) {
+  const primary = guest && guest.phone;
+  const extras = guestNumbers(guest).filter((number) => number !== primary);
+  if (!extras.length) return;
+
+  const permitted = allowed === undefined ? await multipleGuestPhonesAllowed(req) : allowed;
+  if (permitted) return;
+
+  const alreadySaved = new Set(existing ? guestNumbers(existing) : []);
+  const added = extras.filter((number) => !alreadySaved.has(number));
+  if (!added.length) return;
+  throw new HttpError(
+    403,
+    'Your plan includes one mobile number per invitation. Upgrade the plan to add another number to this guest.'
+  );
+}
+
 async function assertGuestCapacity(req) {
   const limit = guestLimitFor(req);
   if (!limit) return;
@@ -4954,6 +4991,7 @@ app.post(
   asyncHandler(async (req, res) => {
     const guest = buildGuest(req.body || {});
     const existingGuest = await store.get(C.users, guest.phone);
+    await assertExtraGuestPhonesAllowed(req, guest, existingGuest);
     if (!existingGuest) await assertGuestCapacity(req);
     const { record, created } = await upsertGuest(guest);
 
@@ -4984,6 +5022,7 @@ app.post(
     const savedRows = [];
     const seen = new Set();
     const guestLimit = guestLimitFor(req);
+    const allowExtraPhones = await multipleGuestPhonesAllowed(req);
     let guestCount = guestLimit ? (await store.list(C.users)).length : 0;
 
     for (let index = 0; index < rows.length; index += 1) {
@@ -5021,17 +5060,27 @@ app.post(
         continue;
       }
 
-      if (guestLimit) {
-        const existingGuest = await store.get(C.users, guest.phone);
-        if (!existingGuest && guestCount >= guestLimit) {
-          skipped.push({
-            line,
-            name: guest.name,
-            phone: guest.phone,
-            reason: `The plan allows ${guestLimit} invited numbers`,
-          });
-          continue;
-        }
+      const existingGuest = await store.get(C.users, guest.phone);
+      try {
+        await assertExtraGuestPhonesAllowed(req, guest, existingGuest, allowExtraPhones);
+      } catch (err) {
+        skipped.push({
+          line,
+          name: guest.name,
+          phone: guest.phone,
+          reason: err.message || 'The plan does not allow extra numbers on this invite.',
+        });
+        continue;
+      }
+
+      if (guestLimit && !existingGuest && guestCount >= guestLimit) {
+        skipped.push({
+          line,
+          name: guest.name,
+          phone: guest.phone,
+          reason: `The plan allows ${guestLimit} invited numbers`,
+        });
+        continue;
       }
 
       let savedGuest;
@@ -5890,6 +5939,7 @@ function dashboardPayload(req, tenant, config, users, globalThemes = [], platfor
         price: dashboardPlan ? Number(dashboardPlan.price) || 0 : 0,
         ...planPricingFields(dashboardPlan || {}),
         aiElements: dashboardPlan && dashboardPlan.aiElements ? dashboardPlan.aiElements : {},
+        multipleGuestPhones: dashboardPlan ? dashboardPlan.multipleGuestPhones !== false : true,
       },
       status: tenantLiveStatus(tenant),
       expiryDate: tenant.expiryDate || null,
@@ -6315,6 +6365,8 @@ app.post(
       invitedBy: 'shivani',
     });
 
+    const existingGuest = await store.get(C.users, guest.phone);
+    await assertExtraGuestPhonesAllowed(req, guest, existingGuest);
     await assertGuestCapacity(req);
     const { record, created } = await upsertGuest(guest);
     await logEvent('admin', `${created ? 'Added' : 'Updated'} guest ${guest.phone} from the parent dashboard`);
@@ -7385,10 +7437,10 @@ async function parentSessionPayload(req) {
       planName: tenant.planName || '',
       childName:
         (tenant.child && tenant.child.name) || (tenant.kids && tenant.kids[0] && tenant.kids[0].name) || '',
-      // Each site has its own console address; `/admin` without `?site=` is the
-      // hub when the number owns more than one.
-      dashboardUrl: `${publicBaseUrl(req)}/admin?site=${encodeURIComponent(tenant.slug)}`,
-      siteUrl: `${publicBaseUrl(req)}/${encodeURIComponent(tenant.slug)}`,
+      // Browser-facing links stay relative. The browser already knows the public
+      // origin, so a stale PUBLIC_URL or a LAN address can never win here.
+      dashboardUrl: `/admin?site=${encodeURIComponent(tenant.slug)}`,
+      siteUrl: `/${encodeURIComponent(tenant.slug)}`,
     })),
     siteCount: tenants.length,
     activeSlug: active ? active.slug : null,
@@ -7411,9 +7463,77 @@ function paymentProviderFor() {
   });
 }
 
+/** First value of a proxy header (`a, b` -> `a`). */
+function firstForwarded(value) {
+  return String(value || '')
+    .split(',')[0]
+    .trim();
+}
+
+/**
+ * The origin the browser actually used. Proxies may preserve an internal Host,
+ * so `x-forwarded-host` / `x-forwarded-proto` win when present. The returned
+ * value is always a bare origin, never a path.
+ */
+function requestBaseUrl(req) {
+  if (!req) return '';
+  const forwardedHost = firstForwarded(req.headers && req.headers['x-forwarded-host']);
+  const rawHost = forwardedHost || String(req.get('host') || '');
+  const host = /^[a-z0-9.[\]:-]+$/i.test(rawHost) ? rawHost : String(req.get('host') || '');
+  if (!host) return '';
+  const forwardedProto = firstForwarded(req.headers && req.headers['x-forwarded-proto']).toLowerCase();
+  const protocol = forwardedProto === 'http' || forwardedProto === 'https' ? forwardedProto : req.protocol;
+  return `${protocol || 'http'}://${host}`.replace(/\/+$/, '');
+}
+
+/** Loopback, RFC1918 and other addresses that cannot be public links. */
+function isLocalHostname(hostname) {
+  const host = String(hostname || '')
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '');
+  if (!host) return true;
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) return true;
+  if (host === '::1' || host === '0.0.0.0') return true;
+  if (/^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host)) return true;
+  if (/^169\.254\./.test(host) || /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host)) return true;
+  const private172 = /^172\.(\d+)\./.exec(host);
+  return Boolean(private172 && Number(private172[1]) >= 16 && Number(private172[1]) <= 31);
+}
+
+function originLooksLocal(origin) {
+  try {
+    return isLocalHostname(new URL(origin).hostname);
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Public base used for emails, share links and the dashboard's copy-link field.
+ *
+ * The live request origin wins, because a stale `PUBLIC_URL` (localhost or a LAN
+ * IP from an earlier deployment) must never leak into a link a host clicks.
+ * `PUBLIC_URL` is the fallback when the request itself came through an internal
+ * address (for example a proxy that strips `x-forwarded-host`).
+ */
 function publicBaseUrl(req) {
   const configured = String(process.env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
-  return configured || `${req.protocol}://${req.get('host')}`;
+  const current = requestBaseUrl(req);
+  if (!current) return configured;
+  if (!configured) return current;
+  try {
+    const currentUrl = new URL(current);
+    const configuredUrl = new URL(configured);
+    if (currentUrl.host.toLowerCase() === configuredUrl.host.toLowerCase()) {
+      // Same host: keep the configured canonical scheme unless the live request
+      // is HTTPS and the setting still says HTTP.
+      return current.startsWith('https://') && !configured.startsWith('https://') ? current : configured;
+    }
+  } catch {
+    /* a malformed setting falls through to the request origin */
+  }
+  if (originLooksLocal(current) && !originLooksLocal(configured)) return configured;
+  return current;
 }
 
 function checkoutSuccessUrl(baseUrl, orderId, returnToken) {
@@ -9688,7 +9808,9 @@ app.get(
       return res.json({ ...payload, provisioned: false, status: 'tenant_unavailable' });
     }
 
-    const baseUrl = String(order.siteBaseUrl || publicBaseUrl(req)).replace(/\/+$/, '');
+    // This endpoint runs in the buyer's browser: the origin it is talking to now
+    // is the right one, even when the order predates a domain/proxy change.
+    const baseUrl = String(publicBaseUrl(req) || order.siteBaseUrl || '').replace(/\/+$/, '');
     const credentialValid =
       order.credentialCipher &&
       order.credentialExpiresAt &&
@@ -9820,6 +9942,7 @@ async function tenantPageHtml(file, tenant, pageMedia, themeOverride = '', pageO
   // legacy demo, or a draft being previewed) keeps the buttons on.
   const pagePlan = tenant.planId ? await platform.plan(tenant.planId) : null;
   const addToCalendar = pagePlan ? pagePlan.addToCalendar !== false : true;
+  const multipleGuestPhones = pagePlan ? pagePlan.multipleGuestPhones !== false : true;
   const themePolicy = await themePolicyFor(tenant, pageThemeId);
 
   const publicTenant = {
@@ -9846,9 +9969,9 @@ async function tenantPageHtml(file, tenant, pageMedia, themeOverride = '', pageO
       venueAddress: (tenant.event && tenant.event.venueAddress) || '',
       mapLink: (tenant.event && tenant.event.mapLink) || '',
     },
-    // What the guest page may render for this site. Only plan-controlled
-    // switches belong here - never billing details.
-    features: { addToCalendar },
+    // What the page may render for this site. Only plan-controlled switches
+    // belong here - never billing details.
+    features: { addToCalendar, multipleGuestPhones },
   };
   const tenantJson = JSON.stringify(publicTenant)
     .replace(/</g, '\\u003c')

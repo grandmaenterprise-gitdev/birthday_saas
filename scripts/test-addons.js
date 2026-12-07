@@ -125,6 +125,36 @@ function fixtureStore() {
           updatedAt: now,
         },
       },
+      vendors: {
+        'vendor-test': {
+          id: 'vendor-test',
+          businessName: 'Test Party Store',
+          category: 'toys',
+          categoryLabel: 'Toys',
+          status: 'active',
+          createdAt: now,
+          updatedAt: now,
+        },
+      },
+      products: {
+        'product-test': {
+          id: 'product-test',
+          vendorId: 'vendor-test',
+          vendorName: 'Test Party Store',
+          name: 'Sticker Fun Pack',
+          description: 'A sticker pack for the party bags.',
+          category: 'toys',
+          images: ['https://cdn.example.com/stickers.jpg'],
+          price: 199,
+          salePrice: 149,
+          stock: 25,
+          sellAllIndia: true,
+          status: 'published',
+          publishedAt: now,
+          createdAt: now,
+          updatedAt: now,
+        },
+      },
       config: {
         platform: {
           plans: [
@@ -271,6 +301,41 @@ async function run() {
     })
   );
 
+  const spreadsheetSource = fs
+    .readFileSync(path.join(ROOT, 'public', 'js', 'spreadsheet.js'), 'utf8')
+    .replace(/^import .*$/m, 'const COUNTRIES = []; const normalizeDialCode = () => "";')
+    .replace(/export /g, '');
+  const sheetSandbox = {
+    TextEncoder,
+    TextDecoder,
+    Uint8Array,
+    DataView,
+    Blob,
+    Response,
+    DecompressionStream,
+  };
+  vm.createContext(sheetSandbox);
+  vm.runInContext(
+    `${spreadsheetSource}\nthis.__rowsToXlsx = rowsToXlsx; this.__readXlsxRows = readXlsxRows;`,
+    sheetSandbox
+  );
+  const xlsxBytes = sheetSandbox.__rowsToXlsx(
+    [
+      ['Name', 'Phone'],
+      ['Aarav', '9876543210'],
+    ],
+    { sheetName: 'RSVPs' }
+  );
+  const xlsxRows = await sheetSandbox.__readXlsxRows(xlsxBytes.buffer);
+  check(
+    'RSVP Excel writer makes a readable .xlsx workbook',
+    xlsxBytes[0] === 0x50 &&
+      xlsxBytes[1] === 0x4b &&
+      xlsxRows[0].join('|') === 'Name|Phone' &&
+      xlsxRows[1].join('|') === 'Aarav|9876543210',
+    `${xlsxBytes.length} bytes`
+  );
+
   fs.mkdirSync(TMP_DIR, { recursive: true });
   fs.writeFileSync(STORE_FILE, JSON.stringify(fixtureStore(), null, 2));
 
@@ -414,6 +479,7 @@ async function run() {
         aiTokens: 33333,
         aiDailyRequests: 7,
         aiImageCredits: 3,
+        multipleGuestPhones: false,
         adminPanels: {
           sections: { guests: false },
           items: { 'guests.add': false },
@@ -434,6 +500,64 @@ async function run() {
         planUpdate.json?.plan?.adminPanels?.items?.['guests.add'] === false,
       JSON.stringify(planUpdate.json?.plan?.adminPanels || {})
     );
+    check(
+      'plan multiple-phone entitlement saves',
+      planUpdate.json?.plan?.multipleGuestPhones === false,
+      JSON.stringify(planUpdate.json?.plan || {})
+    );
+
+    const disabledFeatures = await call('/api/admin/config', { key });
+    check(
+      'Party HQ receives the disabled multiple-phone entitlement',
+      disabledFeatures.json?.features?.multipleGuestPhones === false,
+      JSON.stringify(disabledFeatures.json?.features || {})
+    );
+    const blockedExtraNumber = await call('/api/admin/guests', {
+      method: 'POST',
+      key,
+      body: {
+        name: 'Extra Number Guest',
+        countryCode: '+91',
+        phone: '9000000101',
+        invitedBy: 'all',
+        phones: [{ countryCode: '+91', phone: '9000000102' }],
+      },
+    });
+    check(
+      'a plan without multiple phones rejects new extra numbers',
+      blockedExtraNumber.status === 403,
+      `${blockedExtraNumber.status} ${blockedExtraNumber.json?.error || ''}`
+    );
+    const enabledPlan = await call('/api/super/plans/starter', {
+      method: 'PUT',
+      cookie,
+      body: { multipleGuestPhones: true },
+    });
+    check(
+      'multiple-phone entitlement can be switched back on',
+      enabledPlan.status === 200 && enabledPlan.json?.plan?.multipleGuestPhones === true,
+      `${enabledPlan.status} ${enabledPlan.json?.error || ''}`
+    );
+    const allowedExtraNumber = await call('/api/admin/guests', {
+      method: 'POST',
+      key,
+      body: {
+        name: 'Extra Number Guest',
+        countryCode: '+91',
+        phone: '9000000101',
+        invitedBy: 'all',
+        phones: [{ countryCode: '+91', phone: '9000000102' }],
+      },
+    });
+    check(
+      'an entitled plan still saves extra numbers',
+      allowedExtraNumber.status === 201 &&
+        (allowedExtraNumber.json?.guest?.phones || []).some((row) =>
+          typeof row === 'string' ? row === '+919000000102' : row.phone === '+919000000102'
+        ),
+      `${allowedExtraNumber.status} ${allowedExtraNumber.json?.error || ''}`
+    );
+    await call(`/api/admin/guests/${encodeURIComponent('+919000000101')}`, { method: 'DELETE', key });
 
     const salePlan = await call('/api/super/plans/starter', {
       method: 'PUT',
@@ -525,6 +649,73 @@ async function run() {
       JSON.stringify(budget.json?.budget || {})
     );
 
+    const generatedCopy = await call('/api/dashboard/content/generate', {
+      method: 'POST',
+      key,
+      body: { prompt: 'A playful space party with a chocolate cake', tone: 'playful' },
+    });
+    check(
+      'AI fills the invitation page copy',
+      generatedCopy.status === 201 &&
+        Boolean(generatedCopy.json?.content?.heroTitle) &&
+        Boolean(generatedCopy.json?.content?.rsvpTitle) &&
+        Array.isArray(generatedCopy.json?.content?.notesBullets),
+      `${generatedCopy.status} ${generatedCopy.json?.error || ''}`
+    );
+
+    const marketplace = await call('/api/dashboard/marketplace?purpose=gift', { key });
+    check(
+      'Party HQ can read marketplace gifts',
+      marketplace.status === 200 &&
+        (marketplace.json?.featured || []).some((row) => row.id === 'product-test'),
+      `${marketplace.status} ${(marketplace.json?.featured || []).length} products`
+    );
+    const marketplaceGift = await call('/api/dashboard/marketplace/gifts', {
+      method: 'POST',
+      key,
+      body: { productId: 'product-test', totalWanted: 1 },
+    });
+    check(
+      'a marketplace product becomes a registry gift',
+      marketplaceGift.status === 201 &&
+        marketplaceGift.json?.gift?.productId === 'product-test' &&
+        marketplaceGift.json?.gift?.source === 'marketplace',
+      `${marketplaceGift.status} ${marketplaceGift.json?.error || ''}`
+    );
+
+    const forwardedOrigin = await call('/api/dashboard/tenant', {
+      key,
+      headers: { 'x-forwarded-host': 'birthday.example.com', 'x-forwarded-proto': 'https' },
+    });
+    check(
+      'site URLs follow the public forwarded origin',
+      forwardedOrigin.json?.tenant?.url === 'https://birthday.example.com/default',
+      forwardedOrigin.json?.tenant?.url || ''
+    );
+
+    const parentSend = await call('/api/start/otp/send', {
+      method: 'POST',
+      body: { phone: '+919000000042' },
+    });
+    const parentVerify =
+      parentSend.status === 200
+        ? await call('/api/start/otp/verify', {
+            method: 'POST',
+            body: { phone: '+919000000042', code: '123456', name: 'Addon Parent' },
+          })
+        : null;
+    const parentCookie = String(parentVerify?.headers.get('set-cookie') || '').split(';')[0];
+    const parentSession = parentCookie
+      ? await call('/api/auth/session', { cookie: parentCookie })
+      : null;
+    check(
+      'browser session links stay same-origin',
+      parentSession?.status === 200 &&
+        parentSession.json?.tenants?.[0]?.dashboardUrl === '/admin?site=default' &&
+        parentSession.json?.tenants?.[0]?.siteUrl === '/default',
+      JSON.stringify(parentSession?.json?.tenants?.[0] || {})
+    );
+
     const adminPage = await call('/admin.html', { headers: { accept: 'text/html' } });
     check(
       'Party HQ page carries the plan panel map',
@@ -532,6 +723,29 @@ async function run() {
         adminPage.text.includes('"guests":false') &&
         adminPage.text.includes('"guests.add":false'),
       String(adminPage.status)
+    );
+    check(
+      'Party HQ ships the AI copy, RSVP export and marketplace controls',
+      adminPage.text.includes('id="content-ai-generate"') &&
+        adminPage.text.includes('id="rsvps-xlsx"') &&
+        adminPage.text.includes('id="rsvps-pdf"') &&
+        adminPage.text.includes('id="gift-marketplace-products"') &&
+        adminPage.text.includes('id="guest-multiple-note"'),
+      String(adminPage.status)
+    );
+    const superDashboardJs = await call('/super/dashboard.js', { headers: { accept: 'text/javascript' } });
+    check(
+      'Super Admin plan editor exposes the multiple-phone switch',
+      superDashboardJs.status === 200 && superDashboardJs.text.includes('plan-multiple-phones'),
+      String(superDashboardJs.status)
+    );
+    const landingPage = await call('/', { headers: { accept: 'text/html' } });
+    check(
+      'landing page offers a working sign-out control',
+      landingPage.status === 200 &&
+        landingPage.text.includes('id="landing-logout"') &&
+        landingPage.text.includes('/api/start/logout'),
+      String(landingPage.status)
     );
 
     /* ------------------------ theme video + appearance --------------------- */

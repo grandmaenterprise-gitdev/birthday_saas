@@ -1139,6 +1139,10 @@
                     + Add another number
                   </button>
                 </div>
+                <p class="hint" id="guest-multiple-note" hidden>
+                  Your plan includes one mobile number per invitation. Numbers already saved on an invite stay,
+                  but adding a new one needs an upgraded plan.
+                </p>
                 <div class="row" style="margin-top: 0.6rem">
                   <label class="field" style="flex: 1 1 180px">
                     <span>Invited by</span>
@@ -1334,7 +1338,9 @@
               <p class="muted small">Who is coming, with how many people, and what they eat.</p>
             </div>
             <div class="actions">
-              <button class="btn btn-ghost btn-small" type="button" id="rsvps-csv">⬇ Export CSV</button>
+              <button class="btn btn-ghost btn-small" type="button" id="rsvps-xlsx">⬇ Excel</button>
+              <button class="btn btn-ghost btn-small" type="button" id="rsvps-pdf">🖨 PDF</button>
+              <button class="btn btn-ghost btn-small" type="button" id="rsvps-csv">⬇ CSV</button>
               <button class="btn btn-ghost btn-small" type="button" id="rsvps-refresh">↻ Refresh</button>
             </div>
           </div>
@@ -1515,6 +1521,32 @@
             </div>
             <button class="btn btn-ghost btn-small" type="button" id="gifts-refresh">↻ Refresh</button>
           </div>
+
+          <div class="card" data-panel-item="gifts.marketplace" style="margin-bottom: 1rem">
+            <div class="page-head" style="margin-bottom: 0.6rem">
+              <div>
+                <h2 style="margin: 0">Add a gift from the marketplace</h2>
+                <p class="hint" style="margin: 0.25rem 0 0">
+                  Pick a real product from an approved vendor, or keep adding your own gift ideas below.
+                </p>
+              </div>
+              <div class="actions">
+                <button class="btn btn-ghost btn-small" type="button" id="gift-marketplace-refresh">↻ Refresh shop</button>
+                <a class="btn btn-ghost btn-small" id="gift-marketplace-open" href="/gift-shop" target="_blank" rel="noopener">
+                  Open gift shop ↗
+                </a>
+              </div>
+            </div>
+            <p class="hint" id="gift-marketplace-status">Loading the marketplace…</p>
+            <div
+              id="gift-marketplace-products"
+              style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px"
+            ></div>
+            <p class="empty" id="gift-marketplace-empty" hidden>
+              No marketplace gifts are available right now. You can still add a gift idea manually below.
+            </p>
+          </div>
+
           <div class="card" data-panel-item="gifts.form" style="margin-bottom: 1rem">
             <h2 id="gift-form-title">Add a gift idea</h2>
             <form id="gift-form" novalidate>
@@ -1603,6 +1635,50 @@
             </div>
             <button class="btn btn-ghost btn-small" type="button" id="content-reload">↻ Reload</button>
           </div>
+
+          <div
+            class="card"
+            data-panel-item="content.ai"
+            style="margin-bottom: 1rem; border-color: #e3d4ff; background: linear-gradient(135deg, #fff9fc, #f6f1ff)"
+          >
+            <div class="page-head" style="margin-bottom: 0.6rem">
+              <div>
+                <h2 style="margin: 0">✨ Write this page with AI</h2>
+                <p class="hint" style="margin: 0.25rem 0 0">
+                  Fill every heading, note and section below with wording that fits this party. Nothing is saved
+                  until you review the fields and press <strong>Save invitation</strong>.
+                </p>
+              </div>
+            </div>
+            <label class="field">
+              <span>Tell the AI about the party (optional)</span>
+              <textarea
+                id="content-ai-prompt"
+                rows="2"
+                maxlength="1200"
+                placeholder="Aarav loves space, rockets and chocolate cake. Keep it playful but easy for grandparents to read."
+              ></textarea>
+            </label>
+            <div class="row" style="align-items: end">
+              <label class="field" style="flex: 0 1 190px">
+                <span>Tone</span>
+                <select id="content-ai-tone">
+                  <option value="warm">Warm and family-friendly</option>
+                  <option value="playful">Playful and fun</option>
+                  <option value="elegant">Elegant and simple</option>
+                  <option value="funny">Funny and informal</option>
+                  <option value="magical">Magical storybook</option>
+                </select>
+              </label>
+              <button class="btn btn-primary" id="content-ai-generate" type="button">✨ Fill page copy</button>
+            </div>
+            <p class="hint" style="margin: 0.4rem 0 0">
+              The AI writes wording only. The party date, venue, phone numbers, prices and child names stay exactly as
+              you entered them.
+            </p>
+            <p class="hint" id="content-ai-status" role="status" aria-live="polite"></p>
+          </div>
+
           <form class="card" id="content-form" novalidate>
             <div class="panel-item" data-panel-item="content.branding">
             <h2>Branding &amp; hero</h2>

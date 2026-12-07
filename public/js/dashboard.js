@@ -189,7 +189,20 @@ function toLocalInput(value) {
 
 function siteUrlForSlug() {
   const origin = window.location.origin;
-  return TENANT_SLUG ? `${origin}/${TENANT_SLUG}` : origin;
+  return TENANT_SLUG ? `${origin}/${encodeURIComponent(TENANT_SLUG)}` : `${origin}/`;
+}
+
+/** Keep the signed preview token, but always point at the public origin in the browser. */
+function previewUrlForTenant(tenant) {
+  const fallback = siteUrlForSlug();
+  const raw = tenant && tenant.previewUrl;
+  if (!raw) return fallback;
+  try {
+    const parsed = new URL(raw, window.location.origin);
+    return `${window.location.origin}${parsed.pathname}${parsed.search}`;
+  } catch {
+    return fallback;
+  }
 }
 
 function adminUrlForSite(siteUrl) {
@@ -342,7 +355,9 @@ function applyPayload(data) {
   }
   const details = tenant.details || {};
   const media = state.data.media || null;
-  const siteUrl = tenant.url || siteUrlForSlug();
+  // Always show the address the host is actually using. The API also returns a
+  // URL, but that can carry an old PUBLIC_URL from an earlier deployment.
+  const siteUrl = siteUrlForSlug();
 
   // Header + the links a parent shares.
   setText($('brand-title'), details.childName || 'Birthday dashboard');
@@ -352,7 +367,7 @@ function applyPayload(data) {
     if (link) link.href = siteUrl;
   });
   const preview = $('preview-link');
-  if (preview) preview.href = tenant.previewUrl || siteUrl;
+  if (preview) preview.href = previewUrlForTenant(tenant);
   const adminLink = $('admin-link');
   if (adminLink) adminLink.href = adminUrlForSite(siteUrl);
   // The shortcut beside the tabs always opens this site's Party HQ on Overview.
@@ -2925,8 +2940,7 @@ async function changePassword(event) {
 }
 
 async function copySiteLink() {
-  const tenant = state.data && state.data.tenant;
-  const url = (tenant && tenant.url) || siteUrlForSlug();
+  const url = siteUrlForSlug();
   let copied = false;
   try {
     await navigator.clipboard.writeText(url);

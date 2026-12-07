@@ -184,8 +184,8 @@ reached, `403` when sharing is off. A child link dies with its parent.
 | Endpoint | Body | Notes |
 | --- | --- | --- |
 | `GET /api/admin/guests` | — | every guest with RSVP/claim counts |
-| `POST /api/admin/guests` | `{name, phone, countryCode?, phones?[], invitedBy?, seats?, veg?, nonVeg?}` | `201` created / `200` updated; `phones[]` are extra numbers that resolve to the same invite |
-| `POST /api/admin/guests/import` | `{rows[]}` | bulk import, de-duplicates by phone |
+| `POST /api/admin/guests` | `{name, phone, countryCode?, phones?[], invitedBy?, seats?, veg?, nonVeg?}` | `201` created / `200` updated; `phones[]` are extra numbers that resolve to the same invite. New extra numbers return `403` when the plan has `multipleGuestPhones:false`; already-saved extras may stay on an edit. |
+| `POST /api/admin/guests/import` | `{rows[]}` | bulk import, de-duplicates by phone; rows that add an extra number under a one-number plan are skipped with that reason |
 | `DELETE /api/admin/guests/:phone` | — | removes the guest, RSVP, claims and links |
 
 ### Gifts, media and RSVPs
@@ -558,7 +558,7 @@ higher than the sale price is ignored rather than advertised.
 | `GET` | `/api/super/plans` | Every plan through `planView()`, including the sale fields above, plus addons and feature choices. |
 | `POST` | `/api/super/plans` | Creates a plan; `compareAtPrice`/`offerLabel` are validated as described. |
 | `POST` | `/api/super/plans/:id/duplicate` | Copies a plan (including any sale pricing) as an inactive draft. |
-| `PUT` | `/api/super/plans/:id` | Updates a plan; omit the sale fields to keep the stored values. |
+| `PUT` | `/api/super/plans/:id` | Updates a plan; omit the sale fields to keep the stored values. `multipleGuestPhones` controls whether one guest may hold extra mobile numbers (default `true` for old plans). |
 | `DELETE` | `/api/super/plans/:id` | Deletes an unused plan; plans assigned to tenants are refused. |
 
 `GET /api/plans` (public), the onboarding plan list, the dashboard payload and
@@ -815,6 +815,7 @@ has its own cap. Outputs are stored in the `aiElements` collection.
 | --- | --- | --- |
 | `GET` | `/api/dashboard/ai-elements` | Plan, master AI state, provider/mock flag, 9 element cards, today's usage. |
 | `POST` | `/api/dashboard/ai-elements/:elementId/generate` | `{prompt?, options?}`. Supports `invitation`, `cutout`, `introVideo`, `menu`, `special`, `background`, `song` and `status`. `theme` redirects callers to the theme studio. |
+| `POST` | `/api/dashboard/content/generate` | `{prompt?, tone?}` returns normalised invitation-page copy for Party HQ: `brandName`, hero/branding, notes, section headings, RSVP/gate copy and child taglines/wishes. Uses the plan's `invitation` AI entitlement and the same AI budget; factual party fields are never changed. |
 
 Element ids are case-insensitive and accept aliases such as `intro-video`,
 `website-song` and `whatsapp-status`. Every response is normalised JSON: no raw

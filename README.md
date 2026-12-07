@@ -72,7 +72,7 @@ JWT_SECRET=...                  # long random string; auto-generated and cached 
 ADMIN_PASSWORD=change_me        # initial dashboard password (change it in the dashboard)
 PORT=4000
 ALLOWED_ORIGIN=http://localhost:4000,https://yourdomain.com
-PUBLIC_URL=                     # optional; the base used to build share links behind a proxy
+PUBLIC_URL=                     # optional fallback for share/email links when a proxy strips forwarded headers
 TRUST_PROXY=                    # proxies in front of the app: 2 behind Hosting -> Cloud Run
 MEDIA_BASE_URL=                 # Cloud Run service URL; keeps songs/clips off Hosting's 60s cap
 DEV_OTP=123456                  # dev only — remove in production
@@ -155,8 +155,9 @@ per invite, and it is a bearer secret — treat it like a password.
   it. Revocation and expiry are checked on *every* request, so a revoked link stops working immediately,
   even in a browser that is already signed in.
 - **Privacy** — the link exposes the invitee's number to whoever holds it (the signed-out gate shows it
-  masked-style, `+91 99999 99999`), so send it to family, not in a public group. Set `PUBLIC_URL` when the
-  app sits behind a proxy, otherwise the link is built from the request's own host.
+  masked-style, `+91 99999 99999`), so send it to family, not in a public group. Links use the live
+  request origin (or `x-forwarded-host` behind a proxy); `PUBLIC_URL` is only the fallback when those
+  headers are unavailable.
 
 ## Admin dashboard
 
@@ -171,10 +172,10 @@ The legacy reference site still has its own password page at `/admin.html` — s
 | Tab | What you can do |
 | --- | --- |
 | **Overview** | invited, RSVPs in, coming, head count, veg / non-veg plates, gifts claimed |
-| **Guests** | add one guest by hand (**country code** and **phone number** are separate fields, the table and the CSV give each its own column), plus the invite's expected **People / Veg / Non-veg** numbers, or upload an **Excel / CSV / TSV** file — or paste the rows copied straight out of Excel. The import shows a preview per row (*New* / *Updates X* / what needs a fix) before anything is saved, accepts any column order (Name, Country code, Phone number, Invited by, People, Veg, Non-veg), has a downloadable template, and reports the rows it skipped. Also: search by name, code or number, edit, remove, export CSV (which imports straight back) |
-| **RSVPs** | **RSVP form & menu** card (which questions to ask, max guests per reply, plate labels, preference list, menu items with emoji + veg/non-veg, note length, thank-you copy), every answer with menu picks + notes, food summary, export CSV |
-| **Gifts** | add / edit / delete gift ideas, set how many of each, choose which girls it is for; the emoji box has a grouped drop-down (~100 gift emojis) and suggests one from the gift name as you type |
-| **Invitation** | every heading and note on the page (brand, hero, the three birthday-girl cards, notes bullets, section headings, RSVP hint, sign-in gate intro + "not on the list" note), party date/time (drives the countdown), venue, map text, dress code, parking, intro video URL, intro note; switch whole sections on/off (the section *and* its header-menu link disappear — nothing is deleted); add / edit / reorder / delete your own extra sections |
+| **Guests** | add one guest by hand (**country code** and **phone number** are separate fields, the table and the CSV give each its own column), plus the invite's expected **People / Veg / Non-veg** numbers, or upload an **Excel / CSV / TSV** file — or paste the rows copied straight out of Excel. The import shows a preview per row (*New* / *Updates X* / what needs a fix) before anything is saved, accepts any column order (Name, Country code, Phone number, Invited by, People, Veg, Non-veg), has a downloadable template, and reports the rows it skipped. Also: search by name, code or number, edit, remove, export CSV (which imports straight back). Super Admin → Plans can turn **Multiple phone numbers per guest** on or off for each subscription; Party HQ hides the extra-number control and the API enforces the same limit. |
+| **RSVPs** | **RSVP form & menu** card (which questions to ask, max guests per reply, plate labels, preference list, menu items with emoji + veg/non-veg, note length, thank-you copy), every answer with menu picks + notes, food summary, and exports as **Excel (.xlsx)**, **PDF** (print-ready view) or CSV |
+| **Gifts** | add / edit / delete gift ideas, set how many of each, choose which girls it is for; the emoji box has a grouped drop-down (~100 gift emojis) and suggests one from the gift name as you type. The marketplace card adds a real published vendor product (photo, price and buy link) straight to the same gift registry |
+| **Invitation** | every heading and note on the page (brand, hero, the three birthday-girl cards, notes bullets, section headings, RSVP hint, sign-in gate intro + "not on the list" note), party date/time (drives the countdown), venue, map text, dress code, parking, intro video URL, intro note; **✨ Fill page copy** asks the configured AI provider to draft all of that wording for review; switch whole sections on/off (the section *and* its header-menu link disappear — nothing is deleted); add / edit / reorder / delete your own extra sections |
 | **Photos** | per-kid photos and videos (file path or full URL), captions and ordering, or a whole shared Drive folder per girl |
 | **Background** | Google Drive **folder or file** links for the slideshow, the background music, the video carousel and the photo gallery (or any public image/clip URL) |
 | **Fonts & colours** | heading + body font (14 Google families), text size, heading / body weight, line spacing, letter spacing, and the palette: text, muted text, headings (optional), three accents and the page background — with a live preview and **Reset to party defaults** |

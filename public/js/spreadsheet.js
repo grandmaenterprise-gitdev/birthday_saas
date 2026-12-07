@@ -525,6 +525,195 @@ export async function readSpreadsheetFile(file) {
   return parseDelimitedRows(await file.text());
 }
 
+/* --------------------------- writing a workbook ---------------------------- */
+
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let index = 0; index < 256; index += 1) {
+    let value = index;
+    for (let bit = 0; bit < 8; bit += 1) {
+      value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+    }
+    table[index] = value >>> 0;
+  }
+  return table;
+})();
+
+function crc32(bytes) {
+  let value = 0xffffffff;
+  for (let index = 0; index < bytes.length; index += 1) {
+    value = CRC_TABLE[(value ^ bytes[index]) & 0xff] ^ (value >>> 8);
+  }
+  return (value ^ 0xffffffff) >>> 0;
+}
+
+function uint16(value) {
+  const bytes = new Uint8Array(2);
+  new DataView(bytes.buffer).setUint16(0, value, true);
+  return bytes;
+}
+
+function uint32(value) {
+  const bytes = new Uint8Array(4);
+  new DataView(bytes.buffer).setUint32(0, value >>> 0, true);
+  return bytes;
+}
+
+function concatBytes(chunks) {
+  const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  chunks.forEach((chunk) => {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  });
+  return bytes;
+}
+
+/** A tiny zip writer using stored entries - enough for an .xlsx workbook. */
+function zipStore(files) {
+  const encoder = new TextEncoder();
+  const chunks = [];
+  const entries = [];
+  let offset = 0;
+
+  files.forEach((file) => {
+    const name = encoder.encode(file.name);
+    const data = encoder.encode(file.text);
+    const crc = crc32(data);
+    const localOffset = offset;
+    const header = concatBytes([
+      uint32(0x04034b50),
+      uint16(20),
+      uint16(0x0800),
+      uint16(0),
+      uint16(0),
+      uint16(0),
+      uint32(crc),
+      uint32(data.length),
+      uint32(data.length),
+      uint16(name.length),
+      uint16(0),
+    ]);
+    chunks.push(header, name, data);
+    offset += header.length + name.length + data.length;
+    entries.push({ name, data, crc, localOffset });
+  });
+
+  const centralOffset = offset;
+  entries.forEach((entry) => {
+    const header = concatBytes([
+      uint32(0x02014b50),
+      uint16(20),
+      uint16(20),
+      uint16(0x0800),
+      uint16(0),
+      uint16(0),
+      uint16(0),
+      uint32(entry.crc),
+      uint32(entry.data.length),
+      uint32(entry.data.length),
+      uint16(entry.name.length),
+      uint16(0),
+      uint16(0),
+      uint16(0),
+      uint16(0),
+      uint32(0),
+      uint32(entry.localOffset),
+    ]);
+    chunks.push(header, entry.name);
+    offset += header.length + entry.name.length;
+  });
+
+  const end = concatBytes([
+    uint32(0x06054b50),
+    uint16(0),
+    uint16(0),
+    uint16(entries.length),
+    uint16(entries.length),
+    uint32(offset - centralOffset),
+    uint32(centralOffset),
+    uint16(0),
+  ]);
+  chunks.push(end);
+  return concatBytes(chunks);
+}
+
+function xmlEscape(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function columnName(index) {
+  let value = index + 1;
+  let name = '';
+  while (value > 0) {
+    const remainder = (value - 1) % 26;
+    name = String.fromCharCode(65 + remainder) + name;
+    value = Math.floor((value - 1) / 26);
+  }
+  return name;
+}
+
+/**
+ * Rows -> a real .xlsx workbook (first sheet only). Cells are stored as inline
+ * strings, so a phone number keeps its leading zero and no library is needed.
+ */
+export function rowsToXlsx(rows, options = {}) {
+  const matrix = Array.isArray(rows) ? rows : [];
+  const sheetName =
+    String((options && options.sheetName) || 'Sheet1')
+      .split('')
+      .map((char) => ('\\/?*[]:'.includes(char) ? ' ' : char))
+      .join('')
+      .slice(0, 31) || 'Sheet1';
+  const width = matrix.reduce((max, row) => Math.max(max, Array.isArray(row) ? row.length : 0), 0);
+  const sheetRows = matrix
+    .map((row, rowIndex) => {
+      const cells = (Array.isArray(row) ? row : [])
+        .map(
+          (value, columnIndex) =>
+            `<c r="${columnName(columnIndex)}${rowIndex + 1}" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(
+              value
+            )}</t></is></c>`
+        )
+        .join('');
+      return `<row r="${rowIndex + 1}">${cells}</row>`;
+    })
+    .join('');
+  const cols =
+    width > 0
+      ? `<cols>${Array.from({ length: width }, (_unused, index) => `<col min="${index + 1}" max="${
+          index + 1
+        }" width="22" customWidth="1"/>`).join('')}</cols>`
+      : '';
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${cols}<sheetData>${sheetRows}</sheetData></worksheet>`;
+  const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xmlEscape(
+    sheetName
+  )}" sheetId="1" r:id="rId1"/></sheets></workbook>`;
+  const workbookRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`;
+  const packageRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
+  const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`;
+
+  return zipStore([
+    { name: '[Content_Types].xml', text: contentTypes },
+    { name: '_rels/.rels', text: packageRels },
+    { name: 'xl/workbook.xml', text: workbook },
+    { name: 'xl/_rels/workbook.xml.rels', text: workbookRels },
+    { name: 'xl/worksheets/sheet1.xml', text: sheet },
+  ]);
+}
+
 /** Convenience wrapper: file -> { rows, columns, hasHeader }. */
 export async function guestRowsFromFile(file) {
   return guestRowsFromTable(await readSpreadsheetFile(file));

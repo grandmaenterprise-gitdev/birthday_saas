@@ -782,6 +782,11 @@
         counter-increment: drive-step;
       }
 
+      .drive-share-steps li > span {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
       .drive-share-steps li::before {
         content: counter(drive-step);
         display: grid;
@@ -2390,9 +2395,9 @@
                 <h3>Make the folder visible to your guests</h3>
                 <p>Google Drive keeps new folders private. These three clicks let the invitation show your photos.</p>
                 <ol class="drive-share-steps">
-                  <li>Right-click the folder in Google Drive and choose <strong>Share</strong>.</li>
-                  <li>Under <strong>General access</strong>, choose <strong>Anyone with the link</strong>.</li>
-                  <li>Keep the role as <strong>Viewer</strong>, then click <strong>Copy link</strong> and paste it below.</li>
+                  <li><span>Right-click the folder in Google Drive and choose <strong>Share</strong>.</span></li>
+                  <li><span>Under <strong>General access</strong>, choose <strong>Anyone with the link</strong>.</span></li>
+                  <li><span>Keep the role as <strong>Viewer</strong>, then click <strong>Copy link</strong> and paste it below.</span></li>
                 </ol>
               </div>
               <div class="drive-share-visual" aria-hidden="true">

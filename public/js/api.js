@@ -424,6 +424,17 @@ export const api = {
     addGuest: (guest) => request('/api/admin/guests', { method: 'POST', body: guest, admin: true }),
     importGuests: (rows) => request('/api/admin/guests/import', { method: 'POST', body: { rows }, admin: true, timeout: 60000 }),
     removeGuest: (phone) => request(`/api/admin/guests/${encodeURIComponent(phone)}`, { method: 'DELETE', admin: true }),
+    getMarketplace: (params) => {
+      const query =
+        params && typeof params === 'object'
+          ? new URLSearchParams(
+              Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== '')
+            ).toString()
+          : '';
+      return request(`/api/dashboard/marketplace${query ? `?${query}` : ''}`, { admin: true });
+    },
+    addMarketplaceGift: (gift) =>
+      request('/api/dashboard/marketplace/gifts', { method: 'POST', body: gift, admin: true }),
     getRsvps: () => request('/api/admin/rsvps', { admin: true }),
     getShares: () => request('/api/admin/shares', { admin: true }),
     saveShareSettings: (settings) => request('/api/admin/shares/settings', { method: 'POST', body: settings, admin: true }),
@@ -482,6 +493,13 @@ export const api = {
     getAiElements: () => request('/api/dashboard/ai-elements', { admin: true }),
     generateAiElement: (elementId, payload) =>
       request(`/api/dashboard/ai-elements/${encodeURIComponent(elementId)}/generate`, {
+        method: 'POST',
+        body: payload || {},
+        admin: true,
+        timeout: 60000,
+      }),
+    generateContent: (payload) =>
+      request('/api/dashboard/content/generate', {
         method: 'POST',
         body: payload || {},
         admin: true,

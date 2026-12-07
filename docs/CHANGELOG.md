@@ -7,6 +7,27 @@ unless stated otherwise.
 ## [Unreleased] — Policy pages, global email providers and screen-only host sign-in
 
 ### Added
+- **Sign-out on the public landing page.** A signed-in host now gets a **Sign out**
+  button in the landing header and in the account card. It clears the
+  `parent_session`/`account_session` cookies through `/api/start/logout` and
+  reloads the public page.
+- **Plan-controlled extra guest numbers.** Super Admin → Plans & pricing now has
+  a **Multiple phone numbers per guest** switch (`multipleGuestPhones`, default
+  on for existing plans). Party HQ hides **+ Add another number** and explains
+  the limit when the plan disables it; `/api/admin/guests` and the spreadsheet
+  import enforce the same rule on write. Editing an existing invite can retain
+  its saved extra numbers.
+- **RSVP exports in Excel and PDF.** Party HQ → RSVPs now offers a real `.xlsx`
+  workbook (written in the browser with no dependency), a print-ready PDF view
+  (`Save as PDF` in the browser dialog) and the existing CSV.
+- **Marketplace gifts in Party HQ.** The Gifts tab lists published marketplace
+  products beside the manual gift form and adds a chosen product to the same
+  invitation wishlist, keeping the product photo, price and vendor link.
+- **AI copy for the invitation page.** Party HQ → Invitation has an **AI fill**
+  card that writes the branding, hero, notes, section headings, RSVP copy and
+  child taglines/wishes into the form for review. It uses the existing AI
+  Elements provider, budgets and `invitation` entitlement; dates, venue,
+  phone numbers, prices and child names are never invented or overwritten.
 - **Editable policy pages.** Super Admin → Content can now create pages (for
   example refund, cookie or vendor policies), edit their sections, choose
   `Hidden`, `Footer`, `Header` or `Header + footer` placement, set the sort
@@ -67,6 +88,18 @@ unless stated otherwise.
   note and two visibility switches. When enabled it appears in the Super Admin
   top bar (and can also be shown on the holding pages). URLs are limited to
   `https://`, `http://`, `/`, `mailto:` or `tel:`; unsafe values are rejected.
+
+### Fixed
+- **Browser links use the live public origin.** `/api/auth/session` and
+  `/api/start/session` now return same-origin paths (`/admin?site=…`), so an old
+  `PUBLIC_URL` can no longer send a host from `birthday.example.com` to a
+  `localhost` or `192.168.x.x` address. Server-built links prefer
+  `x-forwarded-host`/`x-forwarded-proto`, then the request origin, and only fall
+  back to `PUBLIC_URL` when the request itself is internal.
+- **Party HQ shows the current site address.** The console builds *Site address*
+  and *Copy link* from `window.location.origin` instead of a URL stored at
+  checkout time, and the Drive share guide wraps each step in one grid cell so
+  bold words no longer overlap the numbered circles.
 
 ### Changed
 - Provider cards show the transport (`API`, `SMTP` or `Server`) and SMTP config

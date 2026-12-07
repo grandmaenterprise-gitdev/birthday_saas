@@ -420,11 +420,34 @@
     /* Existing customers sign in with their phone at `/host`, which hands them
        the console that fits their account (a site, the site picker, or the
        wizard when they have no site yet). */
-    .header-login {
+    .header-login,
+    .header-logout {
       min-height: 44px;
       padding: 9px 18px;
       font-size: 0.9rem;
       white-space: nowrap;
+    }
+
+    .header-logout {
+      display: none;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #fff;
+      color: var(--muted);
+      font-family: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .header-logout:hover {
+      background: #fff4f8;
+      color: var(--pink-deep);
+    }
+
+    body.is-signed-in .header-logout {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     /* The mobile menu carries its own Log in link, so the header button steps aside. */
@@ -2877,6 +2900,7 @@
       </nav>
 
       <div class="header-actions">
+        <button class="header-logout" id="landing-logout" type="button">Sign out</button>
         <a class="btn btn-secondary header-login" href="/host">Log in</a>
         <a class="btn btn-primary header-cta" href="/start">Create your site</a>
         <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Open menu">
@@ -4608,6 +4632,23 @@
       document.body.classList.add('is-signed-in');
       document.body.dataset.signedIn = 'true';
 
+      const signOut = async (button) => {
+        if (button) button.disabled = true;
+        try {
+          await fetch('/api/start/logout', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { accept: 'application/json' },
+          });
+        } catch {
+          /* Reloading still drops the in-memory view even if the network blips. */
+        }
+        window.location.assign('/');
+      };
+      document.getElementById('landing-logout')?.addEventListener('click', (event) => {
+        signOut(event.currentTarget);
+      });
+
       const style = document.createElement('style');
       style.textContent = `
         .welcome-banner { display:flex; align-items:center; gap:.85rem; margin:0 0 1.2rem; padding:.85rem 1.1rem;
@@ -4711,8 +4752,12 @@
                 ? `<a class="btn btn-secondary" href="${esc(active.siteUrl)}" target="_blank" rel="noopener">View live site</a>`
                 : ''
             }
+            <button class="btn btn-ghost" type="button" data-landing-signout>Sign out</button>
           </div>
         </div>`;
+      container.querySelector('[data-landing-signout]')?.addEventListener('click', (event) => {
+        signOut(event.currentTarget);
+      });
     })();
   </script>
 </body>
