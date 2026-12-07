@@ -3915,7 +3915,12 @@
        * offline/no-JS fallback.
        */
       function renderPlans(plans) {
-        if (!pricingGrid || !plans.length) return;
+        if (!pricingGrid) return;
+        if (!plans.length) {
+          pricingGrid.innerHTML =
+            '<p class="muted" style="grid-column:1/-1;text-align:center">No plans are on sale right now. Please check back shortly.</p>';
+          return;
+        }
         const hasPremium = plans.some((plan) => plan.id === 'premium');
         pricingGrid.innerHTML = plans
           .map((plan, index) => {

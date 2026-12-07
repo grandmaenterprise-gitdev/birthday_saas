@@ -559,6 +559,8 @@ higher than the sale price is ignored rather than advertised.
 | `POST` | `/api/super/plans` | Creates a plan; `compareAtPrice`/`offerLabel` are validated as described. |
 | `POST` | `/api/super/plans/:id/duplicate` | Copies a plan (including any sale pricing) as an inactive draft. |
 | `PUT` | `/api/super/plans/:id` | Updates a plan; omit the sale fields to keep the stored values. `multipleGuestPhones` controls whether one guest may hold extra mobile numbers (default `true` for old plans). |
+| `POST` | `/api/super/plans/:id/suspend` | Sets `active:false`. The plan disappears from `/api/plans`, `/api/start/options`, new checkouts and new registrations; existing tenants keep the plan, limits and entitlements until Super Admin changes them. Audited as `plan.suspend`. |
+| `POST` | `/api/super/plans/:id/resume` | Sets `active:true` so new signups and checkouts can see and buy the plan again. Existing tenants are unchanged. Audited as `plan.resume`. |
 | `DELETE` | `/api/super/plans/:id` | Deletes an unused plan; plans assigned to tenants are refused. |
 
 `GET /api/plans` (public), the onboarding plan list, the dashboard payload and
@@ -842,6 +844,8 @@ metadata in one step.
 | `POST` | `/api/super/themes/generate` | `{prompt,provider?}` → validated `generatedTheme`, compiled CSS, provider/model/mock and `suggestedId`. |
 | `POST` | `/api/super/themes/save` | `{generatedTheme,id,name,category,tier,status,tags,prompt,…}`. Writes `/themes/ai-*.css`, appends `config/platform.themes`, audits `theme.create`. |
 | `GET` | `/api/super/themes/:slug` | Catalogue metadata plus the stylesheet text (`theme.css`) and `cssBytes` for the review modal preview. |
+| `PUT` | `/api/super/themes/:slug` | Updates catalogue metadata and `status` (`published` or `hidden`). Hiding removes the theme from new-site pickers but leaves it on sites already using it. The site-wide default (`happy-cloud`) cannot be hidden. |
+| `DELETE` | `/api/super/themes/:slug` | Removes the stylesheet and catalogue entry, writes a tombstone so a later deploy cannot restore it, moves every tenant using it to the site-wide default (`happy-cloud`), deletes a local theme video and audits `theme.delete`. The default theme cannot be deleted. |
 
 #### Custom domains
 

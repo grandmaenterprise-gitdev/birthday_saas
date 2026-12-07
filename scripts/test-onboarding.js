@@ -283,6 +283,11 @@ async function run() {
         draftPageOwner.text.includes('Publish Now'),
       `${draftPageOwner.status}`
     );
+    check(
+      '12E draft owner page skips the guest phone gate',
+      draftPageOwner.status === 200 && /"preview":true/.test(draftPageOwner.text),
+      `${draftPageOwner.status}`
+    );
     const draftApiAnon = await call('/api/config', { headers: { 'x-tenant': draftSlug } });
     check('12E draft API is hidden from the public', draftApiAnon.status === 404, `${draftApiAnon.status}`);
     const draftApiOwner = await call('/api/config', {
@@ -305,6 +310,13 @@ async function run() {
         /preview=/.test(draftPreview.json.draft.previewUrl) &&
         draftPreview.json.draft.quota.used === 1,
       `${draftPreview.status}`
+    );
+    const previewUrl = new URL(draftPreview.json.draft.previewUrl);
+    const signedPreviewPage = await call(`${previewUrl.pathname}${previewUrl.search}`);
+    check(
+      '12E signed preview link opens the invitation without the phone gate',
+      signedPreviewPage.status === 200 && /"preview":true/.test(signedPreviewPage.text),
+      `${signedPreviewPage.status}`
     );
 
 
@@ -350,7 +362,8 @@ async function run() {
       '12B published site is public',
       live.status === 200 &&
         live.text.includes('/themes/mission-space.css') &&
-        !live.text.includes('draft-preview-banner'),
+        !live.text.includes('draft-preview-banner') &&
+        !/"preview":true/.test(live.text),
       `${live.status}`
     );
     const liveConfig = await call('/api/config', { headers: { 'x-tenant': SLUG } });
@@ -361,6 +374,12 @@ async function run() {
         liveConfig.json.media.some((row) => row.url === uploadedUrl) &&
         !liveConfig.json.draft,
       `${liveConfig.status}`
+    );
+    const forgedPreview = await call(`/${SLUG}?preview=not-a-signed-token`);
+    check(
+      '12E a forged preview token cannot bypass the guest phone gate',
+      forgedPreview.status === 200 && !/"preview":true/.test(forgedPreview.text),
+      `${forgedPreview.status}`
     );
     const livePhoto = await call(uploadedUrl);
     check('12B uploaded photo survives publishing (slug change)', livePhoto.status === 200, `${livePhoto.status}`);

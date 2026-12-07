@@ -3442,6 +3442,8 @@ function themeCard(theme) {
     .slice(0, 4)
     .map((tag) => `<span class="theme-tag">${escapeHtml(tag)}</span>`)
     .join('');
+  const isDefault = theme.isDefault === true || theme.slug === 'happy-cloud';
+  const hidden = theme.status === 'hidden';
   return `<article class="card theme-card">
     <div class="theme-swatch" aria-hidden="true">${swatches}</div>
     <div class="theme-card-body">
@@ -3449,6 +3451,7 @@ function themeCard(theme) {
         <h3>${escapeHtml(theme.name)}</h3>
         ${statusBadge(theme.status)}
         <span class="badge ${theme.tier === 'premium' ? 'violet' : 'dark'}">${escapeHtml(theme.tier)}</span>
+        ${isDefault ? '<span class="badge blue">site default</span>' : ''}
         ${theme.backgroundVideoEnabled && theme.backgroundVideo ? '<span class="badge teal">video</span>' : ''}
         ${theme.lockAppearance ? '<span class="badge gold">locked look</span>' : ''}
       </div>
@@ -3457,6 +3460,17 @@ function themeCard(theme) {
       <div class="theme-card-actions">
         <button class="btn btn-xs btn-ghost" type="button" data-theme-edit="${escapeHtml(theme.slug)}">Configure</button>
         <a class="btn btn-xs btn-link" href="/themes/${escapeHtml(theme.slug)}.css" target="_blank" rel="noopener">CSS ↗</a>
+        ${
+          isDefault
+            ? ''
+            : `<button class="btn btn-xs ${hidden ? 'btn-soft' : 'btn-ghost'}" type="button"
+                 data-theme-hide="${escapeHtml(theme.slug)}" data-theme-hidden="${hidden ? 'true' : 'false'}">${
+                   hidden ? 'Publish' : 'Hide'
+                 }</button>
+               <button class="btn btn-xs btn-link danger" type="button" data-theme-delete="${escapeHtml(
+                 theme.slug
+               )}">Delete</button>`
+        }
       </div>
     </div>
   </article>`;
@@ -3488,7 +3502,7 @@ async function renderThemes(params) {
       )}</div><div class="kpi-sub">Gated on plan premiumThemes</div><span class="kpi-icon">✨</span></div>
       <div class="card kpi gold"><div class="kpi-label">Hidden</div><div class="kpi-value">${number(
         themes.filter((theme) => theme.status === 'hidden').length
-      )}</div><div class="kpi-sub">Not offered at checkout</div><span class="kpi-icon">🙈</span></div>
+      )}</div><div class="kpi-sub">Removed from new-site pickers</div><span class="kpi-icon">🙈</span></div>
     </div>
     <div class="card">
       <form id="theme-filters" class="table-toolbar">
@@ -3527,6 +3541,47 @@ async function renderThemes(params) {
   });
   root.querySelectorAll('[data-theme-edit]').forEach((button) => {
     button.addEventListener('click', () => openThemeEditor(button.dataset.themeEdit));
+  });
+  root.querySelectorAll('[data-theme-hide]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const slug = button.dataset.themeHide;
+      const hide = button.dataset.themeHidden !== 'true';
+      runAction(button, async () => {
+        await api(`/api/super/themes/${encodeURIComponent(slug)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ status: hide ? 'hidden' : 'published' }),
+        });
+        toast(
+          hide
+            ? 'Theme hidden from new sites. Existing sites keep it until they change theme.'
+            : 'Theme published. New sites can pick it again.',
+          'success'
+        );
+        invalidate('themes');
+        await refreshCurrent();
+      });
+    });
+  });
+  root.querySelectorAll('[data-theme-delete]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const theme = themes.find((row) => row.slug === button.dataset.themeDelete);
+      const ok = await askConfirm({
+        title: `Delete ${theme?.name || button.dataset.themeDelete}?`,
+        message:
+          'The stylesheet and catalogue entry are removed. Every site using this theme is moved to the site-wide default (Happy Cloud). This cannot be undone.',
+        confirmLabel: 'Delete theme',
+        danger: true,
+      });
+      if (!ok) return;
+      runAction(button, async () => {
+        const result = await api(`/api/super/themes/${encodeURIComponent(button.dataset.themeDelete)}`, {
+          method: 'DELETE',
+        });
+        toast(result.message || 'Theme deleted.', 'success');
+        invalidate('themes');
+        await refreshCurrent();
+      });
+    });
   });
   root.querySelector('#theme-ai-new')?.addEventListener('click', openGlobalThemeGenerator);
 }
@@ -3704,9 +3759,14 @@ async function openThemeEditor(slug) {
           <div class="field"><label for="theme-status">Publication</label>
             <select class="select" id="theme-status" name="status">
               ${['published', 'hidden']
-                .map((status) => `<option value="${status}" ${theme.status === status ? 'selected' : ''}>${status}</option>`)
+                .map(
+                  (status) =>
+                    `<option value="${status}" ${theme.status === status ? 'selected' : ''} ${
+                      (theme.isDefault || theme.slug === 'happy-cloud') && status === 'hidden' ? 'disabled' : ''
+                    }>${status}</option>`
+                )
                 .join('')}
-            </select><span class="hint">Only published themes appear on the tenant picker.</span></div>
+            </select><span class="hint">Hidden themes stay on sites already using them but are removed from new-site pickers. The site default cannot be hidden.</span></div>
           <div class="field"><label for="theme-tier">Tier</label>
             <select class="select" id="theme-tier" name="tier">
               ${['free', 'premium']
@@ -4251,7 +4311,7 @@ async function renderPlans() {
                       (plan.features || []).slice(0, 3).join(' · ') || '—'
                     )}</div></td>
                     <td class="num">${number(plan.tenantCount)}</td>
-                    <td>${statusBadge(plan.active ? 'active' : 'disabled')}${
+                    <td>${statusBadge(plan.active ? 'active' : 'suspended')}${
                       plan.premiumThemes ? ' <span class="badge violet">premium</span>' : ''
                     }${
                       plan.aiElements
@@ -4278,6 +4338,10 @@ async function renderPlans() {
                       <button class="btn btn-xs btn-ghost" type="button" data-plan-copy="${escapeHtml(
                         plan.id
                       )}">Duplicate</button>
+                      <button class="btn btn-xs ${plan.active ? 'btn-link danger' : 'btn-soft'}" type="button"
+                        data-plan-toggle="${escapeHtml(plan.id)}" data-plan-active="${
+                          plan.active ? 'true' : 'false'
+                        }">${plan.active ? 'Suspend' : 'Resume'}</button>
                       <button class="btn btn-xs btn-link danger" type="button" data-plan-delete="${escapeHtml(
                         plan.id
                       )}">Delete</button>
@@ -4362,12 +4426,38 @@ async function renderPlans() {
       })
     );
   });
+  root.querySelectorAll('[data-plan-toggle]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const plan = plans.find((row) => row.id === button.dataset.planToggle);
+      const suspend = button.dataset.planActive !== 'false';
+      const ok = await askConfirm({
+        title: suspend ? `Suspend ${plan?.name || button.dataset.planToggle}?` : `Resume ${plan?.name || button.dataset.planToggle}?`,
+        message: suspend
+          ? 'New signups and checkout will no longer see or buy this plan. Existing tenants stay on it with the same limits until you change them manually.'
+          : 'New signups and checkout can see and buy this plan again. Existing tenants are unchanged.',
+        confirmLabel: suspend ? 'Suspend plan' : 'Resume plan',
+        danger: suspend,
+      });
+      if (!ok) return;
+      runAction(button, async () => {
+        const result = await api(
+          `/api/super/plans/${encodeURIComponent(button.dataset.planToggle)}/${
+            suspend ? 'suspend' : 'resume'
+          }`,
+          { method: 'POST', body: '{}' }
+        );
+        toast(result.message || (suspend ? 'Plan suspended.' : 'Plan resumed.'), 'success');
+        invalidate('plans');
+        await refreshCurrent();
+      });
+    });
+  });
   root.querySelectorAll('[data-plan-delete]').forEach((button) => {
     button.addEventListener('click', async () => {
       const plan = plans.find((row) => row.id === button.dataset.planDelete);
       const ok = await askConfirm({
         title: `Delete ${plan?.name || button.dataset.planDelete}?`,
-        message: 'A plan used by any tenant cannot be deleted. Disable it instead.',
+        message: 'A plan used by any tenant cannot be deleted. Suspend it instead.',
         confirmLabel: 'Delete plan',
         danger: true,
       });

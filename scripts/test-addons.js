@@ -363,6 +363,7 @@ async function run() {
   });
   let serverLog = '';
   let uploadedVideo = '';
+  let createdThemeSlug = '';
   child.stdout.on('data', (chunk) => (serverLog += chunk.toString()));
   child.stderr.on('data', (chunk) => (serverLog += chunk.toString()));
 
@@ -620,6 +621,64 @@ async function run() {
       JSON.stringify(clearedSalePlan.json?.plan || {})
     );
 
+    const suspendedPlan = await call('/api/super/plans/starter/suspend', {
+      method: 'POST',
+      cookie,
+      body: {},
+    });
+    check(
+      'Super Admin can suspend a plan from the row action',
+      suspendedPlan.status === 200 &&
+        suspendedPlan.json?.plan?.active === false &&
+        suspendedPlan.json?.plan?.tenantCount >= 1,
+      `${suspendedPlan.status} ${suspendedPlan.json?.error || ''}`
+    );
+
+    const suspendedPublicPlans = await call('/api/plans');
+    check(
+      'a suspended plan disappears from the public plan catalogue',
+      !(suspendedPublicPlans.json?.plans || []).some((plan) => plan.id === 'starter'),
+      JSON.stringify((suspendedPublicPlans.json?.plans || []).map((plan) => plan.id))
+    );
+    const suspendedStartOptions = await call('/api/start/options');
+    check(
+      'a suspended plan disappears from new-site onboarding',
+      !(suspendedStartOptions.json?.plans || []).some((plan) => plan.id === 'starter')
+    );
+    const suspendedCheckout = await call('/api/checkout/create-order', {
+      method: 'POST',
+      body: { planId: 'starter', parentName: 'Suspended Plan Test', phone: '+919000000099' },
+    });
+    check(
+      'a suspended plan cannot start a new checkout',
+      suspendedCheckout.status === 404,
+      `${suspendedCheckout.status} ${suspendedCheckout.json?.error || ''}`
+    );
+    const tenantOnSuspendedPlan = await call('/api/dashboard/tenant', { key });
+    check(
+      'an existing tenant keeps a suspended plan and its entitlements',
+      tenantOnSuspendedPlan.status === 200 &&
+        tenantOnSuspendedPlan.json?.tenant?.plan?.id === 'starter' &&
+        !(tenantOnSuspendedPlan.json?.plans || []).some((plan) => plan.id === 'starter'),
+      JSON.stringify(tenantOnSuspendedPlan.json?.tenant?.plan || {})
+    );
+
+    const resumedPlan = await call('/api/super/plans/starter/resume', {
+      method: 'POST',
+      cookie,
+      body: {},
+    });
+    check(
+      'resuming a plan makes it available to new signups again',
+      resumedPlan.status === 200 && resumedPlan.json?.plan?.active === true,
+      `${resumedPlan.status} ${resumedPlan.json?.error || ''}`
+    );
+    const resumedPublicPlans = await call('/api/plans');
+    check(
+      'a resumed plan is back in the public catalogue',
+      (resumedPublicPlans.json?.plans || []).some((plan) => plan.id === 'starter')
+    );
+
     const adminConfig = await call('/api/admin/config', { key });
     check(
       'plan hides the Party HQ section',
@@ -739,6 +798,18 @@ async function run() {
       superDashboardJs.status === 200 && superDashboardJs.text.includes('plan-multiple-phones'),
       String(superDashboardJs.status)
     );
+    check(
+      'Super Admin theme cards expose quick hide and delete actions',
+      superDashboardJs.text.includes('data-theme-hide') &&
+        superDashboardJs.text.includes('data-theme-delete'),
+      String(superDashboardJs.status)
+    );
+    check(
+      'Super Admin plan rows expose suspend and resume actions',
+      superDashboardJs.text.includes('data-plan-toggle') &&
+        superDashboardJs.text.includes('data-plan-active'),
+      String(superDashboardJs.status)
+    );
     const landingPage = await call('/', { headers: { accept: 'text/html' } });
     check(
       'landing page offers a working sign-out control',
@@ -821,6 +892,157 @@ async function run() {
         invitation.text.includes('"accentColor":"#123456"'),
       String(invitation.status)
     );
+
+    /* --------------------- hidden + deleted global themes ------------------ */
+    const generatedTheme = await call('/api/super/themes/generate', {
+      method: 'POST',
+      cookie,
+      body: { prompt: 'A pastel cloud theme for the theme lifecycle test.' },
+    });
+    createdThemeSlug = `ai-addon-lifecycle-${Date.now().toString(36)}`;
+    const savedTheme = await call('/api/super/themes/save', {
+      method: 'POST',
+      cookie,
+      body: {
+        id: createdThemeSlug,
+        generatedTheme: generatedTheme.json?.generatedTheme,
+        name: 'Addon Lifecycle Theme',
+        description: 'Temporary theme used to verify hide and delete controls.',
+        category: 'Test',
+        tier: 'free',
+        status: 'published',
+        tags: ['test'],
+        prompt: 'A pastel cloud theme for the theme lifecycle test.',
+        provider: generatedTheme.json?.provider,
+        model: generatedTheme.json?.model,
+        mock: generatedTheme.json?.mock,
+      },
+    });
+    check(
+      'test theme is saved for the lifecycle checks',
+      generatedTheme.status === 200 && savedTheme.status === 201 && Boolean(savedTheme.json?.slug),
+      `${generatedTheme.status}/${savedTheme.status} ${savedTheme.json?.error || ''}`
+    );
+    const lifecycleSlug = savedTheme.json?.slug || createdThemeSlug;
+    if (savedTheme.json?.slug) createdThemeSlug = savedTheme.json.slug;
+
+    const selectedLifecycleTheme = await call('/api/dashboard/theme', {
+      method: 'PUT',
+      key,
+      body: { theme: lifecycleSlug },
+    });
+    check(
+      'an existing site can select the published test theme',
+      selectedLifecycleTheme.status === 200 && selectedLifecycleTheme.json?.theme === lifecycleSlug,
+      `${selectedLifecycleTheme.status} ${selectedLifecycleTheme.json?.error || ''}`
+    );
+
+    const hiddenTheme = await call(`/api/super/themes/${encodeURIComponent(lifecycleSlug)}`, {
+      method: 'PUT',
+      cookie,
+      body: { status: 'hidden' },
+    });
+    check(
+      'Super Admin can hide a theme from the card action',
+      hiddenTheme.status === 200 && hiddenTheme.json?.theme?.status === 'hidden',
+      `${hiddenTheme.status} ${hiddenTheme.json?.error || ''}`
+    );
+    const optionsAfterHide = await call('/api/start/options');
+    check(
+      'a hidden theme is removed from the new-site picker',
+      !(optionsAfterHide.json?.globalThemes || []).some((theme) => theme.id === lifecycleSlug),
+      JSON.stringify((optionsAfterHide.json?.globalThemes || []).map((theme) => theme.id))
+    );
+    const dashboardAfterHide = await call('/api/dashboard/tenant', { key });
+    check(
+      'an existing site keeps its hidden theme in Party HQ',
+      dashboardAfterHide.json?.tenant?.theme === lifecycleSlug &&
+        (dashboardAfterHide.json?.globalThemes || []).some((theme) => theme.id === lifecycleSlug),
+      JSON.stringify(dashboardAfterHide.json?.tenant?.theme || '')
+    );
+    const pageAfterHide = await call('/default', { headers: { accept: 'text/html' } });
+    check(
+      'an existing guest page still links the hidden stylesheet',
+      pageAfterHide.status === 200 && pageAfterHide.text.includes(`/themes/${lifecycleSlug}.css`),
+      String(pageAfterHide.status)
+    );
+
+    const protectedDefault = await call('/api/super/themes/happy-cloud', { method: 'DELETE', cookie });
+    check(
+      'the site-wide default theme cannot be deleted',
+      protectedDefault.status === 400,
+      `${protectedDefault.status} ${protectedDefault.json?.error || ''}`
+    );
+
+    const deletedTheme = await call(`/api/super/themes/${encodeURIComponent(lifecycleSlug)}`, {
+      method: 'DELETE',
+      cookie,
+    });
+    check(
+      'deleting a theme reassigns its sites to the site default',
+      deletedTheme.status === 200 &&
+        deletedTheme.json?.deleted === lifecycleSlug &&
+        deletedTheme.json?.fallbackTheme === 'happy-cloud' &&
+        deletedTheme.json?.tenantsUpdated >= 1,
+      `${deletedTheme.status} ${deletedTheme.json?.error || ''}`
+    );
+    if (deletedTheme.status === 200) createdThemeSlug = '';
+    const pageAfterDelete = await call('/default', { headers: { accept: 'text/html' } });
+    check(
+      'a deleted theme is replaced by the site default on the guest page',
+      pageAfterDelete.status === 200 &&
+        pageAfterDelete.text.includes('/themes/happy-cloud.css') &&
+        !pageAfterDelete.text.includes(`/themes/${lifecycleSlug}.css`),
+      String(pageAfterDelete.status)
+    );
+    const deletedCss = await call(`/themes/${lifecycleSlug}.css`);
+    check(
+      'the deleted stylesheet is no longer served',
+      deletedCss.status === 404,
+      String(deletedCss.status)
+    );
+    const optionsAfterDelete = await call('/api/start/options');
+    check(
+      'a deleted theme is gone from the new-site picker',
+      !(optionsAfterDelete.json?.globalThemes || []).some((theme) => theme.id === lifecycleSlug)
+    );
+
+    // A git deploy can restore a tracked preset stylesheet. The tombstone must
+    // still keep the deleted theme out of the catalogue and every new-site picker.
+    const restoredThemeFile = path.join(ROOT, 'public', 'themes', `${lifecycleSlug}.css`);
+    fs.writeFileSync(restoredThemeFile, ':root { --ink: #000000; }\n');
+    const catalogueAfterRestore = await call(`/api/super/themes?q=${encodeURIComponent('Addon Lifecycle')}`, {
+      cookie,
+    });
+    const optionsAfterRestore = await call('/api/start/options');
+    check(
+      'a deleted theme stays deleted even if its stylesheet is restored',
+      !(catalogueAfterRestore.json?.themes || []).some((theme) => theme.slug === lifecycleSlug) &&
+        !(optionsAfterRestore.json?.globalThemes || []).some((theme) => theme.id === lifecycleSlug),
+      JSON.stringify((catalogueAfterRestore.json?.themes || []).map((theme) => theme.slug))
+    );
+    fs.unlinkSync(restoredThemeFile);
+
+    const hidePreset = await call('/api/super/themes/mission-space', {
+      method: 'PUT',
+      cookie,
+      body: { status: 'hidden' },
+    });
+    const optionsWithHiddenPreset = await call('/api/start/options');
+    check(
+      'a hidden preset is removed from the new-site picker',
+      hidePreset.status === 200 &&
+        hidePreset.json?.theme?.status === 'hidden' &&
+        !(optionsWithHiddenPreset.json?.themes || []).some((theme) => theme.id === 'mission-space'),
+      `${hidePreset.status} ${JSON.stringify(
+        (optionsWithHiddenPreset.json?.themes || []).map((theme) => theme.id)
+      )}`
+    );
+    await call('/api/super/themes/mission-space', {
+      method: 'PUT',
+      cookie,
+      body: { status: 'published' },
+    });
 
     /* ------------------------ site mode + holding pages ------------------- */
     const presenceBefore = await call('/api/super/maintenance', { cookie });
@@ -1003,6 +1225,13 @@ async function run() {
       });
     }
     fs.rmSync(TMP_DIR, { recursive: true, force: true });
+    if (createdThemeSlug) {
+      try {
+        fs.unlinkSync(path.join(ROOT, 'public', 'themes', `${createdThemeSlug}.css`));
+      } catch {
+        /* the delete endpoint or an earlier failure may already have removed it */
+      }
+    }
     if (uploadedVideo) {
       try {
         fs.unlinkSync(path.join(ROOT, 'public', uploadedVideo.replace(/^\//, '')));

@@ -288,10 +288,49 @@ const THEME_CATALOGUE = [
 ];
 // AI themes are written as `ai-<slug>.css` after Super Admin approval.
 const AI_THEME_ID_RE = /^ai-[a-z0-9][a-z0-9-]{0,62}$/;
+const PUBLIC_THEMES_DIR = path.join(__dirname, 'public', 'themes');
 
 function tenantThemeId(tenant) {
   const id = String((tenant && tenant.theme) || '').trim().toLowerCase();
   return THEME_IDS.includes(id) || AI_THEME_ID_RE.test(id) ? id : DEFAULT_THEME_ID;
+}
+
+function themeStylesheetExists(id) {
+  const safe = String(id || '').trim().toLowerCase();
+  if (!/^[a-z0-9-]{1,64}$/.test(safe)) return false;
+  return fs.existsSync(path.join(PUBLIC_THEMES_DIR, `${safe}.css`));
+}
+
+function themeDeleted(row) {
+  return Boolean(row && typeof row === 'object' && (row.deleted === true || row.status === 'deleted'));
+}
+
+/**
+ * A theme can be offered to a brand-new site only while its stylesheet exists
+ * and Super Admin has not hidden it. AI themes also need approved catalogue
+ * metadata; a hand-typed `ai-*` id is never enough.
+ */
+function themeOfferedToNewSite(id, config) {
+  const safe = String(id || '').trim().toLowerCase();
+  if (!THEME_IDS.includes(safe) && !AI_THEME_ID_RE.test(safe)) return false;
+  const row = config && config.themes && config.themes[safe];
+  if (row && (row.status === 'hidden' || themeDeleted(row))) return false;
+  if (AI_THEME_ID_RE.test(safe) && (!row || typeof row !== 'object')) return false;
+  return themeStylesheetExists(safe);
+}
+
+/**
+ * Preset cards shown in Party HQ. A hidden preset is removed for everyone
+ * except the site already using it, so an existing invitation keeps its look.
+ */
+function dashboardThemeIds(tenant, config) {
+  const current = tenantThemeId(tenant);
+  return THEME_IDS.filter((id) => {
+    const row = config && config.themes && config.themes[id];
+    if (themeDeleted(row)) return false;
+    if (row && row.status === 'hidden') return id === current;
+    return themeStylesheetExists(id);
+  });
 }
 
 const DEFAULT_CONFIG = {
@@ -5873,12 +5912,14 @@ function dashboardGlobalThemes(tenant, config) {
   // The legacy reference site predates plans and has always seen the full
   // catalogue. A real plan gates premium themes, including generated ones.
   const premiumAllowed = !plan || plan.premiumThemes === true;
+  const currentTheme = tenantThemeId(tenant);
   return Object.entries(themes)
     .filter(([id, row]) => {
       if (!row || typeof row !== 'object') return false;
       if (!/^ai-[a-z0-9][a-z0-9-]{0,62}$/.test(id)) return false;
-      if (row.status === 'hidden') return false;
-      if (row.tier === 'premium' && !premiumAllowed) return false;
+      if (themeDeleted(row) || !themeStylesheetExists(id)) return false;
+      if (id !== currentTheme && row.status === 'hidden') return false;
+      if (id !== currentTheme && row.tier === 'premium' && !premiumAllowed) return false;
       return true;
     })
     .map(([id, row]) => {
@@ -5914,7 +5955,15 @@ function planPricingFields(plan) {
   };
 }
 
-function dashboardPayload(req, tenant, config, users, globalThemes = [], platformPlans = []) {
+function dashboardPayload(
+  req,
+  tenant,
+  config,
+  users,
+  globalThemes = [],
+  platformPlans = [],
+  platformConfig = null
+) {
   const guests = users.map(guestRow);
   const drive = dashboardDriveView(config);
   const availablePlans = (Array.isArray(platformPlans) ? platformPlans : []).filter(
@@ -5949,7 +5998,7 @@ function dashboardPayload(req, tenant, config, users, globalThemes = [], platfor
       theme: tenantThemeId(tenant),
       details: tenantDetailsView(tenant, config),
     },
-    themes: THEME_IDS,
+    themes: dashboardThemeIds(tenant, platformConfig),
     globalThemes,
     plans: availablePlans.map((plan) => ({
       id: plan.id,
@@ -6056,7 +6105,8 @@ app.get(
         config,
         users,
         dashboardGlobalThemes(req.tenant, platformConfig),
-        platformConfig.plans
+        platformConfig.plans,
+        platformConfig
       )
     );
   })
@@ -6128,7 +6178,8 @@ app.put(
         mergeConfig(nextConfig),
         users,
         dashboardGlobalThemes(updated, platformConfig),
-        platformConfig.plans
+        platformConfig.plans,
+        platformConfig
       ),
       message: 'Details saved — your invitation is up to date.',
     });
@@ -6330,7 +6381,22 @@ app.put(
     const theme = String((req.body || {}).theme || '').trim().toLowerCase();
     const platformConfig = await platform.get(true);
     const globalThemes = dashboardGlobalThemes(req.tenant, platformConfig);
-    if (!THEME_IDS.includes(theme) && !globalThemes.some((row) => row.id === theme)) {
+    const currentTheme = tenantThemeId(req.tenant);
+    const themeRow = platformConfig.themes && platformConfig.themes[theme];
+    const hidden = Boolean(themeRow && themeRow.status === 'hidden');
+    const deleted = themeDeleted(themeRow);
+    const allowedPreset =
+      !deleted &&
+      THEME_IDS.includes(theme) &&
+      themeStylesheetExists(theme) &&
+      (!hidden || theme === currentTheme);
+    const allowedGlobal =
+      !deleted &&
+      (globalThemes.some((row) => row.id === theme) ||
+        (theme === currentTheme &&
+          AI_THEME_ID_RE.test(theme) &&
+          themeStylesheetExists(theme)));
+    if (!allowedPreset && !allowedGlobal) {
       throw new HttpError(400, 'Pick one of the available themes.');
     }
 
@@ -6340,7 +6406,7 @@ app.put(
     res.json({
       ok: true,
       theme: tenantThemeId(updated),
-      themes: THEME_IDS,
+      themes: dashboardThemeIds(updated, platformConfig),
       globalThemes,
       message: 'Theme saved - your invitation has a new look.',
     });
@@ -7644,7 +7710,7 @@ app.get(
     const globalThemes = Object.entries(config.themes || {})
       .filter(
         ([id, row]) =>
-          row && typeof row === 'object' && /^ai-[a-z0-9][a-z0-9-]{0,62}$/.test(id) && row.status !== 'hidden'
+          row && typeof row === 'object' && /^ai-[a-z0-9][a-z0-9-]{0,62}$/.test(id) && themeOfferedToNewSite(id, config)
       )
       .map(([id, row]) => ({
         id,
@@ -7660,7 +7726,7 @@ app.get(
     res.json({
       ok: true,
       journeys: ['parent', 'vendor', 'partner'],
-      themes: THEME_CATALOGUE,
+      themes: THEME_CATALOGUE.filter((theme) => themeOfferedToNewSite(theme.id, config)),
       globalThemes,
       plans: config.plans
         .filter((plan) => plan.active)
@@ -8890,12 +8956,12 @@ app.post(
 async function draftThemeId(candidate) {
   const id = String(candidate || '').trim().toLowerCase();
   if (!id) return '';
-  if (THEME_IDS.includes(id)) return id;
-  if (!AI_THEME_ID_RE.test(id)) return '';
+  if (!THEME_IDS.includes(id) && !AI_THEME_ID_RE.test(id)) return '';
   const config = await platform.get(true);
   const row = config.themes && config.themes[id];
-  if (!row || row.status === 'hidden' || row.status === 'pending') return '';
-  return id;
+  if (row && (row.status === 'hidden' || row.status === 'pending' || themeDeleted(row))) return '';
+  if (AI_THEME_ID_RE.test(id) && (!row || typeof row !== 'object')) return '';
+  return themeStylesheetExists(id) ? id : '';
 }
 
 app.post(
@@ -9955,6 +10021,10 @@ async function tenantPageHtml(file, tenant, pageMedia, themeOverride = '', pageO
     kids: publicKids,
     published: tenant.published !== false,
     draft: Boolean(pageOptions.draft),
+    // The owner is opening a draft or a signed `?preview=` link. The invitation
+    // page uses this to show the site itself instead of asking for an OTP that
+    // only real guests need. A public visit never gets this flag.
+    preview: Boolean(pageOptions.preview || pageOptions.draft),
     expiryDate: tenant.expiryDate || null,
     theme: pageThemeId,
     child: {
@@ -10227,7 +10297,7 @@ function serveTenantPage(file) {
     const themeOverride = file === 'index.html' && THEME_IDS.includes(requestedTheme) ? requestedTheme : '';
     // The legacy `/default/admin` page and a direct `/admin.html` are Party HQ
     // too: give them the same section map the console does.
-    const pageOptions = { draft: isDraft };
+    const pageOptions = { draft: isDraft, preview: isPreviewAllowed(req, tenant) };
     if (file === 'admin.html') {
       const access = await adminPanelAccessFor(tenant.slug);
       pageOptions.adminPanels = access.panels;
@@ -11877,6 +11947,7 @@ registerCommercialRoutes({
   audit,
   platform: platformProxy,
   paymentProviderFor,
+  invalidateTenant: invalidateTenantCache,
 });
 
 // Task 9D: Super Admin custom-domain queue. Mounted after the /api/super gate.

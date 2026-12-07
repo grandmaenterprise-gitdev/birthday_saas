@@ -7,6 +7,17 @@ unless stated otherwise.
 ## [Unreleased] — Policy pages, global email providers and screen-only host sign-in
 
 ### Added
+- **Theme hide and delete controls.** Super Admin → Themes now has one-click **Hide /
+  Publish** and **Delete** actions beside **Configure** and **CSS**. Hidden themes
+  disappear from `/start` and Party HQ for new selections while existing sites keep
+  their current look. Deleting a theme removes its stylesheet/catalogue entry and
+  moves every tenant using it to the site-wide default (`happy-cloud`). The default
+  theme cannot be hidden or deleted.
+- **Plan suspend and resume controls.** Super Admin → Plans now has a one-click
+  **Suspend / Resume** action on every plan. A suspended plan is hidden from the
+  public pricing APIs, `/start`, new registrations and new checkouts, while existing
+  tenants keep the same plan, limits and entitlements until Super Admin changes them.
+  Both actions are audited (`plan.suspend` / `plan.resume`).
 - **Sign-out on the public landing page.** A signed-in host now gets a **Sign out**
   button in the landing header and in the account card. It clears the
   `parent_session`/`account_session` cookies through `/api/start/logout` and
@@ -100,6 +111,10 @@ unless stated otherwise.
   and *Copy link* from `window.location.origin` instead of a URL stored at
   checkout time, and the Drive share guide wraps each step in one grid cell so
   bold words no longer overlap the numbered circles.
+- **The `/start` preview is preview-only.** A draft site or a valid signed
+  `?preview=` link now renders the real invitation immediately instead of asking
+  the owner for a guest phone number and OTP. The page marks RSVP/gift actions
+  as disabled and keeps the public site's phone gate unchanged.
 
 ### Changed
 - Provider cards show the transport (`API`, `SMTP` or `Server`) and SMTP config

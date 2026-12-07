@@ -75,6 +75,9 @@ const state = {
   // A relative can open the invitation through a share link: same page, read-only,
   // always "as the guest the link belongs to".
   readOnly: false,
+  // The owner's signed preview (draft publishing flow or "Preview site") shows the
+  // real page without an OTP, but never pretends to be a guest who can reply.
+  preview: false,
   share: {
     active: false, // this browser session came from a share link
     token: '', // the link token the session was opened with
@@ -2332,6 +2335,11 @@ const firstName = (fullName) => String(fullName || 'friend').trim().split(/\s+/)
 function applyGuest(guest) {
   const chip = $('#guest-chip');
   if (!chip) return;
+  // A preview is not a sign-in: there is no guest identity to show or switch.
+  if (state.preview) {
+    chip.hidden = true;
+    return;
+  }
   chip.textContent = '';
   chip.append(el('span', '', `${kidEmojis(state.kids)}`));
   chip.append(el('span', '', `${firstName(guest.name)} · invited by ${listKidNames(state.kids)}`));
@@ -2380,6 +2388,11 @@ function applyGuest(guest) {
 function syncGuestShopLinks() {
   const slug = (TENANT && TENANT.slug) || '';
   document.querySelectorAll('[data-guest-shop]').forEach((anchor) => {
+    // Guest-only shortcuts have no meaning before the site is published.
+    if (state.preview) {
+      anchor.hidden = true;
+      return;
+    }
     // Invitees shop for a normal gift. Return-gift bundles are a host-only tool.
     const params = new URLSearchParams({ purpose: 'gift', delivery: 'invitee' });
     if (slug) params.set('site', slug);
@@ -2389,6 +2402,7 @@ function syncGuestShopLinks() {
 }
 
 function switchGuest() {
+  if (state.preview) return;
   if (state.demo) {
     showToast('Demo mode starts fresh on reload.', 'info');
     return;
@@ -2434,6 +2448,9 @@ function dismissWelcome() {
 }
 
 function handleSessionExpired(message) {
+  // Preview mode has no session to expire. Keep the page visible instead of
+  // replacing the owner's preview with the guest phone gate.
+  if (state.preview) return;
   const wasShared = Boolean(state.readOnly);
 
   clearToken();
@@ -2455,6 +2472,7 @@ function handleSessionExpired(message) {
 
 async function enter(guest, options = {}) {
   state.guest = guest;
+  state.preview = Boolean(options.preview);
   state.readOnly = Boolean(options.readOnly);
   state.kids = Array.isArray(guest.kids) && guest.kids.length
     ? guest.kids.filter((id) => KID_ORDER.includes(id))
@@ -2476,6 +2494,13 @@ async function enter(guest, options = {}) {
 
   if (!revealObserver) initReveal();
   renderKidCards();
+
+  // There is no guest session behind a preview, so /api/rsvp/me and /api/gifts
+  // would 401. Show the page shell with safe empty RSVP/wishlist states instead.
+  if (state.preview) {
+    applyPreviewState();
+    return;
+  }
 
   if (state.config.music && state.config.music.enabled !== false && !music.playing) {
     startMusic({ silent: true });
@@ -2649,6 +2674,10 @@ function mergeGift(updated, myQty) {
 }
 
 async function claimGift(gift, button) {
+  if (state.preview) {
+    showToast('This is a preview — publish your site before guests claim gifts.', 'info');
+    return;
+  }
   setBusy(button, true, 'Claiming…');
   try {
     const result = await api.claimGift(gift.id, 1);
@@ -2666,6 +2695,7 @@ async function claimGift(gift, button) {
 }
 
 async function releaseGift(gift, button) {
+  if (state.preview) return;
   setBusy(button, true, 'Removing…');
   try {
     const result = await api.unclaimGift(gift.id);
@@ -3012,6 +3042,10 @@ function showRsvpForm() {
 
 async function submitRsvp(event) {
   if (event) event.preventDefault();
+  if (state.preview) {
+    showToast('This is a preview — publish your site to collect RSVPs.', 'info');
+    return;
+  }
   const ui = rsvpUi();
   const attending = Boolean(ui.yes && ui.yes.checked);
   const button = $('#rsvp-submit');
@@ -3294,6 +3328,10 @@ async function refreshSharePanel({ mint = false } = {}) {
 }
 
 async function openSharePanel() {
+  if (state.preview) {
+    showToast('This is a preview — share links work after you publish.', 'info');
+    return;
+  }
   const modal = $('#share-modal');
   if (!modal) return;
   modal.hidden = false;
@@ -3425,6 +3463,28 @@ function applyReadOnly() {
     hide($('#rsvp-form'));
     hide($('#rsvp-thanks'));
   }
+}
+
+/**
+ * The owner's preview is a real page with no guest identity. Keep the RSVP form
+ * and wishlist area visible so the layout can be checked, but explain that the
+ * actions switch on only after publishing.
+ */
+function applyPreviewState() {
+  document.body.classList.add('is-preview');
+
+  const notice = $('#rsvp-readonly');
+  if (notice) {
+    notice.hidden = false;
+    notice.textContent = 'Preview only — RSVP replies and gift claims switch on after you publish.';
+  }
+  showRsvpForm();
+
+  state.gifts = [];
+  renderGifts();
+  text($('#gifts-lede'), 'Your wishlist will appear here. Add gifts in Party HQ after you publish.');
+  const empty = $('#gift-empty');
+  if (empty) empty.hidden = true;
 }
 
 /** Turns a /api/share/open (or stored) payload into the read-only session. */
@@ -3873,6 +3933,15 @@ async function boot() {
     applyConfig(DEFAULT_CONFIG, []);
     applyDemoAvailability(true);
     showBootError(`Showing the default invitation details — the server did not answer (${failMessage(err)}).`);
+  }
+
+  // The server marks a draft or a valid signed ?preview= link. The owner wants to
+  // see the real invitation, not an OTP gate that only real guests need. This
+  // branch wins over ?demo= and any stale guest/share session in this browser.
+  if (TENANT && TENANT.preview) {
+    const guest = { name: 'Preview guest', phone: '', invitedBy: 'all', kids: kidsForInvite('all') };
+    await enter(guest, { preview: true });
+    return;
   }
 
   state.demo = demoFlag && state.demoEnabled;

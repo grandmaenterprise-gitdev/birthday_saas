@@ -877,13 +877,19 @@ async function removeMedia() {
 function renderTheme(theme) {
   const value = String(theme || '');
   const custom = /^ai-[a-z0-9][a-z0-9-]*$/.test(value);
+  const availablePresets = Array.isArray(state.data && state.data.themes)
+    ? state.data.themes
+    : THEME_IDS;
   const knownGlobal = state.globalThemes.some((row) => row.id === value);
-  const known = THEME_IDS.includes(value) || knownGlobal;
+  const known = availablePresets.includes(value) || knownGlobal;
   const wanted = known ? value : custom ? value : 'happy-cloud';
   state.selectedTheme = wanted;
   if (state.data && state.data.tenant) state.data.tenant.theme = value || wanted;
 
   document.querySelectorAll('.theme-card[data-theme]').forEach((card) => {
+    if (THEME_IDS.includes(card.dataset.theme)) {
+      card.hidden = !availablePresets.includes(card.dataset.theme);
+    }
     const selected = card.dataset.theme === wanted;
     card.classList.toggle('is-selected', selected);
     card.setAttribute('aria-pressed', selected ? 'true' : 'false');
@@ -938,7 +944,10 @@ async function saveTheme() {
   setText($('theme-error'), '');
   setText($('theme-status'), '');
 
-  if (!THEME_IDS.includes(theme) && !state.globalThemes.some((row) => row.id === theme)) {
+  const availablePresets = Array.isArray(state.data && state.data.themes)
+    ? state.data.themes
+    : THEME_IDS;
+  if (!availablePresets.includes(theme) && !state.globalThemes.some((row) => row.id === theme)) {
     setText($('theme-error'), 'Pick a theme first.');
     return;
   }
