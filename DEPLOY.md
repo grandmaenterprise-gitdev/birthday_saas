@@ -197,6 +197,10 @@ gcloud run deploy birthday-invite `
 
 - `TRUST_PROXY=2` = Hosting + Cloud Run are two proxies; without it every guest looks
   like the same IP and the per-IP rate limits fire early.
+- The Super Admin session cookie is named **`__session`** because Hosting forwards
+  only that reserved cookie to Cloud Run. If it is renamed, login still returns
+  `200` but every `/api/super/*` request arrives without the cookie and answers
+  `401`.
 - `--timeout 900` keeps a paused video/song alive; Hosting itself cuts proxied
   requests at 60s, which `MEDIA_BASE_URL` (next step) works around.
 - `--allow-unauthenticated` is required: Hosting fetches the rewrite without a token.

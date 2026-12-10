@@ -472,6 +472,11 @@ async function run() {
     });
     const cookie = String(superLogin.headers.get('set-cookie') || '').split(';')[0];
     check('super admin login', superLogin.status === 200 && cookie.includes('='), String(superLogin.status));
+    check(
+      'Super Admin session uses the Firebase Hosting __session cookie',
+      cookie.startsWith('__session='),
+      cookie.split('=')[0]
+    );
 
     const planUpdate = await call('/api/super/plans/starter', {
       method: 'PUT',

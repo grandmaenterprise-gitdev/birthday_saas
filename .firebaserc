@@ -1,5 +1,15 @@
 {
   "projects": {
     "default": "birthday-3dd23"
-  }
+  },
+  "targets": {
+    "birthday-3dd23": {
+      "hosting": {
+        "birthday-saas": [
+          "birthday-3dd23-75a16"
+        ]
+      }
+    }
+  },
+  "etags": {}
 }

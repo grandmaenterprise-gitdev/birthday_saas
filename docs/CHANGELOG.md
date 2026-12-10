@@ -101,6 +101,13 @@ unless stated otherwise.
   `https://`, `http://`, `/`, `mailto:` or `tel:`; unsafe values are rejected.
 
 ### Fixed
+- **Super Admin login now survives Firebase Hosting.** The session cookie was named
+  `super_admin_session`, but Hosting forwards only the reserved `__session` cookie
+  to Cloud Run and strips every other cookie. Login therefore set a cookie the
+  browser kept but the API never received, so `/super` looked like a successful
+  sign-in followed by 401s. Login, logout, the super-admin gate and the
+  partner/marketplace Super Admin guards now share the `__session` name.
+  Existing sessions sign in once more after the Cloud Run deploy.
 - **Browser links use the live public origin.** `/api/auth/session` and
   `/api/start/session` now return same-origin paths (`/admin?site=…`), so an old
   `PUBLIC_URL` can no longer send a host from `birthday.example.com` to a

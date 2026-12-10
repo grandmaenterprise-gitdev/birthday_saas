@@ -1,20 +1,21 @@
+
 {
   "hosting": {
-    "public": "public",
+    "target": "birthday-saas",
+    "public": "hosting-public",
     "cleanUrls": true,
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
     "rewrites": [
       {
-        "source": "/api/**",
-        "run": { "serviceId": "birthday-invite", "region": "asia-south1" }
-      },
-      {
-        "source": "/health",
-        "run": { "serviceId": "birthday-invite", "region": "asia-south1" }
-      },
-      {
         "source": "/**",
-        "run": { "serviceId": "birthday-invite", "region": "asia-south1" }
+        "run": {
+          "serviceId": "birthday-saas-api",
+          "region": "asia-south1"
+        }
       }
     ]
   },

@@ -1,0 +1,40 @@
+
+{
+  "hosting": {
+    "target": "birthday-saas",
+    "public": "public",
+    "cleanUrls": true,
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "/api/**",
+        "run": {
+          "serviceId": "birthday-invite",
+          "region": "asia-south1"
+        }
+      },
+      {
+        "source": "/health",
+        "run": {
+          "serviceId": "birthday-invite",
+          "region": "asia-south1"
+        }
+      },
+      {
+        "source": "/**",
+        "run": {
+          "serviceId": "birthday-invite",
+          "region": "asia-south1"
+        }
+      }
+    ]
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  }
+}

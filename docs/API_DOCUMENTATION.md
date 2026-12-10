@@ -485,8 +485,11 @@ Approval (`POST /api/super/vendors/applications/:id/approve`) writes
 
 The platform owner signs in at `/super/login.html` with `SUPER_ADMIN_EMAIL`
 (default `admin@littlemunchkins.in`) and `SUPER_ADMIN_PASSWORD`. A successful
-login sets the httpOnly `super_admin_session` JWT (role `super`, 12 hours). Five
-failed attempts from one IP lock that IP for 15 minutes. The legacy
+login sets the httpOnly `__session` JWT (role `super`, 12 hours). The name is
+reserved by Firebase Hosting, which strips every other cookie before forwarding
+a request to Cloud Run; using anything else makes the login appear successful
+while every follow-up API call is unauthenticated. Five failed attempts from one
+IP lock that IP for 15 minutes. The legacy
 `x-admin-key` / raw `ADMIN_PASSWORD` header remains accepted for the existing
 partner/vendor probes and is marked `legacy:true` in every audit row.
 
