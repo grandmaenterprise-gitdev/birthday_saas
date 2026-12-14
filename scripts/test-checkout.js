@@ -243,17 +243,20 @@ async function main() {
       login.headers.get('location') || ''
     );
 
-    const cookieName = `tenant_session_${slug}`;
-    const cookie = firstCookie(login.headers, cookieName);
-    const aliasCookie = firstCookie(login.headers, 'tenant_session');
-    check('it sets an httpOnly tenant session cookie', Boolean(cookie), cookieName);
-    check('it also sets the legacy tenant_session alias', Boolean(aliasCookie), 'tenant_session');
+    const cookie = firstCookie(login.headers, '__session');
+    check('it sets the one Firebase Hosting session cookie', Boolean(cookie), '__session');
     check(
-      'the one-time link also starts the parent session for /admin',
-      Boolean(firstCookie(login.headers, 'parent_session')),
-      'parent_session'
+      'it no longer writes cookies Hosting strips',
+      !firstCookie(login.headers, 'tenant_session') &&
+        !firstCookie(login.headers, 'parent_session') &&
+        !firstCookie(login.headers, `tenant_session_${slug}`),
+      'no legacy session names'
     );
     check('the session cookie is httpOnly', (login.headers.getSetCookie ? login.headers.getSetCookie().join(';') : '').toLowerCase().includes('httponly'));
+    const sessionCookies = (login.headers.getSetCookie ? login.headers.getSetCookie() : []).filter((value) =>
+      String(value).startsWith('__session=')
+    );
+    check('the login response writes exactly one __session cookie', sessionCookies.length === 1, `${sessionCookies.length}`);
 
     const tenantApi = await call('/api/dashboard/tenant', {
       cookie,
@@ -286,8 +289,8 @@ async function main() {
       exchange.status === 303 && (exchange.headers.get('location') || '') === target,
       exchange.headers.get('location') || `${exchange.status}`
     );
-    const parentCookie = firstCookie(exchange.headers, 'parent_session');
-    check('the console link also starts the parent session', Boolean(parentCookie), 'parent_session');
+    const parentCookie = firstCookie(exchange.headers, '__session');
+    check('the console link starts the one Hosting session', Boolean(parentCookie), '__session');
     const opened = await call(target, { cookie: parentCookie, redirect: 'manual' });
     check('the session then opens that console directly', opened.status === 200, `${opened.status}`);
   });

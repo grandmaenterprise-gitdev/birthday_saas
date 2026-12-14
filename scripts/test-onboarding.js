@@ -170,9 +170,12 @@ async function run() {
       body: { phone: PARENT_PHONE, code: DEV_OTP, name: 'Ravi Test' },
     });
     check(
-      '12B OTP verify creates a parent session cookie',
-      verify.status === 200 && verify.cookie.includes('parent_session='),
-      `${verify.status}`
+      '12B OTP verify creates the one Firebase Hosting session cookie',
+      verify.status === 200 &&
+        verify.cookie.includes('__session=') &&
+        !verify.cookie.includes('parent_session=') &&
+        !verify.cookie.includes('account_session='),
+      `${verify.status} ${verify.cookie.split(';')[0]}`
     );
     const parentCookie = verify.cookie;
 

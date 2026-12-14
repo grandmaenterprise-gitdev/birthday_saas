@@ -219,10 +219,14 @@ Hand-written JWT: `base64url(header).base64url(payload).base64url(HMAC-SHA256)`.
 | --- | --- | --- | --- |
 | `guest` | `role, phone, name, invitedBy, iat, exp` | **7 days** (`GUEST_TOKEN_TTL`) | `Authorization: Bearer …` |
 | `share` | `role, shareId, iat, exp` | link TTL | `Authorization: Bearer …` |
-| `admin` | `role:'admin', tid, iat, exp` | **12 hours** (`ADMIN_TOKEN_TTL`) | `x-admin-key: …` / `tenant_session*` |
-| `parent` | `role, phone, name, iat, exp` | **30 days** (`PARENT_TOKEN_TTL`) | httpOnly `parent_session` |
-| `account` | `role:'account', phone, email, name, vid, pid, iat, exp` | **30 days** (`ACCOUNT_TOKEN_TTL`) | httpOnly `account_session` |
-| `vendor` / `partner` | `role, vid\|pid, email, iat, exp` | **7 days** | httpOnly `vendor_session` / `partner_session` |
+| `admin` | `role:'admin', tid, iat, exp` | **12 hours** (`ADMIN_TOKEN_TTL`) | `x-admin-key: …` (legacy cookie accepted read-only) |
+| `account` | `role:'account', phone, email, name, vid, pid, adminTenant, iat, exp` | **30 days** (`ACCOUNT_TOKEN_TTL`; site password 12 h) | httpOnly `__session` |
+| `parent` (legacy) | `role, phone, name, iat, exp` | **30 days** | httpOnly `parent_session` (read-only migration) |
+| `vendor` / `partner` | `role, vid\|pid, email, iat, exp` | **7 days** | Bearer token; browser uses `__session` |
+| `super` | `role:'super', sub, email, iat, exp` | **12 hours** | httpOnly `__session` |
+
+Firebase Hosting forwards only `__session`; every other legacy cookie name is
+accepted read-only during migration but is never written by a new sign-in.
 
 Secret: `JWT_SECRET`. If unset, a random secret is generated and persisted to
 `.data/jwt-secret` with a loud warning; losing it invalidates every session. There is no
@@ -237,8 +241,9 @@ the **raw password** in `x-admin-key`.
 
 The console pages accept more than one credential. `/admin` and `/admin/party` open for
 the owner's phone/account session (`parentSession` + `consoleSitesFor`), and
-`adminCookieTenant()` also opens the site named by `?site=` for that site's admin
-cookie, so a password sign-in survives a reload. A signed-out visitor is bounced to
+`adminCookieTenant()` also opens the site named by `?site=` when the single
+`__session` token carries that site's `adminTenant` scope, so a password sign-in
+survives a reload. A signed-out visitor is bounced to
 `/host?next=<the console URL>`, keeping the site in `next` so the host lands back where
 they asked instead of on the site picker.
 

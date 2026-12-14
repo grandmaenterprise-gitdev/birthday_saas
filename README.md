@@ -162,7 +162,7 @@ per invite, and it is a bearer secret — treat it like a password.
 ## Admin dashboard
 
 Platform users sign in once and open **`/admin`**: the console resolves their one website from
-the phone (or the shared `account_session`), so there is no slug in the URL and no way to open
+the phone (stored in the single `__session` identity cookie), so there is no slug in the URL and no way to open
 somebody else's site. **`/admin/party`** is Party HQ for that same site; the phone session is the
 credential there too.
 

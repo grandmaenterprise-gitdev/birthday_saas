@@ -29,7 +29,7 @@ const { createAuditLog } = require('./lib/super/audit');
 const registerSuperRoutes = require('./lib/super/routes');
 const { registerSuperUserRoutes } = require('./lib/super/users');
 const registerCommercialRoutes = require('./lib/super/commercial');
-const { registerPhase4Routes, readContentDoc, findContentKey } = require('./lib/super/phase4');
+const { registerPhase4Routes, readContentDoc, findContentKey, readGatewayDoc } = require('./lib/super/phase4');
 const { registerAiThemeRoutes } = require('./lib/ai-theme-routes');
 const { registerAiElementRoutes } = require('./lib/ai-element-routes');
 const { registerDomainRoutes } = require('./lib/domain-routes');
@@ -41,6 +41,7 @@ const runtimeConfig = require('./lib/runtime-config');
 const onboarding = require('./lib/onboarding');
 const applicationOtpLib = require('./lib/application-otp');
 const { createAccountSessions } = require('./lib/account-session');
+const { SESSION_COOKIE, sessionCookieNamesForRequest } = require('./lib/session-cookie');
 const { createRateTelemetry } = require('./lib/super/telemetry');
 const { SUPER_COOKIE, SUPER_TOKEN_TTL } = registerSuperRoutes;
 
@@ -76,7 +77,9 @@ const PARENT_TOKEN_TTL = 30 * 24 * 60 * 60; // Task 12: parent phone session las
 const PARENT_OTP_TTL_MS = 10 * 60 * 1000; // a sign-in code is valid for 10 minutes
 const PARENT_OTP_RESEND_MS = 60 * 1000; // one send per minute per number
 const PARENT_OTP_MAX_ATTEMPTS = 5;
-const PARENT_COOKIE = 'parent_session';
+// Every platform sign-in writes the one cookie Firebase Hosting forwards.
+const PARENT_COOKIE = SESSION_COOKIE;
+const LEGACY_PARENT_COOKIE = 'parent_session';
 const PAYMENT_RETURN_TTL = 7 * 24 * 60 * 60; // how long the success page may show the first password
 const MAX_RSVP_HEADCOUNT = 20;
 const MAX_SHARE_HOPS = 5; // hard ceiling for the dashboard's "re-share" setting
@@ -2065,57 +2068,96 @@ function parseCookieHeader(header) {
 }
 
 /**
- * The shared platform identity (`account_session`). Every sign-in endpoint mints
- * it, and the parent/vendor/partner guards accept it as a fallback, so one
- * phone/email can move between `/admin`, `/vendor/dashboard` and
- * `/partner/dashboard` without signing in again.
+ * The shared platform identity stored in the one `__session` cookie. Every
+ * sign-in endpoint mints it, so one phone/email can move between `/admin`,
+ * `/vendor/dashboard` and `/partner/dashboard` without signing in again.
  */
 const accounts = createAccountSessions({ signToken, verifyToken, parseCookieHeader, normalizePhone });
 
 /**
- * The legacy site keeps the plain `tenant_session` cookie; every paid tenant
- * gets its own name so two dashboards in one browser cannot overwrite each
- * other. The path is always `/` because the dashboard's API calls live under
- * `/api/...`, not under `/{slug}`.
+ * Every tenant password sign-in also writes the one `__session` cookie. The
+ * token keeps its tenant scope in `adminTenant` so the parent, vendor and
+ * partner guards can keep using the same browser identity without another
+ * cookie that Firebase Hosting would strip.
  */
-function tenantSessionCookieName(tenant) {
-  const slug = (tenant && tenant.slug) || DEFAULT_TENANT_ID;
-  return slug === DEFAULT_TENANT_ID ? 'tenant_session' : `tenant_session_${slug}`;
+function tenantSessionCookieName() {
+  return SESSION_COOKIE;
 }
 
-function tenantSessionCookieOptions(req) {
+/** The owner phone/name stored on the site, used by one-time console links. */
+function tenantOwnerIdentity(tenant) {
+  const parent = tenant && tenant.parent && typeof tenant.parent === 'object' ? tenant.parent : {};
   return {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: req.secure || process.env.NODE_ENV === 'production',
-    maxAge: ADMIN_TOKEN_TTL * 1000,
-    path: '/',
+    phone: normalizePhone(parent.phone || (tenant && tenant.ownerPhone) || (tenant && tenant.ownerId) || ''),
+    name: shortText(parent.name, 120) || shortText(tenant && tenant.ownerName, 120) || '',
   };
 }
 
-/** Namespaced cookie plus the plain `tenant_session` alias expected by older clients. */
-function setTenantSessionCookie(req, res, tenant, token) {
-  const options = tenantSessionCookieOptions(req);
-  const name = tenantSessionCookieName(tenant);
-  res.cookie(name, token, options);
-  if (name !== 'tenant_session') res.cookie('tenant_session', token, options);
+/**
+ * Every cookie a tenant-admin guard should inspect. A valid canonical
+ * `__session` wins; legacy names are migration-only fallback for browsers that
+ * have no new session yet.
+ */
+function tenantSessionTokens(req) {
+  const cookies = parseCookieHeader(req.headers.cookie);
+  const canonical = cookies[SESSION_COOKIE];
+  if (canonical && verifyToken(canonical)) return [canonical];
+
+  const names = sessionCookieNamesForRequest(req, [
+    tenantSessionCookieName(req.tenant || { slug: req.tenantSlug }),
+    'tenant_session',
+  ]);
+  const tokens = [];
+  for (const name of names) {
+    if (name === SESSION_COOKIE) continue;
+    const token = cookies[name];
+    if (token && !tokens.includes(token)) tokens.push(token);
+  }
+  return tokens;
 }
 
-function clearTenantSessionCookie(req, res, tenant) {
-  const options = tenantSessionCookieOptions(req);
-  delete options.maxAge;
-  const name = tenantSessionCookieName(tenant);
-  res.clearCookie(name, options);
-  if (name !== 'tenant_session') res.clearCookie('tenant_session', options);
+/** Tenant id an admin-capable token belongs to (`''` when it is not admin-capable). */
+function tokenAdminTenant(payload) {
+  if (!payload) return '';
+  if (payload.role === 'admin') return payload.tid ? cleanSlug(payload.tid) : DEFAULT_TENANT_ID;
+  if (payload.role === 'account' && payload.adminTenant) return cleanSlug(payload.adminTenant);
+  return '';
+}
+
+/**
+ * Password sign-in mints an account token carrying `adminTenant`. The caller
+ * still receives the short-lived admin JWT for `x-admin-key` clients, but the
+ * browser gets the same single cookie as every other console.
+ */
+function setTenantSessionCookie(req, res, tenant, token) {
+  const payload = typeof token === 'string' ? verifyToken(token) : token && typeof token === 'object' ? token : {};
+  const lifetime =
+    payload && Number(payload.exp) > Number(payload.iat)
+      ? Math.max(60, Number(payload.exp) - Number(payload.iat))
+      : ADMIN_TOKEN_TTL;
+  // Deliberately no owner phone here: a site password proves admin access to
+  // *that* site, not the owner's platform identity. `?site=` on another slug must
+  // still bounce to `/host`, exactly as the old namespaced tenant cookie did.
+  return accounts.set(
+    req,
+    res,
+    { adminTenant: (tenant && tenant.slug) || DEFAULT_TENANT_ID },
+    { ttlSeconds: lifetime }
+  );
+}
+
+/** Signing out of a site ends the single platform identity too. */
+function clearTenantSessionCookie(req, res) {
+  accounts.clear(req, res);
 }
 
 function adminSessionToken(req) {
-  const cookies = parseCookieHeader(req.headers.cookie);
-  const candidates = [cookies[tenantSessionCookieName(req.tenant || { slug: req.tenantSlug })], cookies.tenant_session];
-  for (const token of candidates) {
-    if (!token) continue;
+  const expected = tenancy.currentTenantId();
+  for (const token of tenantSessionTokens(req)) {
     const payload = verifyToken(token);
-    if (payload && payload.role === 'admin' && tokenMatchesTenant(payload)) return token;
+    if (!payload) continue;
+    if (payload.role === 'admin' && tokenMatchesTenant(payload)) return token;
+    if (payload.role === 'account' && tokenAdminTenant(payload) === expected) return token;
   }
   return '';
 }
@@ -2203,15 +2245,27 @@ async function requireSuperAdmin(req, res, next) {
   }
 }
 
-/** Partner id carried by the browser session (`partner_session` or the shared account). */
+/** Partner id carried by the one platform session (`__session`) or a legacy cookie. */
 function partnerIdForRequest(req) {
-  const token = parseCookieHeader(req.headers.cookie).partner_session || '';
-  if (token) {
-    const payload = verifyToken(token);
+  const cookies = parseCookieHeader(req.headers.cookie);
+  const canonical = cookies[SESSION_COOKIE];
+  if (canonical) {
+    const payload = verifyToken(canonical);
+    if (payload) {
+      if (payload.role === 'partner' && payload.pid) return String(payload.pid);
+      // The shared identity carries `pid` when the partner signed in anywhere,
+      // so a delegated site opens from that session too.
+      const account = accounts.read(req);
+      return account && account.pid ? String(account.pid) : '';
+    }
+  }
+
+  // Migration only: an existing browser with no valid `__session` yet.
+  const legacy = cookies.partner_session;
+  if (legacy) {
+    const payload = verifyToken(legacy);
     if (payload && payload.role === 'partner' && payload.pid) return String(payload.pid);
   }
-  // Task 16: the shared identity carries `pid` when the partner signed in
-  // anywhere, so a delegated site opens from that session too.
   const account = accounts.read(req);
   return account && account.pid ? String(account.pid) : '';
 }
@@ -2246,7 +2300,8 @@ async function requireTenantOwnership(req, res, next) {
       return next();
     }
 
-    const cookieToken = parseCookieHeader(req.headers.cookie).partner_session || '';
+    const cookies = parseCookieHeader(req.headers.cookie);
+    const cookieToken = cookies[SESSION_COOKIE] || cookies.partner_session || '';
     const explicitPartnerToken = cookieToken || String(req.headers['x-partner-token'] || '').trim();
     let partnerId = '';
     if (explicitPartnerToken) {
@@ -2274,44 +2329,47 @@ async function requireTenantOwnership(req, res, next) {
  * The phone-signup session. It is a platform identity ("this human is +91…"),
  * not a tenant identity: one parent can own a draft, publish it, and come back
  * to a second site later without signing in again.
+ *
+ * `adminTenant` is added when the same session was minted by a one-time console
+ * link, so that one account token can open the parent wizard *and* the site's
+ * admin API without a second cookie.
  */
-function parentSessionCookieOptions(req) {
-  return {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: req.secure || process.env.NODE_ENV === 'production',
-    maxAge: PARENT_TOKEN_TTL * 1000,
-    path: '/',
-  };
-}
-
-function setParentSessionCookie(req, res, { phone, name }) {
-  const token = signToken({ role: 'parent', phone, name: name || '' }, PARENT_TOKEN_TTL);
-  res.cookie(PARENT_COOKIE, token, parentSessionCookieOptions(req));
-  // The same sign-in is also the platform identity, so the vendor/partner
-  // portals (and `/admin`) can reuse it without a second code.
-  accounts.set(req, res, { phone, name: name || '' });
-  return token;
+function setParentSessionCookie(req, res, { phone, name, adminTenant } = {}) {
+  return accounts.set(req, res, { phone, name: name || '', adminTenant });
 }
 
 function clearParentSessionCookie(req, res) {
-  const options = parentSessionCookieOptions(req);
-  delete options.maxAge;
-  res.clearCookie(PARENT_COOKIE, options);
   accounts.clear(req, res);
 }
 
 /**
- * `{ role:'parent', phone, name }` or null. Never trusts an expired/edited JWT.
+ * `{ role:'parent'|'account', phone, name }` or null. Never trusts an expired or
+ * edited JWT.
  *
- * A shared `account_session` with a phone is accepted too: that is how a person
- * who signed in at `/vendor` or `/partner` opens the parent console without
- * being asked for a code again.
+ * The canonical `__session` account token is the only cookie the platform needs;
+ * a legacy `parent_session` token is still accepted for browsers that signed in
+ * before the Hosting-cookie fix.
  */
 function parentSession(req) {
-  const cookieToken = parseCookieHeader(req.headers.cookie)[PARENT_COOKIE] || '';
-  if (cookieToken) {
-    const payload = verifyToken(cookieToken);
+  const cookies = parseCookieHeader(req.headers.cookie);
+  const canonical = cookies[PARENT_COOKIE];
+  if (canonical) {
+    const payload = verifyToken(canonical);
+    if (payload) {
+      if (payload.role === 'parent' && payload.phone) return payload;
+      if (payload.role === 'account' && payload.phone) {
+        return { role: 'parent', phone: payload.phone, name: payload.name || '' };
+      }
+      // A valid Super-Admin or password-only session is not a parent identity.
+      return null;
+    }
+  }
+
+  // Migration only: browsers that signed in before the Hosting-cookie fix have
+  // no valid `__session` yet.
+  const legacyParent = cookies[LEGACY_PARENT_COOKIE];
+  if (legacyParent) {
+    const payload = verifyToken(legacyParent);
     if (payload && payload.role === 'parent' && payload.phone) return payload;
   }
   const account = accounts.read(req);
@@ -4603,14 +4661,9 @@ app.post(
 app.post(
   '/api/admin/logout',
   asyncHandler(async (req, res) => {
-    const tenant = req.tenant || { slug: req.tenantSlug };
-    clearTenantSessionCookie(req, res, tenant);
-    // Party HQ, the parent console and the wizard are the same person: one sign
-    // out ends the shared identity as well as this site's admin cookie.
-    const options = parentSessionCookieOptions(req);
-    delete options.maxAge;
-    res.clearCookie(PARENT_COOKIE, options);
-    accounts.clear(req, res);
+    // Party HQ, the parent console, the wizard and the portals share one token:
+    // signing out of any of them ends the whole platform identity.
+    clearTenantSessionCookie(req, res);
     res.json({ ok: true });
   })
 );
@@ -6758,7 +6811,7 @@ app.post(
 
     let provider;
     try {
-      provider = paymentProviderFor();
+      provider = await paymentProviderFor();
     } catch (err) {
       throw new HttpError(503, `Top-ups need a payment gateway: ${err.message}`);
     }
@@ -6850,7 +6903,7 @@ app.post(
     if (!paid) {
       let provider;
       try {
-        provider = paymentProviderFor();
+        provider = await paymentProviderFor();
       } catch (err) {
         throw new HttpError(503, `The payment gateway is unavailable: ${err.message}`);
       }
@@ -7519,13 +7572,35 @@ async function parentSessionPayload(req) {
 /*                         platform: plans, checkout, webhook                 */
 /* -------------------------------------------------------------------------- */
 
-function paymentProviderFor() {
+/**
+ * Checkout must use the credentials Super Admin saved in `config/gateways`,
+ * not a possibly stale Cloud Run environment. Environment variables remain the
+ * fallback for a fresh install (and for the local mock-mode test suites).
+ */
+async function paymentProviderFor() {
+  let saved = null;
+  try {
+    if (baseStore) {
+      const gateways = await readGatewayDoc(baseStore);
+      const cashfree = gateways && gateways.gateways && gateways.gateways.cashfree;
+      if (cashfree && cashfree.credentials && cashfree.credentials.clientId && cashfree.credentials.clientSecret) {
+        saved = cashfree;
+      }
+    }
+  } catch (err) {
+    console.warn(`[payments] could not read the saved gateway settings (${err.message}); using environment`);
+  }
+
+  const credentials = saved && saved.credentials;
   return getPaymentProvider({
-    env: process.env.CASHFREE_ENV,
-    clientId: process.env.CASHFREE_CLIENT_ID,
-    clientSecret: process.env.CASHFREE_CLIENT_SECRET,
-    webhookSecret: process.env.CASHFREE_WEBHOOK_SECRET,
-    mock: String(process.env.CASHFREE_MOCK || '').toLowerCase() === 'true',
+    env: credentials ? (saved.environment === 'live' ? 'production' : 'sandbox') : process.env.CASHFREE_ENV,
+    clientId: credentials ? credentials.clientId : process.env.CASHFREE_CLIENT_ID,
+    clientSecret: credentials ? credentials.clientSecret : process.env.CASHFREE_CLIENT_SECRET,
+    webhookSecret:
+      (credentials && credentials.webhookSecret) || process.env.CASHFREE_WEBHOOK_SECRET,
+    // A saved gateway is a real credential set. Never let an old CASHFREE_MOCK
+    // environment value turn a saved live/test gateway into a fake payment.
+    mock: !credentials && String(process.env.CASHFREE_MOCK || '').toLowerCase() === 'true',
   });
 }
 
@@ -7631,8 +7706,8 @@ app.get(
  *
  * One phone/email is one platform identity, so after signing in anywhere the
  * client can ask which consoles are open to it. `areas` is the list of places
- * that need no second sign-in; the shared `account_session` is what makes them
- * answer without another code.
+ * that need no second sign-in; the shared `__session` account token is what makes
+ * them answer without another code.
  */
 app.get(
   '/api/account/session',
@@ -8299,7 +8374,7 @@ async function createDraftPublishOrder({ req, draft, planId, couponCode } = {}) 
   const orderId = `draft_${Date.now().toString(36)}_${crypto.randomBytes(5).toString('hex')}`;
   const returnToken = crypto.randomBytes(24).toString('hex');
   const baseUrl = publicBaseUrl(req);
-  const provider = paymentProviderFor();
+  const provider = await paymentProviderFor();
 
   let created;
   try {
@@ -8771,7 +8846,7 @@ async function createApplicationFeeOrder({ req, draft, fee }) {
   const orderId = `${draft.journey}_${Date.now().toString(36)}_${crypto.randomBytes(5).toString('hex')}`;
   const returnToken = crypto.randomBytes(24).toString('hex');
   const baseUrl = publicBaseUrl(req);
-  const provider = paymentProviderFor();
+  const provider = await paymentProviderFor();
 
   const created = await provider.createOrder({
     orderId,
@@ -9334,7 +9409,7 @@ async function completePaidOrder({ orderId, provider, req } = {}) {
 async function retrySubscriptionOrder(orderId) {
   const order = await baseStore.get(C.payments, orderId);
   if (!order) throw new HttpError(404, 'Subscription order not found.');
-  const provider = paymentProviderFor();
+  const provider = await paymentProviderFor();
   let live;
   try {
     live = await provider.fetchOrder(orderId);
@@ -9521,7 +9596,7 @@ async function createSubscriptionOrder({ req, planId, parent: input = {}, extra 
   const orderId = `bc_${Date.now().toString(36)}_${crypto.randomBytes(5).toString('hex')}`;
   const returnToken = crypto.randomBytes(24).toString('hex');
   const baseUrl = publicBaseUrl(req);
-  const provider = paymentProviderFor();
+  const provider = await paymentProviderFor();
 
   let created;
   try {
@@ -9669,7 +9744,7 @@ app.post(
 app.post(
   CASHFREE_WEBHOOK_PATH,
   asyncHandler(async (req, res) => {
-    const provider = paymentProviderFor();
+    const provider = await paymentProviderFor();
 
     let event;
     try {
@@ -9796,7 +9871,7 @@ app.post(
 app.post(
   '/api/checkout/mock-pay',
   asyncHandler(async (req, res) => {
-    const provider = paymentProviderFor();
+    const provider = await paymentProviderFor();
     if (!provider.usingMock) throw new HttpError(404, 'Mock checkout is not enabled.');
 
     const body = req.body && typeof req.body === 'object' ? req.body : {};
@@ -9840,7 +9915,7 @@ app.get(
 
     // Real money requires the unguessable return token. Mock orders are local
     // only, so the shorter `?order_id=` form from the task/test checklist works.
-    const mockOnly = order.mock && paymentProviderFor().usingMock;
+    const mockOnly = order.mock && (await paymentProviderFor()).usingMock;
     const tokenOk = returnTokenMatches(token, order.returnTokenHash);
     if (!mockOnly && !tokenOk) throw new HttpError(403, 'That order link is not valid.');
     if (token && !tokenOk) throw new HttpError(403, 'That order link is not valid.');
@@ -10322,12 +10397,15 @@ async function parentLoginFromOneTimeToken(req, res, token, tenant) {
     throw new HttpError(401, 'This sign-in link belongs to a different site.');
   }
 
-  const adminToken = signToken({ role: 'admin', tid: tenant.slug }, ADMIN_TOKEN_TTL);
-  setTenantSessionCookie(req, res, tenant, adminToken);
-
-  const parent = tenant.parent && typeof tenant.parent === 'object' ? tenant.parent : {};
-  const ownerPhone = normalizePhone(parent.phone || tenant.ownerPhone || tenant.ownerId || '');
-  if (ownerPhone) setParentSessionCookie(req, res, { phone: ownerPhone, name: parent.name || '' });
+  // One account token carries both the owner identity and this site's admin
+  // scope. Writing two cookies would make the last `Set-Cookie` win and drop the
+  // other role as soon as Firebase Hosting forwards the request.
+  const owner = tenantOwnerIdentity(tenant);
+  setParentSessionCookie(req, res, {
+    phone: owner.phone,
+    name: owner.name,
+    adminTenant: tenant.slug,
+  });
   return tenant;
 }
 
@@ -10705,14 +10783,10 @@ async function adminCookieTenant(req) {
   const tenant = await findTenantBySlug(wanted);
   if (!tenant || tenantLiveStatus(tenant) !== 'active') return null;
 
-  const cookies = parseCookieHeader(req.headers.cookie);
-  const candidates = [cookies[tenantSessionCookieName(tenant)], cookies.tenant_session];
-  for (const token of candidates) {
-    if (!token) continue;
+  for (const token of tenantSessionTokens(req)) {
     const payload = verifyToken(token);
-    if (!payload || payload.role !== 'admin') continue;
-    const claim = payload.tid ? cleanSlug(payload.tid) : DEFAULT_TENANT_ID;
-    if (claim === cleanSlug(tenant.slug)) return tenant;
+    if (!payload) continue;
+    if (tokenAdminTenant(payload) === cleanSlug(tenant.slug)) return tenant;
   }
   return null;
 }
@@ -12132,7 +12206,7 @@ async function main() {
     }
   }
 
-  const server = app.listen(PORT, () => {
+  const server = app.listen(PORT, async () => {
     const devOtp = String(process.env.DEV_OTP || '').trim();
     console.log('');
     console.log('  🎂  Birthday invitation server is up');
@@ -12143,7 +12217,7 @@ async function main() {
     console.log(`      demo mode  : http://localhost:${PORT}/${defaultTenant.slug}?demo=1  (toggle in Settings)`);
     console.log(`      admin      : http://localhost:${PORT}/admin`);
     console.log(`      health     : http://localhost:${PORT}/health`);
-    const payments = paymentProviderFor();
+    const payments = await paymentProviderFor();
     console.log(
       `      checkout   : ${
         payments.usingMock

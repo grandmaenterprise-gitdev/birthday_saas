@@ -40,7 +40,7 @@ every call is same-origin). Locally that is `http://localhost:4000` (`PORT`, def
 | `requireViewer` | `guest` **or** `share` | `req.guest`, `req.readOnly`, `req.share` | `/api/rsvp/me`, `/api/gifts` |
 | `requireShare` | `share` only, re-reads the link on every call | `req.shareDoc`, `req.guest` | `/api/share/reshare` |
 | `requireAdmin` | `admin` token, the raw admin password, or the **owning parent session** | `req.parentSession` | every other `/api/admin/*` (Party HQ at `/admin/party`) |
-| `requireParent` | `parent_session`, or the shared `account_session` with a phone | `req.parentSession` | `/api/start/draft*`, `/api/start/checkout`, `/api/start/logout` |
+| `requireParent` | the single `__session` account token with a phone (legacy `parent_session` still accepted) | `req.parentSession` | `/api/start/draft*`, `/api/start/checkout`, `/api/start/logout` |
 | `requireTenantOwnership` | admin token/password, the owning parent/account session, or an approved partner delegation | `req.parentSession` / `req.partnerDelegation` | `/api/dashboard/*`, `/api/dashboard/upload` |
 
 Guest-facing error copy is part of the product. Keep these messages when refactoring:
@@ -337,31 +337,40 @@ expiry. `DEV_OTP` short-circuits SMS delivery.
 ### Shared identity (Task 16)
 
 One phone/email is one person on the platform, whichever service they signed in
-through. Every sign-in endpoint also mints the httpOnly **`account_session`**
-cookie (30 days, `{role:'account', phone, email, name, vid, pid}`):
+through. Firebase Hosting forwards only the **`__session`** cookie to Cloud Run,
+so every sign-in endpoint writes that one httpOnly cookie (30 days,
+`{role:'account', phone, email, name, vid, pid, adminTenant}`):
 
 | Sign-in | Endpoint | Identity written |
 | --- | --- | --- |
 | Parent (OTP) | `POST /api/start/otp/verify` | `phone`, `name` (+ `email` once the wizard saves it) |
 | Vendor | `POST /api/vendor/auth/login`, `/api/vendor/auth/phone` | `phone`, `email`, `vid` |
 | Partner | `POST /api/partner/auth/login`, `/api/partner/auth/phone` | `phone`, `email`, `pid` |
+| Site password | `POST /api/admin/login` | `adminTenant` (that site only) |
+| Super Admin | `POST /api/super/auth/login` | `role:'super'` |
 
 Sign-ins that share a phone **or** email merge (a vendor sign-in keeps an earlier
-partner id); a different person replaces the cookie. Every guard reads its own
-cookie first and falls back to this one:
+partner id); a different person replaces the cookie. Every guard reads
+`__session` directly:
 
-- `parent_session` (and therefore `/api/start/*`, `/admin`, `/api/dashboard/*`)
-- `vendor_session` — `requireVendor()` resolves the vendor by `vid`, else phone/email
-- `partner_session` — `requirePartner()` resolves the partner by `pid`, else phone/email
-- `x-admin-key` / Party HQ — the owning parent session is accepted
+- `parent_session` guards (and therefore `/api/start/*`, `/admin`,
+  `/api/dashboard/*`) read the account token's phone
+- `requireVendor()` resolves the vendor by `vid`, else phone/email
+- `requirePartner()` resolves the partner by `pid`, else phone/email
+- Party HQ accepts `adminTenant` for the named site, or the owning parent session
+- `x-admin-key` remains available for CLI/API clients
+
+The legacy names (`parent_session`, `account_session`, `vendor_session`,
+`partner_session`, `tenant_session*`) are accepted read-only so existing browsers
+finish their session, but no endpoint writes them any more.
 
 `GET /api/account/session` → `{ok, signedIn, name, phoneLast4, email, site,
 areas:[{id:'admin'|'vendor'|'partner', label, url}]}`. `areas` is exactly the
 list of consoles this sign-in can open.
 
 Signing out (`/api/start/logout`, `/api/vendor/auth/logout`,
-`/api/partner/auth/logout`, `/api/admin/logout`) clears the shared cookie too, so
-one *Sign out* ends the identity on every surface.
+`/api/partner/auth/logout`, `/api/admin/logout`, `/api/super/auth/logout`) clears
+the one cookie, so one *Sign out* ends the identity on every surface.
 
 ### One website per number
 
@@ -379,8 +388,8 @@ so a refused attempt leaves no payment row behind.
 
 ### Partner session
 
-`POST /api/partner/auth/login` `{email,password}` sets the httpOnly
-`partner_session` cookie and returns `{token, partner}` for API clients. The
+`POST /api/partner/auth/login` `{email,password}` writes the httpOnly
+`__session` identity cookie and returns `{token, partner}` for API clients. The
 login matches `loginEmail` (falling back to `email`) and accepts `approved` or
 `active` accounts. `POST /api/partner/auth/phone` `{phone, code}` (or
 `{phone, ticket}`) verifies the OTP and mints the same cookie, so the dashboard
@@ -451,8 +460,8 @@ Platform-scoped (`/api/vendor/*` never resolves a tenant, and a browser
 | `GET` | `/vendor`, `/vendor/login`, `/vendor/dashboard` | The portal page (sign-in when there is no session). `/vendor/signup` redirects to `/vendor/start`. |
 | `GET` | `/vendor/start` | The vendor-store onboarding wizard (its own page; `/start` is the birthday-site wizard and `/partner/start` the partner programme). `?journey=vendor` on `/start` redirects here. |
 | `POST` | `/api/vendor/apply` | Task 5 application fields **+ `phoneTicket`** from `POST /api/onboarding/verify-otp`. Missing/invalid ticket → `400`; the stored row records `phoneVerified: true`. |
-| `POST` | `/api/vendor/auth/login` | `{email,password}`. Matches `loginEmail` (falling back to `email`), accepts `active`/`approved`, sets `vendor_session` and backfills `loginEmail` once. |
-| `POST` | `/api/vendor/auth/phone` | `{phone,code}` (send it with `POST /api/onboarding/send-otp`, `journey:'vendor'`) or `{phone,ticket}`. Sets the same `vendor_session` cookie; `404` when no vendor uses that number. |
+| `POST` | `/api/vendor/auth/login` | `{email,password}`. Matches `loginEmail` (falling back to `email`), accepts `active`/`approved`, writes the shared `__session` identity (`vid`) and backfills `loginEmail` once. |
+| `POST` | `/api/vendor/auth/phone` | `{phone,code}` (send it with `POST /api/onboarding/send-otp`, `journey:'vendor'`) or `{phone,ticket}`. Writes the same `__session` cookie; `404` when no vendor uses that number. |
 | `POST` | `/api/vendor/auth/logout` | Clears the cookie. |
 | `GET` | `/api/vendor/me` | Vendor profile + stats (products, orders, earnings). |
 | `GET` | `/api/vendor/products?status&stock&q&sort` | Product workspace. `stock=low|out`, `sort=updated|name|price_asc|price_desc|stock|best_selling`. Returns counts for the full catalogue (not just the filtered page), `stats` and the category list. |
@@ -745,8 +754,8 @@ redacts secret keys and the reset route passes `null` snapshots.
 
 A partner with an active `delegatedTenants` document may call the normal
 `/api/dashboard/*` routes for that tenant; `requireTenantOwnership` accepts a
-`partner_session` cookie only when the delegation is `active`, unexpired and
-belongs to an approved partner. Revoking it blocks the very next request.
+partner identity in `__session` only when the delegation is `active`, unexpired
+and belongs to an approved partner. Revoking it blocks the very next request.
 
 ### AI theme generation (Task 8)
 

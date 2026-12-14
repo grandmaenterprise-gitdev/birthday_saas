@@ -59,7 +59,9 @@ The landing page and `/api/platform/plans` must both offer `starter`, `classic`,
 1. Create a merchant account at <https://merchant.cashfree.com> and switch to
    **Test / Sandbox**.
 2. Open **Developers → API Keys** and copy the sandbox **Client ID** and
-   **Client Secret** into `CASHFREE_CLIENT_ID` / `CASHFREE_CLIENT_SECRET`.
+   **Client Secret** into Super Admin → Payment gateways (recommended), or into
+   `CASHFREE_CLIENT_ID` / `CASHFREE_CLIENT_SECRET`. Checkout reads the saved
+   gateway first; the environment is only the fallback.
 3. Open **Developers → Webhooks** and add:
 
    ```
@@ -72,8 +74,11 @@ The landing page and `/api/platform/plans` must both offer `starter`, `classic`,
 4. No return URL has to be configured in the dashboard: every order sends
    `order_meta.return_url` pointing at
    `/checkout-success?order_id={order_id}&token=…`.
-5. Put the same values in the production secret manager with
-   `CASHFREE_ENV=production` and `CASHFREE_MOCK=false`.
+5. For production, save the live keys in Super Admin → Payment gateways with
+   environment **Live** (or put them in the production secret manager with
+   `CASHFREE_ENV=production` and `CASHFREE_MOCK=false` when no gateway record is
+   saved). Use **Test connection**; a 404 from the nonexistent probe order is a
+   pass, while 401/403 means the keys were rejected.
 
 The server uses the official `cashfree-pg` SDK. A REST fallback is kept for an
 older deployment image that has not installed the dependency yet.
@@ -156,10 +161,14 @@ or fail those SMS checks; use a fresh `LOCAL_STORE_FILE` for a clean run.)
   `JWT_SECRET`. Changing the JWT secret makes the success-page recovery copy
   unreadable (the password still works through the email link only if it was
   already delivered).
-- The dashboard session cookie is named `tenant_session` for the legacy
-  `/default` site and `tenant_session_<slug>` for paid sites, so two dashboards
-  can stay open in one browser. It is `httpOnly`, `SameSite=Lax`, and `Secure`
-  in production.
+- The dashboard session is the single `__session` cookie Firebase Hosting
+  forwards to Cloud Run. It is `httpOnly`, `SameSite=Lax`, and `Secure` in
+  production, and carries the site's `adminTenant` scope (or the owner's phone
+  identity) so Party HQ survives a reload without slug-named cookies.
+- Checkout reads the Cashfree credentials saved in Super Admin → Payment
+  gateways (`config/gateways`) before falling back to `CASHFREE_*` environment
+  variables. Saving new live/test keys therefore changes checkout immediately,
+  and a saved gateway is never silently replaced by `CASHFREE_MOCK=true`.
 - If Cashfree redirects back before its webhook arrives, the success page polls
   for up to ~24 seconds and then keeps retrying every 4 seconds. It never asks
   the parent to pay a second time.

@@ -310,7 +310,7 @@ async function run() {
       vendorLogin.status === 200 && Boolean(vendorLogin.json.token),
       `${vendorLogin.status} ${vendorLogin.json && vendorLogin.json.error}`
     );
-    const vendorCookie = vendorLogin.cookie || `vendor_session=${vendorLogin.json && vendorLogin.json.token}`;
+    const vendorCookie = vendorLogin.cookie || `__session=${vendorLogin.json && vendorLogin.json.token}`;
 
     const vendorMe = await call('/api/vendor/me', {
       cookie: vendorCookie,
@@ -476,7 +476,7 @@ async function run() {
       partnerLogin.status === 200 && Boolean(partnerLogin.json.token),
       `${partnerLogin.status} ${partnerLogin.json && partnerLogin.json.error}`
     );
-    const partnerCookie = partnerLogin.cookie || `partner_session=${partnerLogin.json && partnerLogin.json.token}`;
+    const partnerCookie = partnerLogin.cookie || `__session=${partnerLogin.json && partnerLogin.json.token}`;
     const partnerMe = await call('/api/partner/me', { cookie: partnerCookie });
     check(
       '14C partner dashboard shows the generated code',
@@ -511,8 +511,10 @@ async function run() {
       body: { phone: PARENT_PHONE, code: DEV_OTP, name: 'Ravi Task14' },
     });
     check(
-      '14E parent signs in with OTP',
-      parentVerify.status === 200 && parentVerify.cookie.includes('parent_session='),
+      '14E parent signs in with OTP into the one Hosting session cookie',
+      parentVerify.status === 200 &&
+        parentVerify.cookie.includes('__session=') &&
+        !parentVerify.cookie.includes('parent_session='),
       `${parentVerify.status}`
     );
     const parentCookie = parentVerify.cookie;
@@ -650,12 +652,14 @@ async function run() {
       const match = String(cookie || '').match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
       return match ? `${name}=${match[1]}` : '';
     };
-    const parentOnlyCookie = cookieValue(parentCookie, 'parent_session');
-    const sharedCookie = cookieValue(parentCookie, 'account_session');
+    const parentOnlyCookie = cookieValue(parentCookie, '__session');
+    const sharedCookie = parentOnlyCookie;
     check(
-      '14H parent sign-in also mints the shared account cookie',
-      Boolean(sharedCookie),
-      sharedCookie ? 'account_session present' : 'missing'
+      '14H parent sign-in uses the one Firebase Hosting session cookie',
+      Boolean(sharedCookie) &&
+        !cookieValue(parentCookie, 'parent_session') &&
+        !cookieValue(parentCookie, 'account_session'),
+      sharedCookie ? '__session present' : 'missing'
     );
 
     const anonymousConsole = await call('/admin', { redirect: 'manual' });
@@ -1230,11 +1234,11 @@ async function run() {
       `${foreignConsole.status}`
     );
 
-    const vendorAccountCookie = cookieValue(vendorPhoneLogin.cookie, 'account_session');
+    const vendorAccountCookie = cookieValue(vendorPhoneLogin.cookie, '__session');
     check(
-      '14H vendor sign-in mints the shared identity',
-      Boolean(vendorAccountCookie),
-      vendorAccountCookie ? 'account_session present' : 'missing'
+      '14H vendor sign-in mints the shared identity in __session',
+      Boolean(vendorAccountCookie) && !cookieValue(vendorPhoneLogin.cookie, 'account_session'),
+      vendorAccountCookie ? '__session present' : 'missing'
     );
     const vendorFromAccount = await call('/api/vendor/me', { cookie: vendorAccountCookie });
     check(
@@ -1252,7 +1256,7 @@ async function run() {
       `${vendorAsParent.status} ${vendorAsParent.json && vendorAsParent.json.error}`
     );
 
-    const partnerAccountCookie = cookieValue(partnerPhoneLogin.cookie, 'account_session');
+    const partnerAccountCookie = cookieValue(partnerPhoneLogin.cookie, '__session');
     const partnerFromAccount = await call('/api/partner/me', { cookie: partnerAccountCookie });
     check(
       '14H the shared identity alone opens the partner API',

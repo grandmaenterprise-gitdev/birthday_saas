@@ -19,9 +19,8 @@ unless stated otherwise.
   tenants keep the same plan, limits and entitlements until Super Admin changes them.
   Both actions are audited (`plan.suspend` / `plan.resume`).
 - **Sign-out on the public landing page.** A signed-in host now gets a **Sign out**
-  button in the landing header and in the account card. It clears the
-  `parent_session`/`account_session` cookies through `/api/start/logout` and
-  reloads the public page.
+  button in the landing header and in the account card. It clears the shared
+  `__session` identity through `/api/start/logout` and reloads the public page.
 - **Plan-controlled extra guest numbers.** Super Admin → Plans & pricing now has
   a **Multiple phone numbers per guest** switch (`multipleGuestPhones`, default
   on for existing plans). Party HQ hides **+ Add another number** and explains
@@ -108,6 +107,26 @@ unless stated otherwise.
   sign-in followed by 401s. Login, logout, the super-admin gate and the
   partner/marketplace Super Admin guards now share the `__session` name.
   Existing sessions sign in once more after the Cloud Run deploy.
+- **Parent OTP sign-in now sticks behind Firebase Hosting.** The parent, vendor,
+  partner and tenant-admin consoles each wrote their own cookie
+  (`parent_session`, `account_session`, `vendor_session`, `partner_session`,
+  `tenant_session_*`), all of which Hosting strips before Cloud Run. `/start`
+  therefore verified the OTP successfully and immediately read
+  `signedIn:false`, and draft creation answered 401. Every sign-in now writes one
+  signed `__session` account token (`phone`/`email`/`vid`/`pid`/`adminTenant`),
+  and every guard reads it. Legacy names are accepted read-only during migration;
+  a one-time console link writes one token carrying both the owner phone and that
+  site's admin scope, so it can open the wizard and Party HQ at once.
+- **The Cashfree connection test uses the real order endpoint.** The probe called
+  `GET /pg/orders?limit=1`, which Cashfree does not expose, and treated the
+  resulting catch-all 404 as success even with wrong keys. It now calls
+  `GET /pg/orders/{nonexistent-id}`: 401/403 fail, 404 means authentication
+  succeeded and the order simply does not exist.
+- **Checkout uses the gateway keys saved in Super Admin.** `paymentProviderFor()`
+  read only `CASHFREE_*` environment variables, so a saved live/test gateway could
+  disagree with what checkout actually used. It now reads
+  `config/gateways` first and falls back to the environment for a fresh install or
+  local mock tests; a saved gateway is never replaced by `CASHFREE_MOCK=true`.
 - **Browser links use the live public origin.** `/api/auth/session` and
   `/api/start/session` now return same-origin paths (`/admin?site=…`), so an old
   `PUBLIC_URL` can no longer send a host from `birthday.example.com` to a
