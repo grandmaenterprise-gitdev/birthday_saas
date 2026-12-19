@@ -74,9 +74,12 @@ files are similarly monolithic and share global mutable state.
 Super Admin APIs are the exception: `lib/super/routes.js` (dashboard, tenants, subscriptions,
 partners, security), `lib/super/commercial.js` (plans, coupons, finance, ledger, payouts),
 `lib/super/domains.js`, `lib/super/phase4.js` (gateways, providers, content, flags, support,
-maintenance, health), `lib/super/audit.js`, `lib/super/telemetry.js` and `lib/super/users.js`
+maintenance, health), `lib/super/announcements.js` (global/site banners, tickers, pop-ups and
+notifications), `lib/super/audit.js`, `lib/super/telemetry.js` and `lib/super/users.js`
 (the admin/vendor/partner directory plus `userGroups`/`platformUserProfiles`). They mount after
-the single `/api/super` RBAC gate in `server.js`.
+the single `/api/super` RBAC gate in `server.js`. Sign-in/demo defaults and per-site overrides
+live in `config/siteSettings` (routes in `server.js`); per-site rate limits live in
+`config/platform.securityOverrides` (routes in `lib/super/routes.js`).
 
 ---
 

@@ -24,6 +24,7 @@ const SECTIONS = [
   { id: 'themes', label: 'Themes', icon: '🎨', group: 'Experience', subtitle: 'Catalog, tiers and publication state' },
   { id: 'plans', label: 'Plans & pricing', icon: '🏷', group: 'Experience', subtitle: 'Commercial ladder and commission settings' },
   { id: 'content', label: 'Content', icon: '✎', group: 'Experience', subtitle: 'Landing, policy pages, holding pages and header/footer placement' },
+  { id: 'announcements', label: 'Banners & notices', icon: '📣', group: 'Experience', subtitle: 'Global or site-specific banners, pop-ups, notifications and header tickers' },
   { id: 'ai-themes', label: 'AI elements', icon: '✨', group: 'Experience', subtitle: 'Theme review queue and AI provider settings' },
   { id: 'security', label: 'Security & limits', icon: '🛡', group: 'Platform', subtitle: 'Rate limits, violations and OTP health' },
   { id: 'gateways', label: 'Payment gateways', icon: '💠', group: 'Platform', subtitle: 'Provider priority, test mode and keys' },
@@ -3186,6 +3187,53 @@ async function renderSecurity() {
     api('/api/super/security/otp-health'),
   ]);
   const security = configPayload.security || {};
+  const securityOverrides = configPayload.overrides || {};
+  const securityTenants = configPayload.tenants || [];
+  const securityKeys = Object.keys(security);
+  const overrideRows = Object.entries(securityOverrides)
+    .map(
+      ([slug, row]) => `<div class="flex flex-wrap" style="gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)">
+        <span class="mono small">${escapeHtml(slug)}</span>
+        <span class="small muted">${securityKeys.map((key) => `${escapeHtml(humanKey(key))}: ${number(row[key])}`).join(' · ')}</span>
+        <button class="btn btn-sm btn-ghost" type="button" data-security-clear="${escapeHtml(slug)}" style="margin-left:auto">Remove</button>
+      </div>`
+    )
+    .join('');
+  const securityOverrideForm = `<div class="card card-pad stack-8 mt-16">
+    <div class="flex flex-wrap" style="justify-content:space-between;gap:8px;align-items:flex-start">
+      <div><h3 style="margin:0">Per-site overrides</h3>
+        <p class="small muted" style="margin:4px 0 0">Leave a field blank to inherit the global value. These limits are enforced on the next request.</p></div>
+      <span class="badge ${Object.keys(securityOverrides).length ? 'violet' : 'dark'}">${
+        Object.keys(securityOverrides).length
+      } active</span>
+    </div>
+    <div class="field"><label for="security-site">Site</label>
+      <select class="select" id="security-site">
+        <option value="">Choose a site…</option>
+        ${securityTenants
+          .map(
+            (tenant) =>
+              `<option value="${escapeHtml(tenant.slug)}">${escapeHtml(tenant.name)} (${escapeHtml(tenant.slug)})</option>`
+          )
+          .join('')}
+      </select></div>
+    <div class="inline-fields">
+      ${securityKeys
+        .map(
+          (key) => `<div class="field"><label for="security-override-${escapeHtml(key)}">${escapeHtml(
+            humanKey(key)
+          )}</label><input class="input" id="security-override-${escapeHtml(key)}" data-security-key="${escapeHtml(
+            key
+          )}" type="number" min="1" max="100000" placeholder="Inherit (${number(security[key])})" /></div>`
+        )
+        .join('')}
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary btn-sm" type="button" id="security-override-save">Save site override</button>
+      <button class="btn btn-sm btn-ghost" type="button" id="security-override-clear">Use global limits</button>
+    </div>
+    ${overrideRows || '<p class="small muted" style="margin:0">Every site follows the global limits.</p>'}
+  </div>`;
   const monitor = monitorPayload;
   const otp = otpPayload.otp || {};
   const budgetPct = otp.maxSends ? Math.min(100, (otp.used / otp.maxSends) * 100) : 0;
@@ -3205,7 +3253,7 @@ async function renderSecurity() {
 
   <div class="split">
     <form class="card card-pad" id="security-limits-form">
-      <div class="page-head" style="margin-bottom:12px"><div><h3>Rate limits</h3><p>These values are read from <span class="mono">config/platform.security</span> on the next request.</p></div></div>
+      <div class="page-head" style="margin-bottom:12px"><div><h3>Global rate limits</h3><p>These defaults are read from <span class="mono">config/platform.security</span> on the next request. Any site can override them below.</p></div></div>
       <div class="inline-fields">
         ${Object.entries(security)
           .map(
@@ -3245,6 +3293,8 @@ async function renderSecurity() {
       </div>
     </div>
   </div>
+
+  ${securityOverrideForm}
 
   <div class="grid grid-2 mt-16">
     <div class="card">
@@ -3310,6 +3360,75 @@ async function renderSecurity() {
       </tbody></table></div>
     </div>
   </div>`;
+
+  const securitySite = document.getElementById('security-site');
+  const prefillSecurityOverride = () => {
+    const slug = securitySite?.value || '';
+    const row = securityOverrides[slug] || {};
+    root.querySelectorAll('[data-security-key]').forEach((input) => {
+      input.value = row[input.dataset.securityKey] === undefined ? '' : String(row[input.dataset.securityKey]);
+    });
+  };
+  securitySite?.addEventListener('change', prefillSecurityOverride);
+
+  document.getElementById('security-override-save')?.addEventListener('click', (event) => {
+    const slug = securitySite?.value || '';
+    if (!slug) {
+      reportError(new Error('Choose a site first.'));
+      return;
+    }
+    const securityValues = {};
+    root.querySelectorAll('[data-security-key]').forEach((input) => {
+      const raw = String(input.value || '').trim();
+      securityValues[input.dataset.securityKey] = raw === '' ? null : Number(raw);
+    });
+    runAction(event.currentTarget, async () => {
+      const result = await api(`/api/super/security/overrides/${encodeURIComponent(slug)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ security: securityValues }),
+      });
+      toast(result.message || 'Site limits saved.', 'success');
+      await refreshCurrent();
+    });
+  });
+
+  document.getElementById('security-override-clear')?.addEventListener('click', async (event) => {
+    const slug = securitySite?.value || '';
+    if (!slug) {
+      reportError(new Error('Choose a site first.'));
+      return;
+    }
+    const confirmed = await askConfirm({
+      title: 'Use the global limits for this site?',
+      message: `The override for ${slug} will be removed.`,
+      confirmLabel: 'Remove override',
+    });
+    if (!confirmed) return;
+    runAction(event.currentTarget, async () => {
+      const result = await api(`/api/super/security/overrides/${encodeURIComponent(slug)}`, { method: 'DELETE' });
+      toast(result.message || 'Global limits restored.', 'success');
+      await refreshCurrent();
+    });
+  });
+
+  root.querySelectorAll('[data-security-clear]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const slug = button.dataset.securityClear;
+      const confirmed = await askConfirm({
+        title: `Remove ${slug}'s security override?`,
+        message: 'The site will use the global limits again.',
+        confirmLabel: 'Remove override',
+      });
+      if (!confirmed) return;
+      runAction(button, async () => {
+        const result = await api(`/api/super/security/overrides/${encodeURIComponent(slug)}`, {
+          method: 'DELETE',
+        });
+        toast(result.message || 'Global limits restored.', 'success');
+        await refreshCurrent();
+      });
+    });
+  });
 
   document.getElementById('security-limits-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -6642,12 +6761,19 @@ function openProviderEditor(provider) {
 }
 
 async function renderProviders() {
-  const data = await api('/api/super/providers');
+  const [data, siteSettings] = await Promise.all([
+    api('/api/super/providers'),
+    api('/api/super/site-settings').catch(() => null),
+  ]);
   const providers = data.providers || [];
   const email = providers.filter((provider) => provider.channel === 'email');
   const sms = providers.filter((provider) => provider.channel === 'sms');
   const activeEmail = email.find((provider) => provider.active);
   const activeSms = sms.find((provider) => provider.active);
+  const firebaseMeta = (siteSettings && siteSettings.meta && siteSettings.meta.firebase) || {};
+  const firebaseWeb =
+    (siteSettings && siteSettings.defaults && siteSettings.defaults.firebase && siteSettings.defaults.firebase.webConfig) ||
+    {};
 
   root.innerHTML = `${pageHeader('providers')}
     <div class="grid grid-4 mb-16">
@@ -6660,7 +6786,27 @@ async function renderProviders() {
     <p class="field-label mb-8">Email providers</p>
     <div class="grid grid-2 mb-16">${email.map(providerCard).join('')}</div>
     <p class="field-label mb-8">SMS providers</p>
-    <div class="grid grid-2">${sms.map(providerCard).join('')}</div>`;
+    <div class="grid grid-2 mb-16">${sms.map(providerCard).join('')}</div>
+    <div class="card card-pad stack-8">
+      <div class="flex flex-wrap" style="justify-content:space-between;gap:8px;align-items:flex-start">
+        <div><h3 style="margin:0">🔥 Firebase phone sign-in details</h3>
+          <p class="small muted" style="margin:4px 0 0">Firebase is an SMS / OTP provider, not an email provider. Its web config is shared by every site that follows the global default; a site can still override it from <a href="#site-settings">Sign-in &amp; demo</a>.</p></div>
+        <span class="badge ${firebaseMeta.configured ? 'green' : 'gold'}">${
+          firebaseMeta.configured ? `Service account: ${escapeHtml(firebaseMeta.projectId || 'ready')}` : 'Service account missing'
+        }</span>
+      </div>
+      <div class="flex flex-wrap small muted" style="gap:16px">
+        <span>Project: <strong>${escapeHtml(firebaseWeb.projectId || 'not set')}</strong></span>
+        <span>Auth domain: <strong>${escapeHtml(firebaseWeb.authDomain || 'not set')}</strong></span>
+        <span>App ID: <strong>${escapeHtml(firebaseWeb.appId ? 'saved' : 'not set')}</strong></span>
+      </div>
+      <div class="flex flex-wrap" style="gap:8px">
+        <a class="btn btn-sm btn-primary" href="#site-settings">Configure Firebase web config</a>
+        <button class="btn btn-sm btn-soft" type="button" id="providers-firebase-test">Test service account</button>
+        <span class="small muted" id="providers-firebase-result" role="status"></span>
+      </div>
+      <div class="alert blue">The private service account stays in the <span class="mono">FIREBASE_SERVICE_ACCOUNT</span> environment variable. The dashboard can test it, but cannot install it.</div>
+    </div>`;
 
   root.querySelectorAll('[data-provider-edit]').forEach((button) => {
     const provider = providers.find((row) => row.id === button.dataset.providerEdit);
@@ -6691,6 +6837,21 @@ async function renderProviders() {
         await refreshCurrent();
       })
     );
+  });
+  document.getElementById('providers-firebase-test')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    const result = document.getElementById('providers-firebase-result');
+    if (button) button.disabled = true;
+    try {
+      const data = await api('/api/super/firebase-test', { method: 'POST', body: JSON.stringify({}) });
+      if (result) result.textContent = `✅ ${data.projectId} · ${data.clientEmail}`;
+      toast(`Firebase connected (${data.projectId}).`, 'success');
+    } catch (error) {
+      if (result) result.textContent = `⚠️ ${error.message || 'Firebase is not reachable.'}`;
+      reportError(error);
+    } finally {
+      if (button) button.disabled = false;
+    }
   });
 }
 
@@ -8993,6 +9154,264 @@ async function renderAdminPanels(params) {
   });
 }
 
+/* --------------------------- banners & notices -------------------------- */
+
+const ANNOUNCEMENT_KINDS = [
+  { id: 'banner', label: 'Header banner' },
+  { id: 'ticker', label: 'Scrolling header text' },
+  { id: 'popup', label: 'Pop-up' },
+  { id: 'notification', label: 'Notification' },
+];
+const ANNOUNCEMENT_STYLES = [
+  { id: 'info', label: 'Dark / neutral' },
+  { id: 'success', label: 'Green' },
+  { id: 'warning', label: 'Amber' },
+  { id: 'promo', label: 'Pink / purple promo' },
+];
+
+function announcementKindLabel(kind) {
+  return (ANNOUNCEMENT_KINDS.find((row) => row.id === kind) || {}).label || kind || 'Banner';
+}
+
+function announcementDateTime(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (number) => String(number).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
+    date.getHours()
+  )}:${pad(date.getMinutes())}`;
+}
+
+function announcementSchedule(item) {
+  if (!item.startsAt && !item.endsAt) return 'Always on while enabled';
+  return `${item.startsAt ? dateTimeLabel(item.startsAt) : 'now'} → ${
+    item.endsAt ? dateTimeLabel(item.endsAt) : 'no end'
+  }`;
+}
+
+async function renderAnnouncements() {
+  const data = await api('/api/super/announcements');
+  const items = data.items || [];
+  const tenants = data.tenants || [];
+  const tenantNames = Object.fromEntries(tenants.map((row) => [row.slug, row.name]));
+  const active = items.filter((item) => item.enabled !== false).length;
+  const siteTargeted = items.filter((item) => item.scope === 'site').length;
+  const rows = items
+    .map(
+      (item) => `<article class="card card-pad stack-8">
+        <div class="flex flex-wrap" style="gap:6px;align-items:center;justify-content:space-between">
+          <div class="flex flex-wrap" style="gap:6px;align-items:center">
+            <h3 style="margin:0">${escapeHtml(item.title || announcementKindLabel(item.kind))}</h3>
+            <span class="badge blue">${escapeHtml(announcementKindLabel(item.kind))}</span>
+            <span class="badge ${item.scope === 'site' ? 'violet' : 'dark'}">${escapeHtml(
+              item.scope === 'site' ? tenantNames[item.tenant] || item.tenant : 'Global'
+            )}</span>
+            <span class="badge ${item.enabled ? 'green' : 'dark'}">${item.enabled ? 'Enabled' : 'Paused'}</span>
+          </div>
+          <span class="small muted">${escapeHtml(announcementSchedule(item))}</span>
+        </div>
+        <p class="small" style="margin:0">${escapeHtml((item.message || '').slice(0, 240) || '—')}</p>
+        <div class="flex flex-wrap small muted" style="gap:12px">
+          <span>Order ${number(item.order)}</span>
+          <span>${item.dismissible ? 'Dismissible' : 'Sticky'}</span>
+          ${item.ctaLabel ? `<span>CTA: ${escapeHtml(item.ctaLabel)}</span>` : ''}
+        </div>
+        <div class="flex flex-wrap" style="gap:6px">
+          <button class="btn btn-sm btn-primary" type="button" data-announcement-edit="${escapeHtml(item.id)}">Edit</button>
+          <button class="btn btn-sm btn-ghost" type="button" data-announcement-toggle="${escapeHtml(
+            item.id
+          )}" data-enabled="${item.enabled ? 'false' : 'true'}">${item.enabled ? 'Pause' : 'Enable'}</button>
+          <button class="btn btn-sm btn-danger" type="button" data-announcement-delete="${escapeHtml(item.id)}">Delete</button>
+        </div>
+      </article>`
+    )
+    .join('');
+
+  root.innerHTML = `${pageHeader(
+    'announcements',
+    '<button class="btn btn-primary" type="button" id="announcement-add">+ New notice</button>'
+  )}
+    <div class="grid grid-3 mb-16">
+      <div class="card kpi blue"><div class="kpi-label">Published notices</div><div class="kpi-value">${number(
+        active
+      )}</div><div class="kpi-sub">of ${number(items.length)} total</div><span class="kpi-icon">📣</span></div>
+      <div class="card kpi violet"><div class="kpi-label">Site-specific</div><div class="kpi-value">${number(
+        siteTargeted
+      )}</div><div class="kpi-sub">The rest are global</div><span class="kpi-icon">🏠</span></div>
+      <div class="card kpi teal"><div class="kpi-label">Last change</div><div class="kpi-value" style="font-size:1.15rem">${escapeHtml(
+        timeAgo(data.updatedAt)
+      )}</div><div class="kpi-sub">${escapeHtml(data.updatedBy || 'Seed / never')}</div><span class="kpi-icon">🕒</span></div>
+    </div>
+    <div class="alert blue mb-16">A <strong>global</strong> notice appears on the landing page and every birthday site. A <strong>site</strong> notice appears only on that site, alongside the global notices. Banners and tickers sit above the header; pop-ups and notifications float above the page.</div>
+    <div class="grid grid-2">${rows || emptyState('No notices yet', 'Create a header banner, ticker, pop-up or notification.', '📣')}</div>`;
+
+  document.getElementById('announcement-add')?.addEventListener('click', () =>
+    openAnnouncementEditor(null, tenants, true)
+  );
+  root.querySelectorAll('[data-announcement-edit]').forEach((button) => {
+    const item = items.find((row) => row.id === button.dataset.announcementEdit);
+    button.addEventListener('click', () => item && openAnnouncementEditor(item, tenants, false));
+  });
+  root.querySelectorAll('[data-announcement-toggle]').forEach((button) => {
+    button.addEventListener('click', () =>
+      runAction(button, async () => {
+        await api(`/api/super/announcements/${encodeURIComponent(button.dataset.announcementToggle)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ enabled: button.dataset.enabled === 'true' }),
+        });
+        toast('Notice updated.', 'success');
+        await refreshCurrent();
+      })
+    );
+  });
+  root.querySelectorAll('[data-announcement-delete]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const item = items.find((row) => row.id === button.dataset.announcementDelete);
+      const confirmed = await askConfirm({
+        title: 'Delete this notice?',
+        message: `“${item ? item.title || announcementKindLabel(item.kind) : 'This notice'}” will disappear from every page immediately.`,
+        confirmLabel: 'Delete notice',
+        danger: true,
+      });
+      if (!confirmed) return;
+      runAction(button, async () => {
+        await api(`/api/super/announcements/${encodeURIComponent(button.dataset.announcementDelete)}`, {
+          method: 'DELETE',
+        });
+        toast('Notice deleted.', 'success');
+        await refreshCurrent();
+      });
+    });
+  });
+}
+
+function openAnnouncementEditor(item, tenants, isNew) {
+  const value = item || {
+    kind: 'banner',
+    scope: 'global',
+    tenant: '',
+    style: 'info',
+    order: 100,
+    enabled: true,
+    dismissible: true,
+  };
+  const kindOptions = ANNOUNCEMENT_KINDS.map(
+    (row) => `<option value="${row.id}" ${value.kind === row.id ? 'selected' : ''}>${escapeHtml(row.label)}</option>`
+  ).join('');
+  const styleOptions = ANNOUNCEMENT_STYLES.map(
+    (row) => `<option value="${row.id}" ${value.style === row.id ? 'selected' : ''}>${escapeHtml(row.label)}</option>`
+  ).join('');
+  const tenantOptions = tenants
+    .map(
+      (tenant) =>
+        `<option value="${escapeHtml(tenant.slug)}" ${value.tenant === tenant.slug ? 'selected' : ''}>${escapeHtml(
+          tenant.name
+        )} (${escapeHtml(tenant.slug)})</option>`
+    )
+    .join('');
+  const wrap = openModal({
+    title: isNew ? 'Create a notice' : 'Edit notice',
+    subtitle: 'Publish a global message, or target a single birthday site.',
+    wide: true,
+    body: `<form id="announcement-form" class="stack-12">
+      <div class="grid grid-3">
+        <div class="field"><label for="announcement-kind">Type</label>
+          <select class="select" id="announcement-kind" name="kind">${kindOptions}</select></div>
+        <div class="field"><label for="announcement-scope">Audience</label>
+          <select class="select" id="announcement-scope" name="scope">
+            <option value="global" ${value.scope !== 'site' ? 'selected' : ''}>Every site (global)</option>
+            <option value="site" ${value.scope === 'site' ? 'selected' : ''}>One site</option>
+          </select></div>
+        <div class="field" id="announcement-site-field" ${value.scope === 'site' ? '' : 'hidden'}><label for="announcement-site">Site</label>
+          <select class="select" id="announcement-site" name="tenant">
+            <option value="">Choose a site…</option>${tenantOptions}
+          </select></div>
+      </div>
+      <div class="inline-fields">
+        <div class="field"><label for="announcement-title">Title</label>
+          <input class="input" id="announcement-title" name="title" maxlength="120" value="${escapeHtml(
+            value.title || ''
+          )}" placeholder="Diwali offer / Venue update" /></div>
+        <div class="field"><label for="announcement-style">Colour</label>
+          <select class="select" id="announcement-style" name="style">${styleOptions}</select></div>
+        <div class="field"><label for="announcement-order">Order</label>
+          <input class="input" id="announcement-order" name="order" type="number" min="0" max="999" value="${number(
+            value.order
+          )}" /></div>
+      </div>
+      <div class="field"><label for="announcement-message">Message</label>
+        <textarea class="textarea" id="announcement-message" name="message" rows="3" maxlength="1000" placeholder="Tell visitors what they need to know.">${escapeHtml(
+          value.message || ''
+        )}</textarea></div>
+      <div class="inline-fields">
+        <div class="field"><label for="announcement-cta-label">Button label</label>
+          <input class="input" id="announcement-cta-label" name="ctaLabel" maxlength="40" value="${escapeHtml(
+            value.ctaLabel || ''
+          )}" placeholder="Book now" /></div>
+        <div class="field"><label for="announcement-cta-href">Button link</label>
+          <input class="input" id="announcement-cta-href" name="ctaHref" maxlength="500" value="${escapeHtml(
+            value.ctaHref || ''
+          )}" placeholder="https://… or /start" /></div>
+      </div>
+      <div class="inline-fields">
+        <div class="field"><label for="announcement-starts">Starts</label>
+          <input class="input" id="announcement-starts" name="startsAt" type="datetime-local" value="${announcementDateTime(
+            value.startsAt
+          )}" /></div>
+        <div class="field"><label for="announcement-ends">Ends</label>
+          <input class="input" id="announcement-ends" name="endsAt" type="datetime-local" value="${announcementDateTime(
+            value.endsAt
+          )}" /></div>
+      </div>
+      <label class="check"><input type="checkbox" name="enabled" ${
+        value.enabled !== false ? 'checked' : ''
+      } /> Enabled</label>
+      <label class="check"><input type="checkbox" name="dismissible" ${
+        value.dismissible !== false ? 'checked' : ''
+      } /> Visitors can dismiss it (recommended)</label>
+      <div class="alert blue">Dates are optional. A notice without dates stays live whenever it is enabled. Banners and tickers appear above the header; pop-ups and notifications float above the page.</div>
+    </form>`,
+    footer: `<button class="btn btn-ghost" type="button" data-close>Cancel</button>
+      <button class="btn btn-primary" type="button" id="announcement-save">${isNew ? 'Publish notice' : 'Save notice'}</button>`,
+  });
+  const form = wrap.querySelector('#announcement-form');
+  const scope = wrap.querySelector('#announcement-scope');
+  const siteField = wrap.querySelector('#announcement-site-field');
+  scope?.addEventListener('change', () => {
+    if (siteField) siteField.hidden = scope.value !== 'site';
+  });
+  wrap.querySelector('#announcement-save')?.addEventListener('click', () => {
+    runAction(wrap.querySelector('#announcement-save'), async () => {
+      const body = {
+        kind: fieldValue(form, 'kind'),
+        scope: fieldValue(form, 'scope'),
+        tenant: fieldValue(form, 'scope') === 'site' ? fieldValue(form, 'tenant') : '',
+        title: fieldValue(form, 'title'),
+        message: fieldValue(form, 'message'),
+        style: fieldValue(form, 'style'),
+        order: fieldNumber(form, 'order', 100),
+        ctaLabel: fieldValue(form, 'ctaLabel'),
+        ctaHref: fieldValue(form, 'ctaHref'),
+        startsAt: fieldValue(form, 'startsAt'),
+        endsAt: fieldValue(form, 'endsAt'),
+        enabled: fieldChecked(form, 'enabled'),
+        dismissible: fieldChecked(form, 'dismissible'),
+      };
+      if (body.scope === 'site' && !body.tenant) throw new Error('Choose the site for this notice.');
+      const result = isNew
+        ? await api('/api/super/announcements', { method: 'POST', body: JSON.stringify(body) })
+        : await api(`/api/super/announcements/${encodeURIComponent(item.id)}`, {
+            method: 'PUT',
+            body: JSON.stringify(body),
+          });
+      closeOverlay();
+      toast(result.item ? 'Notice saved.' : 'Notice published.', 'success');
+      await refreshCurrent();
+    });
+  });
+}
+
 /* ----------------------------- sign-in & demo --------------------------- */
 
 async function renderSiteSettings(params) {
@@ -9006,10 +9425,76 @@ async function renderSiteSettings(params) {
   const provider = (settings.sms && settings.sms.provider) || 'fast2sms';
   const mode = (settings.sms && settings.sms.mode) || 'fast2sms';
   const site = data.site || '';
+  const override = data.override || null;
+  const source = data.source || 'global';
+  const globalDefaults = data.defaults || {};
+  const globalWeb = (globalDefaults.firebase && globalDefaults.firebase.webConfig) || {};
+  const globalProvider = (globalDefaults.sms && globalDefaults.sms.provider) || 'fast2sms';
+  const sourceLabel = {
+    global: 'Following global defaults',
+    site: 'Site override',
+    'legacy-site': 'Older site-specific values',
+  }[source] || source;
   const sessionInfo = site
     ? await api(`/api/super/session-policy?site=${encodeURIComponent(site)}`).catch(() => null)
     : null;
   const sessionRule = sessionInfo && sessionInfo.effective ? sessionInfo.effective : null;
+
+  const globalForm = `<div class="card card-pad stack-12 mb-16">
+    <div class="flex flex-wrap" style="justify-content:space-between;align-items:flex-start;gap:10px">
+      <div>
+        <h3 style="margin:0">Global default</h3>
+        <p class="small muted" style="margin:4px 0 0">Applies to every site without an explicit override, and to every new site created from now on.</p>
+      </div>
+      <span class="badge blue">${escapeHtml(globalProvider === 'firebase' ? 'Firebase SMS' : 'Fast2SMS')}</span>
+    </div>
+    <div class="grid grid-2">
+      <div class="card card-pad">
+        <h4 style="margin:0 0 6px">Demo mode</h4>
+        <p class="small muted">Opens any site with <span class="mono">?demo=1</span> and a fake guest.</p>
+        <label class="check"><input id="global-demo-toggle" type="checkbox" ${
+          globalDefaults.demoEnabled === false ? '' : 'checked'
+        } /> <span>Allow the demo invitation by default</span></label>
+      </div>
+      <div class="card card-pad">
+        <h4 style="margin:0 0 6px">Sign-in SMS</h4>
+        <label class="field"><span>SMS provider</span>
+          <select class="select" id="global-sms-provider">
+            <option value="fast2sms" ${globalProvider === 'fast2sms' ? 'selected' : ''}>Fast2SMS (server side)</option>
+            <option value="firebase" ${globalProvider === 'firebase' ? 'selected' : ''}>Firebase phone sign-in</option>
+          </select>
+        </label>
+        <p class="small muted">Fast2SMS key: <span class="mono">${meta.fast2sms ? 'configured' : 'missing in .env'}</span> · Dev OTP: <span class="mono">${
+          meta.devOtp ? 'active' : 'off'
+        }</span></p>
+      </div>
+    </div>
+    <div class="card card-pad">
+      <div class="flex flex-wrap" style="justify-content:space-between;gap:8px;align-items:flex-start">
+        <div><h4 style="margin:0 0 6px">Firebase web config</h4>
+          <p class="small muted" style="margin:0">The web config is public. The private service account is read from <span class="mono">FIREBASE_SERVICE_ACCOUNT</span> only.</p></div>
+        <span class="badge ${(meta.firebase && meta.firebase.configured) ? 'green' : 'gold'}">${
+          meta.firebase && meta.firebase.configured
+            ? `Service account: ${escapeHtml(meta.firebase.projectId || 'ready')}`
+            : 'Service account missing'
+        }</span>
+      </div>
+      <div class="grid grid-2 mt-12">
+        <div class="field"><label for="global-fb-api-key">API key</label><input class="input" id="global-fb-api-key" type="text" maxlength="300" autocomplete="off" placeholder="AIza…" value="${escapeHtml(globalWeb.apiKey || '')}" /></div>
+        <div class="field"><label for="global-fb-auth-domain">Auth domain</label><input class="input" id="global-fb-auth-domain" type="text" maxlength="300" placeholder="my-party.firebaseapp.com" value="${escapeHtml(globalWeb.authDomain || '')}" /></div>
+        <div class="field"><label for="global-fb-project-id">Project ID</label><input class="input" id="global-fb-project-id" type="text" maxlength="300" placeholder="my-party" value="${escapeHtml(globalWeb.projectId || '')}" /></div>
+        <div class="field"><label for="global-fb-storage-bucket">Storage bucket</label><input class="input" id="global-fb-storage-bucket" type="text" maxlength="300" placeholder="my-party.appspot.com" value="${escapeHtml(globalWeb.storageBucket || '')}" /></div>
+        <div class="field"><label for="global-fb-sender-id">Messaging sender ID</label><input class="input" id="global-fb-sender-id" type="text" maxlength="300" placeholder="123456789012" value="${escapeHtml(globalWeb.messagingSenderId || '')}" /></div>
+        <div class="field"><label for="global-fb-app-id">App ID</label><input class="input" id="global-fb-app-id" type="text" maxlength="300" placeholder="1:1234:web:abcd" value="${escapeHtml(globalWeb.appId || '')}" /></div>
+      </div>
+    </div>
+    <div class="flex flex-wrap" style="gap:8px;align-items:center">
+      <button class="btn btn-primary btn-sm" type="button" id="global-save">Save global defaults</button>
+      <button class="btn btn-sm btn-soft" type="button" id="global-firebase-test">Test Firebase</button>
+      <span class="small muted" id="global-firebase-test-result" role="status"></span>
+    </div>
+    <div class="alert blue">Saving applies these values to every site that has no explicit override. Sites with an override keep their own values.</div>
+  </div>`;
 
   const picker = `<div class="card card-pad stack-8 mb-16">
       <div class="field"><label for="settings-site">Site</label>
@@ -9020,17 +9505,77 @@ async function renderSiteSettings(params) {
       <p class="small muted" style="margin:0">Demo mode opens the invitation with <span class="mono">?demo=1</span> and a fake guest. Sign-in codes can come from Fast2SMS (server side) or Firebase phone sign-in.</p>
     </div>`;
 
+  const collectFirebase = (prefix) => ({
+    apiKey: document.getElementById(`${prefix}-api-key`)?.value.trim() || '',
+    authDomain: document.getElementById(`${prefix}-auth-domain`)?.value.trim() || '',
+    projectId: document.getElementById(`${prefix}-project-id`)?.value.trim() || '',
+    storageBucket: document.getElementById(`${prefix}-storage-bucket`)?.value.trim() || '',
+    messagingSenderId: document.getElementById(`${prefix}-sender-id`)?.value.trim() || '',
+    appId: document.getElementById(`${prefix}-app-id`)?.value.trim() || '',
+  });
+
+  const bindGlobalSettings = () => {
+    document.getElementById('global-save')?.addEventListener('click', async () => {
+      try {
+        const result = await api('/api/super/site-settings/defaults', {
+          method: 'PUT',
+          body: JSON.stringify({
+            settings: {
+              demoEnabled: Boolean(document.getElementById('global-demo-toggle')?.checked),
+              sms: { provider: document.getElementById('global-sms-provider')?.value || 'fast2sms' },
+              firebase: { webConfig: collectFirebase('global-fb') },
+            },
+          }),
+        });
+        toast(result.message || 'Global defaults saved.', 'success', 6500);
+        await refreshCurrent();
+      } catch (error) {
+        reportError(error);
+      }
+    });
+    document.getElementById('global-firebase-test')?.addEventListener('click', async (event) => {
+      const button = event.currentTarget;
+      const result = document.getElementById('global-firebase-test-result');
+      if (button) button.disabled = true;
+      try {
+        const data = await api('/api/super/firebase-test', { method: 'POST', body: JSON.stringify({}) });
+        if (result) result.textContent = `✅ Connected to ${data.projectId} as ${data.clientEmail}`;
+        toast(`Firebase looks good (project ${data.projectId}).`, 'success');
+      } catch (error) {
+        if (result) result.textContent = `⚠️ ${error.message || 'Could not reach Firebase.'}`;
+        reportError(error);
+      } finally {
+        if (button) button.disabled = false;
+      }
+    });
+  };
+
   if (!site) {
-    root.innerHTML = `${pageHeader('site-settings')}${picker}
-      <div class="card card-pad"><p class="small muted" style="margin:0">Pick a site to review its demo mode, SMS provider and Firebase web config.</p></div>`;
+    root.innerHTML = `${pageHeader('site-settings')}${globalForm}${picker}
+      <div class="card card-pad"><p class="small muted" style="margin:0">Pick a site to review its effective demo mode, SMS provider and Firebase web config, or set an override.</p></div>`;
     document
       .getElementById('settings-site')
       ?.addEventListener('change', (event) => setQueryParam('site', event.currentTarget.value));
+    bindGlobalSettings();
     return;
   }
 
-  root.innerHTML = `${pageHeader('site-settings', `<span class="small muted mono">/${escapeHtml(site)}</span>`)}
+  const overrideNote = `<div class="alert ${override ? 'gold' : source === 'legacy-site' ? 'gold' : 'blue'}">
+    <strong>${escapeHtml(sourceLabel)}.</strong>
+    ${
+      override
+        ? 'This site keeps its own values even when the global default changes.'
+        : source === 'legacy-site'
+          ? 'This site still has older per-site values. Save an override to keep them, or use the global default.'
+          : 'Changes to the global default will flow to this site.'
+    }
+    ${override ? '<button class="btn btn-sm btn-ghost" type="button" id="site-inherit" style="margin-left:8px">Use global default</button>' : ''}
+  </div>`;
+
+  root.innerHTML = `${pageHeader('site-settings', `<span class="small muted mono">/${escapeHtml(site)} · ${escapeHtml(sourceLabel)}</span>`)}
     ${picker}
+    ${globalForm}
+    ${overrideNote}
     <div class="grid grid-3 mb-16">
       <div class="card kpi ${settings.demoEnabled === false ? 'gold' : 'teal'}"><div class="kpi-label">Demo mode</div><div class="kpi-value" style="font-size:1.15rem">${settings.demoEnabled === false ? 'Off' : 'On'}</div><div class="kpi-sub">${settings.demoEnabled === false ? '?demo=1 is refused' : '?demo=1 opens the invitation'}</div><span class="kpi-icon">🎭</span></div>
       <div class="card kpi pink"><div class="kpi-label">SMS / OTP</div><div class="kpi-value" style="font-size:1.15rem">${escapeHtml(provider === 'firebase' ? 'Firebase' : 'Fast2SMS')}</div><div class="kpi-sub">Active now: ${escapeHtml(mode)}</div><span class="kpi-icon">📱</span></div>
@@ -9093,6 +9638,23 @@ async function renderSiteSettings(params) {
   document
     .getElementById('settings-site')
     ?.addEventListener('change', (event) => setQueryParam('site', event.currentTarget.value));
+  bindGlobalSettings();
+
+  document.getElementById('site-inherit')?.addEventListener('click', async (event) => {
+    const confirmed = await askConfirm({
+      title: 'Use the global default for this site?',
+      message: 'This removes the site override and copies the current global demo, SMS and Firebase settings here.',
+      confirmLabel: 'Use global default',
+    });
+    if (!confirmed) return;
+    runAction(event.currentTarget, async () => {
+      const result = await api(`/api/super/site-settings/overrides/${encodeURIComponent(site)}`, {
+        method: 'DELETE',
+      });
+      toast(result.message || 'Global default applied.', 'success');
+      await refreshCurrent();
+    });
+  });
 
   const saveSettings = async (payload, message) => {
     try {
@@ -10154,6 +10716,7 @@ Object.assign(renderers, {
   gateways: renderGateways,
   providers: renderProviders,
   content: renderContent,
+  announcements: renderAnnouncements,
   'ai-themes': renderAiThemes,
   features: renderFlags,
   'admin-panels': renderAdminPanels,

@@ -30,6 +30,7 @@ const registerSuperRoutes = require('./lib/super/routes');
 const { registerSuperUserRoutes } = require('./lib/super/users');
 const registerCommercialRoutes = require('./lib/super/commercial');
 const { registerPhase4Routes, readContentDoc, findContentKey, readGatewayDoc } = require('./lib/super/phase4');
+const { registerAnnouncementRoutes } = require('./lib/super/announcements');
 const { registerAiThemeRoutes } = require('./lib/ai-theme-routes');
 const { registerAiElementRoutes } = require('./lib/ai-element-routes');
 const { registerDomainRoutes } = require('./lib/domain-routes');
@@ -909,6 +910,7 @@ function isPlatformApiPath(pathname) {
     pathname === '/api/super' ||
     // Phase 4 public surfaces: editable content, feature switches, contact form.
     pathname === '/api/content' ||
+    pathname === '/api/announcements' ||
     pathname === '/api/flags' ||
     pathname === '/api/support/tickets'
   );
@@ -1872,16 +1874,24 @@ function limitByIp(ip, max, windowMs, scope = 'default') {
 
 /**
  * Limits come from `config/platform.security` (cached 5 minutes, see
- * lib/platform.js). The tenant is part of the scope, so one party's traffic
- * can never use up another party's allowance.
+ * lib/platform.js), with an optional per-site override in
+ * `config/platform.securityOverrides`. The tenant is part of the scope, so one
+ * party's traffic can never use up another party's allowance.
  */
 function rateLimitFromPlatform(limitKey, scope, windowMs = 60 * 60 * 1000) {
   return asyncHandler(async (req, res, next) => {
     let max = 30;
     if (platform) {
       try {
-        const security = await platform.security();
-        const configured = Number(security && security[limitKey]);
+        const config = await platform.get();
+        const tenant = tenancy.currentTenant();
+        const slug = cleanSlug((tenant && (tenant.slug || tenant.id)) || tenancy.currentTenantId());
+        const override = slug && config && config.securityOverrides && config.securityOverrides[slug];
+        const configured = Number(
+          override && override[limitKey] !== undefined
+            ? override[limitKey]
+            : config && config.security && config.security[limitKey]
+        );
         if (Number.isFinite(configured)) max = clamp(Math.trunc(configured), 1, 100000);
       } catch {
         /* platform config unavailable - the hard-coded ceiling protects the app */
@@ -11220,6 +11230,8 @@ app.get(
 app.get(['/privacy', '/privacy.html'], serveContentPage);
 app.get(['/terms', '/terms.html'], serveContentPage);
 app.get(['/contact', '/contact.html'], serveContentPage);
+// The footer's "Support ticket" link lands directly on the existing ticket form.
+app.get('/support', (req, res) => res.redirect(302, '/contact#contact-form'));
 // New policies and any page created in Super Admin -> Content. The page slug is
 // read from the URL by site-content.js, so one template serves every policy.
 app.get(['/vendor-policy', '/shipping-policy'], serveContentPage);
@@ -11549,10 +11561,107 @@ app.delete(
 /* --------------------- Super Admin: sign-in & demo per site ---------------- */
 /*
  * Demo mode, the SMS provider and the Firebase web config are platform settings
- * that used to sit in the parent's Party HQ. They are stored per site (the
- * tenant store namespaces `config/settings`), so support edits one site at a
- * time from here - and parents can no longer switch sign-in behaviour themselves.
+ * that used to sit in the parent's Party HQ. `config/siteSettings` holds the
+ * global default and any per-site overrides; the resolved values are copied
+ * into each tenant's own `settings/app`, so all existing sign-in paths keep
+ * reading the same document. Parents still cannot switch any of it themselves.
  */
+
+const SITE_SETTINGS_DOC = 'siteSettings';
+
+function normalizeSiteSettingsValues(raw, fallback = DEFAULT_SETTINGS) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const base = fallback && typeof fallback === 'object' ? fallback : DEFAULT_SETTINGS;
+  const baseSms = base.sms && typeof base.sms === 'object' ? base.sms : DEFAULT_SETTINGS.sms;
+  const baseFirebase = base.firebase && typeof base.firebase === 'object' ? base.firebase : DEFAULT_SETTINGS.firebase;
+  const baseWeb =
+    baseFirebase.webConfig && typeof baseFirebase.webConfig === 'object'
+      ? baseFirebase.webConfig
+      : DEFAULT_SETTINGS.firebase.webConfig;
+  const sourceSms = source.sms && typeof source.sms === 'object' ? source.sms : {};
+  const sourceFirebase = source.firebase && typeof source.firebase === 'object' ? source.firebase : {};
+  const sourceWeb =
+    sourceFirebase.webConfig && typeof sourceFirebase.webConfig === 'object'
+      ? sourceFirebase.webConfig
+      : {};
+  const provider = String(
+    sourceSms.provider !== undefined ? sourceSms.provider : baseSms.provider || DEFAULT_SETTINGS.sms.provider
+  )
+    .trim()
+    .toLowerCase();
+  const webConfig = {};
+  FIREBASE_WEB_KEYS.forEach((key) => {
+    const value = sourceWeb[key] !== undefined ? sourceWeb[key] : baseWeb[key];
+    webConfig[key] = typeof value === 'string' ? value.trim().slice(0, 300) : '';
+  });
+  return {
+    demoEnabled: source.demoEnabled === undefined ? Boolean(base.demoEnabled) : Boolean(source.demoEnabled),
+    sms: { provider: SMS_PROVIDERS.includes(provider) ? provider : DEFAULT_SETTINGS.sms.provider },
+    firebase: { webConfig },
+  };
+}
+
+/** Only the fields a site explicitly overrides; inherited fields stay absent. */
+function normalizeSiteSettingsOverride(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const out = {};
+  if (hasOwn(source, 'demoEnabled')) out.demoEnabled = Boolean(source.demoEnabled);
+  if (source.sms && typeof source.sms === 'object' && hasOwn(source.sms, 'provider')) {
+    const provider = String(source.sms.provider || '').trim().toLowerCase();
+    if (!SMS_PROVIDERS.includes(provider)) {
+      throw new HttpError(400, `SMS provider must be one of ${SMS_PROVIDERS.join(' or ')}.`);
+    }
+    out.sms = { provider };
+  }
+  if (
+    source.firebase &&
+    typeof source.firebase === 'object' &&
+    source.firebase.webConfig &&
+    typeof source.firebase.webConfig === 'object'
+  ) {
+    const webConfig = {};
+    FIREBASE_WEB_KEYS.forEach((key) => {
+      if (hasOwn(source.firebase.webConfig, key)) {
+        webConfig[key] = shortText(source.firebase.webConfig[key], 300).trim();
+      }
+    });
+    if (Object.keys(webConfig).length) out.firebase = { webConfig };
+  }
+  return out;
+}
+
+function normalizeSiteSettingsDoc(raw) {
+  const doc = raw && typeof raw === 'object' ? raw : {};
+  const defaults = normalizeSiteSettingsValues(doc.defaults || doc.global || {});
+  const overrides = {};
+  const rawOverrides = doc.overrides && typeof doc.overrides === 'object' ? doc.overrides : {};
+  for (const [slug, value] of Object.entries(rawOverrides)) {
+    const id = cleanSlug(slug);
+    if (!id || !value || typeof value !== 'object') continue;
+    try {
+      const row = normalizeSiteSettingsOverride(value);
+      if (Object.keys(row).length) overrides[id] = row;
+    } catch {
+      /* A corrupt legacy row must not hide the rest of the settings. */
+    }
+  }
+  return {
+    defaults,
+    overrides,
+    updatedAt: doc.updatedAt || null,
+    updatedBy: shortText(doc.updatedBy, 160),
+  };
+}
+
+async function readSiteSettingsDoc() {
+  if (!baseStore) return normalizeSiteSettingsDoc(null);
+  try {
+    return normalizeSiteSettingsDoc(await baseStore.get(C.config, SITE_SETTINGS_DOC));
+  } catch (err) {
+    console.warn(`[siteSettings] could not read the global defaults (${err.message})`);
+    return normalizeSiteSettingsDoc(null);
+  }
+}
 
 async function siteTenantOrThrow(slug) {
   const id = cleanSlug(slug);
@@ -11576,32 +11685,167 @@ async function writeSiteSettings(tenant, body) {
   });
 }
 
+/** Copies one resolved options bundle into a tenant's own settings document. */
+async function applySiteSettingsToTenant(tenant, values) {
+  return tenancy.withTenant(tenant, async () => {
+    const stored = await store.get(C.settings, 'app');
+    const current = stored && typeof stored === 'object' ? stored : {};
+    const stamp = nowIso();
+    const next = {
+      ...current,
+      demoEnabled: values.demoEnabled,
+      sms: {
+        ...(current.sms && typeof current.sms === 'object' ? current.sms : {}),
+        provider: values.sms.provider,
+      },
+      firebase: {
+        ...(current.firebase && typeof current.firebase === 'object' ? current.firebase : {}),
+        webConfig: { ...values.firebase.webConfig },
+        updatedAt: stamp,
+      },
+      updatedAt: stamp,
+    };
+    await store.set(C.settings, 'app', next);
+    return next;
+  });
+}
+
+/** Global defaults with one site's explicit override layered on top. */
+function resolveSiteSettings(defaults, override) {
+  const row = override && typeof override === 'object' ? override : {};
+  const web = {
+    ...defaults.firebase.webConfig,
+    ...((row.firebase && row.firebase.webConfig) || {}),
+  };
+  return {
+    demoEnabled: row.demoEnabled === undefined ? defaults.demoEnabled : Boolean(row.demoEnabled),
+    sms: {
+      provider:
+        (row.sms && row.sms.provider) || defaults.sms.provider || DEFAULT_SETTINGS.sms.provider,
+    },
+    firebase: { webConfig: web },
+  };
+}
+
+/** Where the values actually came from, so the console can explain its badges. */
+function siteSettingsSource(settings, defaults, override) {
+  if (override) return 'site';
+  const web = (settings.firebase && settings.firebase.webConfig) || {};
+  const defaultWeb = (defaults.firebase && defaults.firebase.webConfig) || {};
+  const sameWeb = FIREBASE_WEB_KEYS.every((key) => (web[key] || '') === (defaultWeb[key] || ''));
+  if (
+    settings.demoEnabled === defaults.demoEnabled &&
+    settings.sms.provider === defaults.sms.provider &&
+    sameWeb
+  ) {
+    return 'global';
+  }
+  return 'legacy-site';
+}
+
+function siteSettingsResponseDoc(doc) {
+  return {
+    defaults: doc.defaults,
+    overrides: doc.overrides,
+    updatedAt: doc.updatedAt,
+    updatedBy: doc.updatedBy,
+  };
+}
+
 app.get(
   '/api/super/site-settings',
   asyncHandler(async (req, res) => {
     const tenants = await adminPanelTenants();
+    const doc = await readSiteSettingsDoc();
     const requested = cleanSlug(req.query && req.query.site);
     let site = null;
     let settings = null;
+    let override = null;
+    let source = 'global';
 
     if (requested) {
       const tenant = await siteTenantOrThrow(requested);
       site = tenant.slug;
       settings = safeSettings(await readSiteSettings(tenant));
+      override = doc.overrides[site] || null;
+      source = siteSettingsSource(settings, doc.defaults, override);
     }
 
     const fast2smsKey = String(process.env.FAST2SMS_API_KEY || '').trim();
+    const account = serviceAccountFor();
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       ok: true,
       tenants,
       site,
       settings,
+      override,
+      source,
+      ...siteSettingsResponseDoc(doc),
       meta: {
         store: store.mode,
         devOtp: /^\d{4,8}$/.test(String(process.env.DEV_OTP || '').trim()),
         fast2sms: Boolean(fast2smsKey && fast2smsKey !== 'your_key_here'),
+        firebase: {
+          configured: Boolean(account),
+          projectId: account ? account.project_id : '',
+          clientEmail: account ? account.client_email : '',
+        },
       },
+    });
+  })
+);
+
+app.put(
+  '/api/super/site-settings/defaults',
+  asyncHandler(async (req, res) => {
+    const body =
+      req.body && req.body.settings && typeof req.body.settings === 'object'
+        ? req.body.settings
+        : req.body || {};
+    const current = await readSiteSettingsDoc();
+    const defaults = normalizeSiteSettingsValues({ ...current.defaults, ...body }, current.defaults);
+    const next = normalizeSiteSettingsDoc({
+      ...current,
+      defaults,
+      updatedAt: nowIso(),
+      updatedBy: (req.superAdmin && req.superAdmin.email) || '',
+    });
+    await baseStore.set(C.config, SITE_SETTINGS_DOC, next);
+
+    const tenants = await adminPanelTenants();
+    const applied = [];
+    const keptOverrides = [];
+    const failed = [];
+    for (const row of tenants) {
+      try {
+        const tenant = await siteTenantOrThrow(row.slug);
+        const values = resolveSiteSettings(next.defaults, next.overrides[row.slug] || null);
+        await applySiteSettingsToTenant(tenant, values);
+        applied.push(row.slug);
+        if (next.overrides[row.slug]) keptOverrides.push(row.slug);
+      } catch (err) {
+        failed.push({ site: row.slug, error: err.message });
+      }
+    }
+    await audit.logAudit(
+      req,
+      'site_settings.defaults.update',
+      'config',
+      SITE_SETTINGS_DOC,
+      current.defaults,
+      next.defaults,
+      { applied: applied.length, keptOverrides: keptOverrides.length, failed: failed.length }
+    );
+    res.json({
+      ok: true,
+      ...siteSettingsResponseDoc(next),
+      applied,
+      keptOverrides,
+      failed,
+      message: `Global defaults saved. Applied to ${applied.length} site${
+        applied.length === 1 ? '' : 's'
+      }; ${keptOverrides.length} site override${keptOverrides.length === 1 ? '' : 's'} kept.`,
     });
   })
 );
@@ -11613,8 +11857,67 @@ app.post(
     const body = req.body && req.body.settings && typeof req.body.settings === 'object' ? req.body.settings : {};
     const before = safeSettings(await readSiteSettings(tenant));
     const saved = await writeSiteSettings(tenant, body);
-    await audit.logAudit(req, 'site_settings.update', 'tenant', tenant.slug, before, safeSettings(saved), {});
-    res.json({ ok: true, site: tenant.slug, settings: safeSettings(saved) });
+    const doc = await readSiteSettingsDoc();
+    const patch = normalizeSiteSettingsOverride(body);
+    const overrides = { ...doc.overrides };
+    if (Object.keys(patch).length) {
+      overrides[tenant.slug] = { ...(overrides[tenant.slug] || {}), ...patch };
+    }
+    const next = normalizeSiteSettingsDoc({
+      ...doc,
+      overrides,
+      updatedAt: nowIso(),
+      updatedBy: (req.superAdmin && req.superAdmin.email) || '',
+    });
+    await baseStore.set(C.config, SITE_SETTINGS_DOC, next);
+    await audit.logAudit(req, 'site_settings.update', 'tenant', tenant.slug, before, safeSettings(saved), {
+      override: Boolean(next.overrides[tenant.slug]),
+    });
+    res.json({
+      ok: true,
+      site: tenant.slug,
+      settings: safeSettings(saved),
+      ...siteSettingsResponseDoc(next),
+      override: next.overrides[tenant.slug] || null,
+      source: 'site',
+    });
+  })
+);
+
+app.delete(
+  '/api/super/site-settings/overrides/:tenant',
+  asyncHandler(async (req, res) => {
+    const tenant = await siteTenantOrThrow(req.params.tenant);
+    const doc = await readSiteSettingsDoc();
+    if (!doc.overrides[tenant.slug]) throw new HttpError(404, 'That site has no override.');
+    const overrides = { ...doc.overrides };
+    delete overrides[tenant.slug];
+    const next = normalizeSiteSettingsDoc({
+      ...doc,
+      overrides,
+      updatedAt: nowIso(),
+      updatedBy: (req.superAdmin && req.superAdmin.email) || '',
+    });
+    await baseStore.set(C.config, SITE_SETTINGS_DOC, next);
+    await applySiteSettingsToTenant(tenant, next.defaults);
+    await audit.logAudit(
+      req,
+      'site_settings.override.delete',
+      'tenant',
+      tenant.slug,
+      doc.overrides[tenant.slug],
+      null,
+      {}
+    );
+    res.json({
+      ok: true,
+      site: tenant.slug,
+      settings: safeSettings(await readSiteSettings(tenant)),
+      ...siteSettingsResponseDoc(next),
+      override: null,
+      source: 'global',
+      message: `${tenant.slug} now follows the global sign-in and Firebase settings.`,
+    });
   })
 );
 
@@ -12049,6 +12352,16 @@ registerPhase4Routes({
   runtimeConfig,
   invalidateTenant: invalidateTenantCache,
   paymentProviderFor,
+});
+
+// Global and per-site banners, pop-ups, notifications and the header ticker.
+// `/api/super/announcements` is behind the gate; `/api/announcements` is public.
+registerAnnouncementRoutes({
+  app,
+  baseStore: marketplaceStorage,
+  HttpError,
+  asyncHandler,
+  audit,
 });
 
 // Shipping master controls. Mounted behind the /api/super gate; the same

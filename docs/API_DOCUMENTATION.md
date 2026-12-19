@@ -536,12 +536,18 @@ redacted recursively.
 | `GET/PUT` | `/api/super/commission/vendor` | Reads/saves the platform vendor policy: `mode` (`percentage`, `flat_per_order`, `flat_per_unit`, `subscription`), percentage, flat fees, minimum order value, MOQ, subscription amount/interval and payout hold. |
 | `PUT` | `/api/super/commission/vendor/:id` | Saves/clears one vendor's `commissionPolicy` override (`{reset:true}` returns the vendor to the platform policy). |
 | `POST` | `/api/super/commission/vendor/bulk` | `{vendorIds[],mode,percentage,flatPerOrder,flatPerUnit,minOrderValue,minQty,subscriptionAmount,subscriptionIntervalDays,holdDays}` or `{vendorIds[],reset:true}`. Applies one policy to a selected vendor group. |
-| `GET/PUT` | `/api/super/security/config` | All `config/platform.security` limits; save invalidates the cache immediately. |
+| `GET/PUT` | `/api/super/security/config` | All `config/platform.security` limits; `GET` also returns `securityOverrides`, `defaults` and the site list. Save invalidates the cache immediately. |
+| `PUT` | `/api/super/security/overrides/:tenant` | `{security:{limitKey:number\|null}}` saves one site's overrides; `null` (or `"inherit"`) removes a single limit, and an empty result removes the whole override. Audited as `security.override.update`. |
+| `DELETE` | `/api/super/security/overrides/:tenant` | Removes the site override so the site follows the global limits again. Audited as `security.override.delete`. |
 | `GET` | `/api/super/security/rate-limit-monitor` | Top IPs (last hour), requests/hour (24 h), P95, violations. |
 | `GET` | `/api/super/security/violations?endpoint=` | Last 100 in-memory rate-limit rejections. |
 | `GET` | `/api/super/security/otp-health` | OTP policy, remaining budget, last 20 sends. |
 | `POST` | `/api/super/security/otp/reset` | `{reset:'today'|'all'}`; clears counters/buckets, keeps policy. |
 | `GET` | `/api/super/storage` | Task 15: `{ok, storage:{platformDrive:{enabled,mock,rootFolderId,subject,folderPrefix,clientEmail,reason}}}` — the live config of the Super Admin Drive that receives parent uploads (never echoes the key). |
+
+Per-site limits live in `config/platform.securityOverrides[slug]`. The rate limiter
+resolves that map first and falls back to `config/platform.security`, so a changed
+override applies on the next request without a restart.
 
 Vendor approval, rejection and product moderation reuse the existing
 `/api/super/vendors/*` endpoints from Task 5; they are now behind the same RBAC
@@ -628,6 +634,47 @@ disk.
 | `PUT` | `/api/super/product-storage` | `{provider:'local'\|'gdrive'\|'ftp'\|'remote',enabled,local:{directory},gdrive:{folderId,subject,serviceAccountJson},ftp:{host,port,secure,user,password,remoteDir,publicBaseUrl},remote:{uploadUrl,publicBaseUrl,method,authHeader,authToken}}`. Rejects an enabled provider that is missing its required fields. Audited as `storage.product.update`. |
 | `POST` | `/api/super/product-storage/test` | Safe connection probe for the submitted draft (or the saved document). Local checks writability, Drive reads the folder, FTP signs in, remote performs a `HEAD`. Works while uploads are paused. Audited as `storage.product.test`. |
 
+### Global sign-in, demo and Firebase settings (`config/siteSettings`)
+
+`config/siteSettings` keeps one `defaults` object (demo mode, SMS provider and
+Firebase web config) plus a map of per-site `overrides`. Saving global defaults
+resolves each tenant's effective values and copies them into that tenant's
+`settings/app`, so all existing sign-in and invitation paths keep reading the
+same document. Sites with an override keep their values; new sites inherit the
+global defaults during provisioning.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/api/super/site-settings?site=<slug>` | Returns `tenants`, `defaults`, `overrides` and, when `site` is supplied, the site's effective `settings`, stored `override` and `source` (`global`, `site` or `legacy-site`). `meta.firebase` reports the environment service-account status and project ID. |
+| `PUT` | `/api/super/site-settings/defaults` | `{settings:{demoEnabled,sms:{provider},firebase:{webConfig:{apiKey,authDomain,projectId,storageBucket,messagingSenderId,appId}}}}` (or the settings object directly). Applies the resolved values to every site without an override and reports `applied`, `keptOverrides` and `failed`. Audited as `site_settings.defaults.update`. |
+| `POST` | `/api/super/site-settings` | `{site,settings}` saves one site's values and records an explicit override for the fields supplied. Audited as `site_settings.update`. |
+| `DELETE` | `/api/super/site-settings/overrides/:tenant` | Removes the site override and copies the current global defaults into the site's `settings/app`. Audited as `site_settings.override.delete`. |
+| `POST` | `/api/super/firebase-test` | Tests the service account from `FIREBASE_SERVICE_ACCOUNT`; returns `{ok, projectId, clientEmail}` or `400` when the variable is missing. The dashboard cannot store the private key. |
+
+The Firebase web config fields are public by design; the service account is read
+only from the server environment.
+
+### Payment gateways (`config/gateways`)
+
+`config/gateways` stores each gateway's `enabled` flag, `priority`,
+`environment` (`test` or `live`), write-only credentials and last test result.
+Responses mask credentials and expose `credentialState` booleans.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/api/super/gateways` | All gateway definitions with masked credentials, routing (`auto` or manual), `activeGatewayId` and `environments`. |
+| `PUT` | `/api/super/gateways/routing` | `{mode:'auto'\|'manual',gatewayId?,hours?,reason?}` changes routing; manual mode requires an enabled gateway. |
+| `PUT` | `/api/super/gateways/:id` | `{enabled,priority,environment,credentials}`; blank or bullet-masked secret fields keep the stored value. |
+| `POST` | `/api/super/gateways/:id/test` | Probes the saved credentials and stores `lastTest:{success,message,details,at,by}`. |
+
+The Cashfree probe calls `GET /orders/lm-connection-probe-000001`: HTTP `404` or
+any `2xx` means the credentials authenticated, while `401`/`403` means they were
+rejected. On `401`/`403` the server probes the opposite environment; if that
+succeeds, the message names the test/live mismatch instead of showing a generic
+failure. Failed probes include a short excerpt of Cashfree's reply. When no
+gateway keys are saved, the probe falls back to `CASHFREE_CLIENT_ID` and
+`CASHFREE_CLIENT_SECRET`, matching checkout.
+
 ### Email & SMS providers (`lib/super/phase4.js`, `lib/provider-catalog.js`)
 
 `config/providers` stores one active delivery provider per channel plus its
@@ -672,8 +719,30 @@ and footer are controlled only from the Super Admin console.
 | `GET` | `/api/content?page=<slug>` | Public page payload; `404` for unknown or draft pages. |
 
 Public routes: `/privacy`, `/terms`, `/contact`, `/vendor-policy`,
-`/shipping-policy`, and `/p/<slug>` for pages created in the console. A draft
-page returns the site `404` page and is removed from public navigation.
+`/shipping-policy`, `/support` (a `302` to `/contact#contact-form`) and
+`/p/<slug>` for pages created in the console. A draft page returns the site
+`404` page and is removed from public navigation.
+
+### Announcements (`lib/super/announcements.js`, `public/announcements.js`)
+
+One `config/announcements` document holds banners, tickers, pop-ups and
+notifications. Each item is either `scope:'global'` or `scope:'site'` with a
+`tenant` slug, and carries `kind` (`banner|ticker|popup|notification`), `title`,
+`message`, `style` (`info|success|warning|promo`), optional `ctaLabel`/`ctaHref`,
+`order` (0–999), `enabled`, `dismissible`, and optional `startsAt`/`endsAt`.
+CTA links must start with `https://`, `http://`, `/`, `mailto:` or `tel:`.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/api/super/announcements` | Every notice plus the `tenants` picker list and `updatedAt`/`updatedBy`. |
+| `POST` | `/api/super/announcements` | Creates a notice. A `site` scope must name an existing tenant. Audited as `announcement.create`. |
+| `PUT` | `/api/super/announcements/:id` | Updates a notice; `updatedAt` changes so dismissed visitors see the new copy. Audited as `announcement.update`. |
+| `DELETE` | `/api/super/announcements/:id` | Removes a notice. Audited as `announcement.delete`. |
+| `GET` | `/api/announcements?tenant=<slug>` | Public reader. Returns only enabled, currently scheduled global notices plus the requested site's notices; unknown tenants receive global notices only. Cached for 30 seconds. |
+
+Both `public/announcements.js` and the Super Admin console render copy with
+`textContent`; no raw HTML is accepted. The script is loaded by the landing page,
+the legal pages and the invitation page.
 
 ### Site mode and holding pages (`lib/site-presence.js`)
 

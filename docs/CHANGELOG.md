@@ -4,6 +4,18 @@ All notable changes to this repository are recorded here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versions refer to the SaaS programme
 unless stated otherwise.
 
+## [Unreleased] — Global site defaults, platform notices and a support-ticket hand-off
+
+### Added
+- **Global sign-in & demo defaults with per-site overrides.** Super Admin → **Sign-in & demo** now stores one `config/siteSettings` document with `defaults` and `overrides`. The global form controls demo mode, the SMS provider and the Firebase web config for every site that has no override; a single site can still save its own values (`POST /api/super/site-settings`) and return to the global default with **Use global default** (`DELETE /api/super/site-settings/overrides/:tenant`). Global saves resolve each site's effective values and copy them into that tenant's `settings/app`, so every existing request path reads the same document; sites with an override keep it, and new sites provisioned by `lib/provisioning.js` inherit the global defaults. `GET /api/super/site-settings?site=<slug>` reports `source` as `global`, `site` or `legacy-site`. All writes are audited (`site_settings.defaults.update`, `site_settings.update`, `site_settings.override.delete`).
+- **Firebase phone sign-in details on Providers.** The Providers section shows the service-account status, project ID, auth domain and app ID from the global web config, links to `#site-settings`, and tests the environment service account through `POST /api/super/firebase-test`. The private service account remains read only from `FIREBASE_SERVICE_ACCOUNT`; the dashboard never stores it.
+- **Per-site security limits.** `PUT /api/super/security/overrides/:tenant` saves numeric limits for one site (send `null` for a limit to inherit it again), and `DELETE /api/super/security/overrides/:tenant` clears the site override. The rate limiter resolves the site override first, then the global limits. Both actions are audited and invalidate the platform cache immediately.
+- **Global and per-site announcements.** Super Admin → **Banners & notices** manages `banner`, `ticker`, `popup` and `notification` items in `config/announcements`. An item is either global or targeted at one site, with `style` (`info`, `success`, `warning`, `promo`), sort `order`, optional `startsAt`/`endsAt`, dismissibility and a safe CTA link (`https://`, `http://`, `/`, `mailto:` or `tel:`). `public/announcements.js` renders active notices on the landing page, legal pages and every invitation; dismissal keys include `updatedAt`, so editing a notice shows it again. Public `GET /api/announcements?tenant=<slug>` returns only global items plus that site's items, never disabled, expired or future copies. Super CRUD lives behind the Super Admin gate at `/api/super/announcements`.
+- **Support-ticket hand-off.** The landing footer's **Open a support ticket** link now points to `/support`, which redirects to `/contact#contact-form` so the visitor lands directly on the existing ticket form.
+
+### Changed
+- **The Cashfree connection probe explains environment mismatches.** The test still calls `GET /orders/lm-connection-probe-000001` (404 or 2xx means the keys authenticated, 401/403 means they were rejected). On 401/403 it now probes the opposite Cashfree environment: if that succeeds, the message names the mismatch and tells the admin to change Environment. Failed responses include an excerpt of Cashfree's reply and structured `details` on `lastTest`. When no keys are saved, the test uses `CASHFREE_CLIENT_ID`/`CASHFREE_CLIENT_SECRET` as the same fallback checkout uses.
+
 ## [Unreleased] — Policy pages, global email providers and screen-only host sign-in
 
 ### Added
